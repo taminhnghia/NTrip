@@ -1,0 +1,490 @@
+import { Link, useNavigate } from 'react-router-dom';
+import {
+  ArrowRight,
+  Bed,
+  Building2,
+  Car,
+  Coffee,
+  Compass,
+  Heart,
+  Home,
+  Mountain,
+  Palmtree,
+  Play,
+  Sparkles,
+  Tent,
+  Trees,
+  Utensils,
+  Waves,
+} from 'lucide-react';
+import type { PropertyCategory, TravelStyle } from '@/types';
+import { MEDIA_ASSETS } from '@/config/media';
+import { DESTINATIONS } from '@/data/destinations';
+import { PROPERTIES } from '@/data/propertiesSeed';
+import { DEMO_DEALS, DEMO_EXPERIENCES, DEMO_REELS, FAQ_ITEMS, TRAVEL_GUIDES } from '@/data/contentData';
+import { useI18n } from '@/hooks/useI18n';
+import { useNTripStore } from '@/stores/useNTripStore';
+import { getDiscountedNightlyPrice } from '@/services/pricingService';
+import { formatShortDate } from '@/utils/date';
+import { LOCALE_META } from '@/config/appConfig';
+import { SearchBar } from '@/components/search/SearchBar';
+import { PropertyCard } from '@/components/property/PropertyCard';
+import { SmartImage } from '@/components/common/SmartImage';
+import { LazySection } from '@/components/common/LazySection';
+
+export function HomePage() {
+  const { locale, t, fmtPrice, lp } = useI18n();
+  const navigate = useNavigate();
+  const updateSearch = useNTripStore((s) => s.updateSearch);
+  const wishlistIds = useNTripStore((s) => s.wishlistIds);
+  const toggleWishlist = useNTripStore((s) => s.toggleWishlist);
+
+  const featuredDests = DESTINATIONS.filter((d) => d.isFeatured).slice(0, 8);
+  const personalized = PROPERTIES.slice(0, 4);
+  const weekendPicks = PROPERTIES.filter((p) => p.isWeekendPick).slice(0, 4);
+  const uniqueStays = PROPERTIES.filter((p) => p.isUnique).slice(0, 4);
+  const trendingReels = DEMO_REELS.slice(0, 6);
+
+  const quickCategories: Array<{ key: string; icon: typeof Home; action: () => void }> = [
+    { key: 'homestay', icon: Home, action: () => goCategory('homestay') },
+    { key: 'villa', icon: Palmtree, action: () => goCategory('villa') },
+    { key: 'hotel', icon: Building2, action: () => goCategory('hotel') },
+    { key: 'resort', icon: Waves, action: () => goCategory('resort') },
+    { key: 'apartment', icon: Building2, action: () => goCategory('apartment') },
+    { key: 'bungalow', icon: Home, action: () => goCategory('bungalow') },
+    { key: 'farmstay', icon: Trees, action: () => goCategory('farmstay') },
+    { key: 'glamping', icon: Tent, action: () => goCategory('glamping') },
+    { key: 'camping', icon: Mountain, action: () => goCategory('camping') },
+    { key: 'hostel', icon: Bed, action: () => goCategory('hostel') },
+    { key: 'experience', icon: Compass, action: () => navigate(lp('/experiences')) },
+    { key: 'food', icon: Utensils, action: () => navigate(lp('/food')) },
+    { key: 'coffee', icon: Coffee, action: () => navigate(lp('/coffee')) },
+    { key: 'transport', icon: Car, action: () => navigate(lp('/transport')) },
+  ];
+
+  const goCategory = (cat: PropertyCategory) => {
+    updateSearch({ categories: [cat] });
+    navigate(`${lp('/stays')}?cat=${cat}`);
+  };
+
+  const goBudget = (min: number, max: number) => {
+    updateSearch({ minPriceVnd: min, maxPriceVnd: max });
+    navigate(`${lp('/stays')}?minPrice=${min}&maxPrice=${max}`);
+  };
+
+  const travelStyles: TravelStyle[] = [
+    'couples', 'family', 'friends', 'solo', 'workation', 'luxury',
+    'healing', 'adventure', 'pet_friendly', 'nature', 'beach', 'mountain',
+  ];
+
+  return (
+    <div>
+      {/* 01. HERO */}
+      <section className="relative bg-[#10233F]">
+        <div className="relative min-h-[520px] sm:min-h-[560px] flex items-center">
+          <div className="absolute inset-0">
+            <SmartImage
+              src={MEDIA_ASSETS.heroCoast}
+              alt="Vietnam coastal travel vista"
+              loading="eager"
+              className="h-full w-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#10233F]/90 via-[#10233F]/45 to-[#10233F]/30" />
+          </div>
+
+          <div className="relative z-10 w-full max-w-[1440px] mx-auto px-4 sm:px-6 py-16 sm:py-20">
+            <div className="max-w-2xl mb-8">
+              <p className="text-xs font-medium text-white/85 mb-3">
+                {t('brand.tagline')}
+                <span className="mx-2 opacity-60" aria-hidden="true">·</span>
+                {t('brand.demoShort')}
+              </p>
+              <h1 className="text-3xl sm:text-5xl font-bold text-white tracking-tight leading-[1.12] mb-4">
+                {t('hero.headline')}
+              </h1>
+              <p className="text-base sm:text-lg text-white/85 leading-relaxed max-w-xl">
+                {t('hero.subtitle')}
+              </p>
+            </div>
+
+            <div className="max-w-5xl">
+              <SearchBar />
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 02. QUICK CATEGORIES MARQUEE CAROUSEL */}
+      <section className="bg-white border-b border-[#E2E8F0] overflow-hidden ntrip-marquee-wrapper" aria-label="Travel categories">
+        <div className="max-w-[1440px] mx-auto px-2 sm:px-4 py-3.5 ntrip-marquee-mask overflow-hidden">
+          <div className="ntrip-marquee-track gap-2">
+            {[0, 1].map((dupIdx) => (
+              <div
+                key={dupIdx}
+                className="flex items-center gap-2 shrink-0 pr-2"
+                aria-hidden={dupIdx === 1}
+              >
+                {quickCategories.map(({ key, icon: Icon, action }, idx) => (
+                  <button
+                    key={`${dupIdx}-${key}`}
+                    type="button"
+                    tabIndex={dupIdx === 1 ? -1 : 0}
+                    onClick={action}
+                    className="group flex items-center gap-2 px-4 py-2 rounded-xl hover:bg-[#F6F8FC] text-xs font-medium text-[#172B4D] hover:text-[#0066FF] whitespace-nowrap shrink-0 transition-colors"
+                  >
+                    <Icon
+                      className="h-4 w-4 text-[#0066FF] ntrip-blink-item shrink-0"
+                      style={{ animationDelay: `${(idx % 6) * 0.35}s` }}
+                      strokeWidth={1.85}
+                    />
+                    <span>{t(`categories.${key}`)}</span>
+                  </button>
+                ))}
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 space-y-16 py-14">
+        {/* 03. TRENDING VIDEOS */}
+        <section>
+          <div className="flex items-end justify-between gap-4 mb-6">
+            <div>
+              <h2 className="text-2xl font-bold text-[#10233F] tracking-tight">{t('sections.trendingReelsTitle')}</h2>
+              <p className="text-sm text-[#64748B] mt-1">{t('sections.trendingReelsSubtitle')}</p>
+            </div>
+            <Link to={lp('/reels')} className="text-sm font-semibold text-[#0066FF] hover:underline whitespace-nowrap shrink-0">
+              {t('sections.viewAll')}
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+            {trendingReels.map((reel) => {
+              const prop = PROPERTIES.find((p) => p.id === reel.propertyId);
+              const saved = prop ? wishlistIds.includes(prop.id) : false;
+              return (
+                <div key={reel.id} className="group relative aspect-[9/16] rounded-2xl overflow-hidden bg-[#10233F]">
+                  <Link to={lp(`/reels?id=${reel.id}`)} className="block h-full w-full">
+                    <SmartImage
+                      src={reel.posterImage}
+                      alt={reel.title[locale]}
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
+                  </Link>
+
+                  <button
+                    type="button"
+                    onClick={() => prop && toggleWishlist(prop.id)}
+                    aria-label={t('property.save')}
+                    className="absolute top-3 right-3 h-8 w-8 rounded-full bg-black/45 backdrop-blur-sm flex items-center justify-center text-white hover:bg-black/65"
+                  >
+                    <Heart className={`h-4 w-4 ${saved ? 'fill-[#FF681F] text-[#FF681F]' : ''}`} />
+                  </button>
+
+                  <Link
+                    to={lp(`/reels?id=${reel.id}`)}
+                    aria-label={reel.title[locale]}
+                    className="absolute top-3 left-3 h-8 w-8 rounded-full bg-white/90 text-[#10233F] flex items-center justify-center"
+                  >
+                    <Play className="h-3.5 w-3.5 fill-[#10233F] ml-0.5" />
+                  </Link>
+
+                  <div className="absolute bottom-0 inset-x-0 p-3 text-white pointer-events-none">
+                    <div className="text-[11px] text-white/80 mb-0.5 truncate">{reel.creator.name}</div>
+                    <div className="text-xs font-semibold leading-snug line-clamp-2 mb-1">
+                      {prop?.name[locale] ?? reel.title[locale]}
+                    </div>
+                    {prop && (
+                      <div className="text-xs font-bold text-[#00E0CE] tabular-nums">
+                        {fmtPrice(getDiscountedNightlyPrice(prop.basePriceVnd, prop.discountPercent))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        {/* 04. FLASH DEALS */}
+        <section>
+          <div className="flex items-end justify-between gap-4 mb-6">
+            <div>
+              <h2 className="text-2xl font-bold text-[#10233F] tracking-tight">{t('sections.flashDealsTitle')}</h2>
+              <p className="text-sm text-[#64748B] mt-1">{t('sections.flashDealsSubtitle')}</p>
+            </div>
+            <Link to={lp('/deals')} className="text-sm font-semibold text-[#0066FF] hover:underline whitespace-nowrap shrink-0">
+              {t('sections.viewAll')}
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {DEMO_DEALS.map((deal) => (
+              <div key={deal.id} className="bg-white rounded-2xl border border-[#E2E8F0] p-5 flex flex-col justify-between gap-4">
+                <div>
+                  <div className="text-xs text-[#64748B] mb-2">
+                    <span className="font-semibold text-[#FF681F] tabular-nums">{deal.code}</span>
+                    <span className="mx-1.5" aria-hidden="true">·</span>
+                    <span className="tabular-nums">{formatShortDate(deal.expiresAt, LOCALE_META[locale].bcp47)}</span>
+                  </div>
+                  <h3 className="text-base font-bold text-[#172B4D] leading-snug mb-1">{deal.title[locale]}</h3>
+                  <p className="text-xs text-[#64748B] leading-relaxed">{deal.description[locale]}</p>
+                </div>
+                <div className="flex items-center justify-between pt-3 border-t border-[#F1F5F9] text-xs">
+                  <span className="text-[#64748B] tabular-nums">{deal.remainingDemoCount} Demo</span>
+                  <Link
+                    to={deal.destinationSlug ? `${lp('/stays')}?dest=${deal.destinationSlug}` : lp('/stays')}
+                    className="font-semibold text-[#0066FF] hover:underline"
+                  >
+                    {t('sections.exploreNow')}
+                  </Link>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* 05. POPULAR DESTINATIONS */}
+        <section>
+          <div className="flex items-end justify-between gap-4 mb-6">
+            <div>
+              <h2 className="text-2xl font-bold text-[#10233F] tracking-tight">{t('sections.popularDestinationsTitle')}</h2>
+              <p className="text-sm text-[#64748B] mt-1">{t('sections.popularDestinationsSubtitle')}</p>
+            </div>
+            <Link to={lp('/destinations')} className="text-sm font-semibold text-[#0066FF] hover:underline whitespace-nowrap shrink-0">
+              {t('sections.viewAll')}
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4">
+            {featuredDests.map((dest) => (
+              <Link
+                key={dest.id}
+                to={lp(`/destinations/${dest.slug}`)}
+                className="group relative aspect-[4/3] rounded-2xl overflow-hidden bg-[#10233F]"
+              >
+                <SmartImage
+                  src={dest.coverImage}
+                  alt={dest.name[locale]}
+                  className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+                <div className="absolute bottom-4 left-4 right-4 text-white">
+                  <h3 className="text-lg font-bold leading-tight">{dest.name[locale]}</h3>
+                  <p className="text-xs text-white/80 line-clamp-1 mt-0.5">{dest.name.en}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+
+        {/* 06. PERSONALIZED RECOMMENDATIONS */}
+        <LazySection minHeightClass="min-h-[340px]">
+          <section>
+            <div className="flex items-end justify-between gap-4 mb-6">
+              <h2 className="text-2xl font-bold text-[#10233F] tracking-tight">{t('sections.personalizedTitle')}</h2>
+              <Link to={lp('/stays')} className="text-sm font-semibold text-[#0066FF] hover:underline whitespace-nowrap shrink-0">
+                {t('sections.viewAll')}
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {personalized.map((p) => <PropertyCard key={p.id} property={p} />)}
+            </div>
+          </section>
+        </LazySection>
+
+        {/* 07. WEEKEND GETAWAYS */}
+        <LazySection minHeightClass="min-h-[340px]">
+          <section>
+            <div className="flex items-end justify-between gap-4 mb-6">
+              <h2 className="text-2xl font-bold text-[#10233F] tracking-tight">{t('sections.weekendTitle')}</h2>
+              <Link to={lp('/stays')} className="text-sm font-semibold text-[#0066FF] hover:underline whitespace-nowrap shrink-0">
+                {t('sections.viewAll')}
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {weekendPicks.map((p) => <PropertyCard key={p.id} property={p} />)}
+            </div>
+          </section>
+        </LazySection>
+
+        {/* 08. UNIQUE STAYS */}
+        <LazySection minHeightClass="min-h-[340px]">
+          <section>
+            <div className="flex items-end justify-between gap-4 mb-6">
+              <h2 className="text-2xl font-bold text-[#10233F] tracking-tight">{t('sections.uniqueStaysTitle')}</h2>
+              <Link to={lp('/stays')} className="text-sm font-semibold text-[#0066FF] hover:underline whitespace-nowrap shrink-0">
+                {t('sections.viewAll')}
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+              {uniqueStays.map((p) => <PropertyCard key={p.id} property={p} />)}
+            </div>
+          </section>
+        </LazySection>
+
+        {/* 09 & 10. BUDGET & TRAVEL STYLE */}
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6">
+            <h2 className="text-xl font-bold text-[#10233F] mb-4">{t('sections.budgetTitle')}</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {([
+                ['budget.under500', 0, 500000],
+                ['budget.b500to1m', 500000, 1000000],
+                ['budget.b1to2m', 1000000, 2000000],
+                ['budget.b2to5m', 2000000, 5000000],
+                ['budget.over5m', 5000000, 20000000],
+              ] as const).map(([key, min, max]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => goBudget(min, max)}
+                  className="text-left rounded-xl bg-[#F6F8FC] hover:bg-[#0066FF] hover:text-white px-4 py-3 text-xs font-semibold text-[#172B4D] transition-colors"
+                >
+                  {t(key)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6">
+            <h2 className="text-xl font-bold text-[#10233F] mb-4">{t('sections.travelStyleTitle')}</h2>
+            <div className="flex flex-wrap gap-2">
+              {travelStyles.map((style) => (
+                <Link
+                  key={style}
+                  to={`${lp('/explore')}?style=${style}`}
+                  className="rounded-xl bg-[#F6F8FC] hover:bg-[#E8EFFA] px-3.5 py-2 text-xs font-medium text-[#172B4D] transition-colors"
+                >
+                  {t(`styles.${style}`)}
+                </Link>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* 11 & 12. EXPERIENCES & FOOD */}
+        <LazySection minHeightClass="min-h-[300px]">
+          <section>
+            <div className="flex items-end justify-between gap-4 mb-6">
+              <h2 className="text-2xl font-bold text-[#10233F] tracking-tight">
+                {t('sections.localExperiencesTitle')} · {t('sections.foodCoffeeTitle')}
+              </h2>
+              <Link to={lp('/experiences')} className="text-sm font-semibold text-[#0066FF] hover:underline whitespace-nowrap shrink-0">
+                {t('sections.viewAll')}
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+              {DEMO_EXPERIENCES.slice(0, 3).map((exp) => (
+                <Link key={exp.id} to={lp(`/${exp.kind === 'experience' ? 'experiences' : exp.kind}`)} className="group bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden">
+                  <div className="aspect-[4/3] overflow-hidden">
+                    <SmartImage src={exp.image} alt={exp.title[locale]} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                  </div>
+                  <div className="p-4">
+                    <div className="text-xs text-[#64748B] mb-1">
+                      {t(`categories.${exp.kind}`)} · {exp.durationLabel[locale]}
+                    </div>
+                    <h3 className="text-base font-semibold text-[#172B4D] mb-2">{exp.title[locale]}</h3>
+                    <div className="text-sm font-bold text-[#10233F] tabular-nums">{fmtPrice(exp.priceVnd)}</div>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        </LazySection>
+
+        {/* 13. NAVI AI PLANNER */}
+        <section className="rounded-3xl bg-[#10233F] text-white p-8 sm:p-12 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+          <div className="max-w-2xl">
+            <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#00B8A9] mb-3">
+              <Sparkles className="h-4 w-4" />
+              Navi AI
+            </div>
+            <h2 className="text-2xl sm:text-3xl font-bold tracking-tight mb-3">{t('sections.naviBannerTitle')}</h2>
+            <p className="text-sm sm:text-base text-white/75 leading-relaxed">{t('sections.naviBannerSubtitle')}</p>
+          </div>
+          <Link
+            to={lp('/ai')}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] px-6 py-3 text-sm font-semibold text-white whitespace-nowrap shrink-0 transition-colors"
+          >
+            <span>{t('sections.tryNavi')}</span>
+            <ArrowRight className="h-4 w-4" />
+          </Link>
+        </section>
+
+        {/* 16. TRAVEL GUIDES */}
+        <LazySection minHeightClass="min-h-[280px]">
+          <section>
+            <div className="flex items-end justify-between gap-4 mb-6">
+              <h2 className="text-2xl font-bold text-[#10233F] tracking-tight">{t('sections.guidesTitle')}</h2>
+              <Link to={lp('/guides')} className="text-sm font-semibold text-[#0066FF] hover:underline whitespace-nowrap shrink-0">
+                {t('sections.viewAll')}
+              </Link>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              {TRAVEL_GUIDES.map((g) => (
+                <Link key={g.id} to={lp(`/destinations/${g.destinationSlug}`)} className="group bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden">
+                  <div className="aspect-[16/10] overflow-hidden">
+                    <SmartImage src={g.image} alt={g.title[locale]} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300" />
+                  </div>
+                  <div className="p-5">
+                    <div className="text-xs text-[#64748B] mb-1.5 tabular-nums">{g.readMinutes} min read</div>
+                    <h3 className="text-base font-bold text-[#172B4D] mb-1.5 group-hover:text-[#0066FF] transition-colors">{g.title[locale]}</h3>
+                    <p className="text-xs text-[#64748B] leading-relaxed">{g.excerpt[locale]}</p>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        </LazySection>
+
+        {/* 17 & 18. PARTNER & CREATOR */}
+        <section className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-8 flex flex-col justify-between gap-6">
+            <div>
+              <h2 className="text-xl font-bold text-[#10233F] mb-2">{t('sections.partnerTitle')}</h2>
+              <p className="text-sm text-[#64748B] leading-relaxed">{t('sections.partnerSubtitle')}</p>
+            </div>
+            <div>
+              <Link to={lp('/partner')} className="inline-flex items-center gap-2 rounded-xl bg-[#10233F] hover:bg-[#172B4D] px-5 py-2.5 text-sm font-semibold text-white transition-colors">
+                {t('sections.registerPartner')}
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-[#E2E8F0] p-8 flex flex-col justify-between gap-6">
+            <div>
+              <h2 className="text-xl font-bold text-[#10233F] mb-2">{t('sections.creatorTitle')}</h2>
+              <p className="text-sm text-[#64748B] leading-relaxed">{t('sections.creatorSubtitle')}</p>
+            </div>
+            <div>
+              <Link to={lp('/creator')} className="inline-flex items-center gap-2 rounded-xl bg-[#00B8A9] hover:bg-[#009B8E] px-5 py-2.5 text-sm font-semibold text-white transition-colors">
+                {t('sections.joinCreator')}
+                <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        {/* 19. FAQ */}
+        <section className="max-w-3xl">
+          <h2 className="text-2xl font-bold text-[#10233F] tracking-tight mb-6">{t('sections.faqTitle')}</h2>
+          <div className="divide-y divide-[#E2E8F0] bg-white rounded-2xl border border-[#E2E8F0]">
+            {FAQ_ITEMS.map((item, idx) => (
+              <details key={idx} className="group p-5">
+                <summary className="cursor-pointer font-semibold text-sm text-[#172B4D] list-none flex items-center justify-between gap-4">
+                  <span>{item.q[locale]}</span>
+                  <span className="text-[#0066FF] text-lg group-open:rotate-45 transition-transform">+</span>
+                </summary>
+                <p className="mt-3 text-sm text-[#64748B] leading-relaxed">{item.a[locale]}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}

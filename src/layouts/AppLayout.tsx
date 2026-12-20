@@ -1,0 +1,352 @@
+import { useEffect, useState, type ReactNode } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import {
+  Bell,
+  Briefcase,
+  Compass,
+  Download,
+  Globe,
+  Heart,
+  Home,
+  PlaySquare,
+  RotateCcw,
+  Search,
+  Sparkles,
+  User,
+  WifiOff,
+  X,
+} from 'lucide-react';
+import type { CurrencyCode, Locale } from '@/types';
+import { APP_CONFIG, LOCALE_META } from '@/config/appConfig';
+import { useI18n } from '@/hooks/useI18n';
+import { useNTripStore } from '@/stores/useNTripStore';
+import { useOnlineStatus, usePWAInstall } from '@/hooks/usePWA';
+import { NTripLogo } from '@/components/common/NTripLogo';
+
+export function AppLayout({ children }: { children: ReactNode }) {
+  const { locale, currency, t, lp, switchLocale } = useI18n();
+  const location = useLocation();
+  const setCurrency = useNTripStore((s) => s.setCurrency);
+  const notifications = useNTripStore((s) => s.notifications);
+  const wishlistIds = useNTripStore((s) => s.wishlistIds);
+  const compareIds = useNTripStore((s) => s.compareIds);
+  const toastMessage = useNTripStore((s) => s.toastMessage);
+  const showToast = useNTripStore((s) => s.showToast);
+  const resetAllDemoData = useNTripStore((s) => s.resetAllDemoData);
+  const isOnline = useOnlineStatus();
+  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+
+  const [scrolled, setScrolled] = useState(false);
+  const [showIOSGuide, setShowIOSGuide] = useState(false);
+
+  const unreadCount = notifications.filter((n) => !n.read).length;
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.lang = LOCALE_META[locale].htmlLang;
+  }, [locale]);
+
+  const navLinks = [
+    { to: '/stays', label: t('nav.stays') },
+    { to: '/explore', label: t('nav.explore') },
+    { to: '/reels', label: t('nav.reels') },
+    { to: '/planner', label: t('nav.planner') },
+    { to: '/deals', label: t('nav.deals') },
+    { to: '/community', label: t('nav.community') },
+  ];
+
+  const isReelsPage = location.pathname.endsWith('/reels');
+
+  return (
+    <div className="min-h-screen flex flex-col bg-[#F6F8FC] text-[#172B4D]">
+      {/* Sticky Header */}
+      <header
+        className={`sticky top-0 z-40 border-b border-[#E2E8F0] bg-white/95 backdrop-blur-md transition-all no-print ${
+          scrolled ? 'h-14' : 'h-16'
+        }`}
+      >
+        <div className="max-w-[1440px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-6 min-w-0">
+            <Link to={lp('/')} className="shrink-0" aria-label="NTrip Home">
+              <NTripLogo variant="horizontal" theme="light" />
+            </Link>
+
+            <nav className="hidden lg:flex items-center gap-5 text-sm font-medium text-[#64748B]" aria-label="Primary navigation">
+              {navLinks.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={lp(item.to)}
+                  className={({ isActive }) =>
+                    `whitespace-nowrap shrink-0 transition-colors hover:text-[#172B4D] ${
+                      isActive ? 'text-[#0066FF] font-semibold' : ''
+                    }`
+                  }
+                >
+                  {item.label}
+                </NavLink>
+              ))}
+              <NavLink
+                to={lp('/ai')}
+                className={({ isActive }) =>
+                  `inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
+                    isActive ? 'text-[#0066FF] font-semibold' : 'text-[#10233F] hover:text-[#0066FF]'
+                  }`
+                }
+              >
+                <Sparkles className="h-3.5 w-3.5 text-[#00B8A9]" />
+                {t('nav.ai')}
+              </NavLink>
+            </nav>
+          </div>
+
+          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+            <label className="sr-only" htmlFor="ntrip-lang-select">Language</label>
+            <div className="inline-flex items-center gap-1 text-xs font-medium text-[#172B4D]">
+              <Globe className="h-3.5 w-3.5 text-[#64748B] hidden sm:block" />
+              <select
+                id="ntrip-lang-select"
+                value={locale}
+                onChange={(e) => switchLocale(e.target.value as Locale)}
+                className="bg-transparent py-1 pr-1 text-xs font-medium text-[#172B4D] cursor-pointer focus:outline-none"
+              >
+                {APP_CONFIG.supportedLocales.map((loc) => (
+                  <option key={loc} value={loc}>
+                    {LOCALE_META[loc].label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <label className="sr-only" htmlFor="ntrip-currency-select">Currency</label>
+            <select
+              id="ntrip-currency-select"
+              value={currency}
+              onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
+              className="bg-transparent py-1 px-1 text-xs font-semibold text-[#10233F] cursor-pointer focus:outline-none border-l border-[#E2E8F0] pl-2"
+            >
+              {APP_CONFIG.supportedCurrencies.map((cur) => (
+                <option key={cur} value={cur}>
+                  {cur}
+                </option>
+              ))}
+            </select>
+
+            <Link
+              to={lp('/partner')}
+              className="hidden xl:inline-flex items-center text-xs font-semibold text-[#10233F] hover:text-[#0066FF] whitespace-nowrap shrink-0 px-2"
+            >
+              {t('nav.partner')}
+            </Link>
+
+            <Link
+              to={lp('/notifications')}
+              className="relative h-9 w-9 rounded-xl hover:bg-[#F6F8FC] flex items-center justify-center text-[#172B4D] shrink-0"
+              aria-label={t('nav.notifications')}
+            >
+              <Bell className="h-4 w-4" />
+              {unreadCount > 0 && (
+                <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#FF681F]" />
+              )}
+            </Link>
+
+            <Link
+              to={lp('/wishlist')}
+              className="hidden sm:flex relative h-9 w-9 rounded-xl hover:bg-[#F6F8FC] items-center justify-center text-[#172B4D] shrink-0"
+              aria-label={t('nav.wishlist')}
+            >
+              <Heart className="h-4 w-4" />
+              {wishlistIds.length > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 rounded-full bg-[#10233F] text-[10px] font-semibold text-white flex items-center justify-center px-1 tabular-nums">
+                  {wishlistIds.length}
+                </span>
+              )}
+            </Link>
+
+            <Link
+              to={lp('/profile')}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#10233F] hover:bg-[#172B4D] text-white px-3 h-9 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
+            >
+              <User className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">{t('nav.profile')}</span>
+            </Link>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <main className={`flex-1 ${isReelsPage ? 'pb-16 md:pb-0' : 'pb-20 md:pb-0'}`}>
+        {children}
+      </main>
+
+      {/* Compare Quick Strip */}
+      {compareIds.length > 0 && !location.pathname.endsWith('/compare') && (
+        <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-30 no-print">
+          <Link
+            to={lp('/compare')}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#10233F] text-white px-4 py-2.5 text-xs font-semibold shadow-lg hover:bg-[#0066FF] transition-colors whitespace-nowrap"
+          >
+            {t('nav.compare')} ({compareIds.length})
+          </Link>
+        </div>
+      )}
+
+      {/* Floating Navi AI Button (desktop + non-obstructing mobile) */}
+      {!location.pathname.endsWith('/ai') && !isReelsPage && (
+        <Link
+          to={lp('/ai')}
+          aria-label={t('nav.ai')}
+          className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-30 h-12 w-12 rounded-2xl bg-[#0066FF] text-white shadow-lg flex items-center justify-center hover:bg-[#0052CC] transition-transform hover:scale-105 no-print"
+        >
+          <Sparkles className="h-5 w-5" />
+        </Link>
+      )}
+
+      {/* Offline Indicator */}
+      {!isOnline && (
+        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-xl bg-[#F59E0B] text-white px-4 py-2 text-xs font-semibold shadow-md">
+          <WifiOff className="h-4 w-4" />
+          <span>{t('common.offlineBanner')}</span>
+        </div>
+      )}
+
+      {/* Toast */}
+      {toastMessage && (
+        <div className="fixed top-20 right-4 z-50 flex items-center gap-3 rounded-xl bg-[#10233F] text-white px-4 py-2.5 text-xs font-medium shadow-lg">
+          <span>{toastMessage}</span>
+          <button type="button" onClick={() => showToast(null)} aria-label={t('common.close')}>
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Footer */}
+      {!isReelsPage && (
+        <footer className="bg-[#10233F] text-white/90 mt-16 no-print">
+          <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-12">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-8 pb-10 border-b border-white/10">
+              <div className="col-span-2 md:col-span-1 space-y-3">
+                <NTripLogo variant="horizontal" theme="dark" />
+                <p className="text-sm text-white/70 max-w-xs">{LOCALE_META[locale].tagline}</p>
+                <p className="text-xs text-white/50">{t('brand.demoNotice')}</p>
+                {!isInstalled && (isInstallable || isIOS) && (
+                  <button
+                    type="button"
+                    onClick={() => (isInstallable ? install() : setShowIOSGuide(true))}
+                    className="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/20 px-3 py-2 text-xs font-semibold text-white transition-colors"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    {t('nav.installApp')}
+                  </button>
+                )}
+              </div>
+
+              <div>
+                <h4 className="text-sm font-semibold text-white mb-3">{t('nav.explore')}</h4>
+                <ul className="space-y-2 text-xs text-white/70">
+                  <li><Link to={lp('/stays')} className="hover:text-white">{t('nav.stays')}</Link></li>
+                  <li><Link to={lp('/destinations')} className="hover:text-white">{t('sections.popularDestinationsTitle')}</Link></li>
+                  <li><Link to={lp('/experiences')} className="hover:text-white">{t('categories.experience')}</Link></li>
+                  <li><Link to={lp('/food')} className="hover:text-white">{t('categories.food')}</Link></li>
+                  <li><Link to={lp('/coffee')} className="hover:text-white">{t('categories.coffee')}</Link></li>
+                  <li><Link to={lp('/transport')} className="hover:text-white">{t('categories.transport')}</Link></li>
+                </ul>
+              </div>
+
+              <div>
+                <h4 className="text-sm font-semibold text-white mb-3">{t('brand.name')}</h4>
+                <ul className="space-y-2 text-xs text-white/70">
+                  <li><Link to={lp('/partner')} className="hover:text-white">{t('nav.partner')}</Link></li>
+                  <li><Link to={lp('/creator')} className="hover:text-white">Creator Studio</Link></li>
+                  <li><Link to={lp('/affiliate')} className="hover:text-white">Affiliate</Link></li>
+                  <li><Link to={lp('/guides')} className="hover:text-white">{t('sections.guidesTitle')}</Link></li>
+                  <li><Link to={lp('/about')} className="hover:text-white">About NTrip</Link></li>
+                </ul>
+              </div>
+
+              <div>
+                <h4 className="text-sm font-semibold text-white mb-3">Support</h4>
+                <ul className="space-y-2 text-xs text-white/70">
+                  <li><Link to={lp('/support')} className="hover:text-white">Support & FAQ</Link></li>
+                  <li><Link to={lp('/contact')} className="hover:text-white">Contact</Link></li>
+                  <li><Link to={lp('/privacy')} className="hover:text-white">Privacy</Link></li>
+                  <li><Link to={lp('/terms')} className="hover:text-white">Terms</Link></li>
+                  <li>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetAllDemoData();
+                        showToast(t('common.resetConfirmed'));
+                      }}
+                      className="inline-flex items-center gap-1.5 text-white/70 hover:text-white"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      {t('nav.resetDemo')}
+                    </button>
+                  </li>
+                </ul>
+              </div>
+            </div>
+
+            <div className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-white/50">
+              <span>{t('common.allRights')}</span>
+              <span>Base FX: VND · Demo Rates</span>
+            </div>
+          </div>
+        </footer>
+      )}
+
+      {/* Mobile Bottom Navigation */}
+      <nav
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white border-t border-[#E2E8F0] grid grid-cols-5 no-print"
+        aria-label="Mobile navigation"
+      >
+        {[
+          { to: '/', label: t('nav.explore'), icon: Home },
+          { to: '/stays', label: t('nav.search'), icon: Search },
+          { to: '/reels', label: t('nav.reels'), icon: PlaySquare },
+          { to: '/trips', label: t('nav.trips'), icon: Briefcase },
+          { to: '/profile', label: t('nav.profile'), icon: User },
+        ].map(({ to, label, icon: Icon }) => (
+          <NavLink
+            key={to}
+            to={lp(to)}
+            end={to === '/'}
+            className={({ isActive }) =>
+              `flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
+                isActive ? 'text-[#0066FF]' : 'text-[#64748B]'
+              }`
+            }
+          >
+            <Icon className="h-5 w-5" strokeWidth={1.85} />
+            <span className="truncate max-w-full px-1">{label}</span>
+          </NavLink>
+        ))}
+      </nav>
+
+      {/* iOS PWA Install Modal */}
+      {showIOSGuide && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+          <div className="max-w-sm w-full rounded-2xl bg-white p-6 shadow-xl">
+            <h3 className="text-lg font-bold text-[#172B4D] mb-2">{t('nav.installApp')}</h3>
+            <p className="text-sm text-[#64748B] leading-relaxed mb-5">
+              1. Tap the <strong>Share</strong> icon in Safari.<br />
+              2. Choose <strong>Add to Home Screen</strong>.
+            </p>
+            <button
+              type="button"
+              onClick={() => setShowIOSGuide(false)}
+              className="w-full rounded-xl bg-[#0066FF] py-2.5 text-sm font-semibold text-white"
+            >
+              {t('common.close')}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

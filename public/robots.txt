@@ -1,0 +1,3 @@
+# NTrip Demo Environment - Search indexing disabled by default
+User-agent: *
+Disallow: /

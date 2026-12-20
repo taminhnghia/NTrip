@@ -1,0 +1,6 @@
+{
+  "name": "NTrip",
+  "description": "Xem là thích. Thích là đi. Nền tảng du lịch thông minh kết nối lưu trú ngắn hạn, video trải nghiệm, lịch trình và trợ lý Navi AI.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
