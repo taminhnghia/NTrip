@@ -12,6 +12,11 @@ const StaysPage = lazy(() => import('@/pages/StaysPage').then((m) => ({ default:
 const PropertyDetailPage = lazy(() => import('@/pages/PropertyDetailPage').then((m) => ({ default: m.PropertyDetailPage })));
 const CheckoutPage = lazy(() => import('@/pages/CheckoutPage').then((m) => ({ default: m.CheckoutPage })));
 const ReelsPage = lazy(() => import('@/pages/ReelsPage').then((m) => ({ default: m.ReelsPage })));
+const CreatorProfilePage = lazy(() => import('@/pages/CreatorPages').then((m) => ({ default: m.CreatorProfilePage })));
+const CreatorStudioPage = lazy(() => import('@/pages/CreatorPages').then((m) => ({ default: m.CreatorStudioPage })));
+const CreatorVideosPage = lazy(() => import('@/pages/CreatorPages').then((m) => ({ default: m.CreatorVideosPage })));
+const CreatorUploadPage = lazy(() => import('@/pages/CreatorPages').then((m) => ({ default: m.CreatorUploadPage })));
+const CreatorAnalyticsPage = lazy(() => import('@/pages/CreatorPages').then((m) => ({ default: m.CreatorAnalyticsPage })));
 const NaviAIPage = lazy(() => import('@/pages/NaviAIPage').then((m) => ({ default: m.NaviAIPage })));
 const PlannerPage = lazy(() => import('@/pages/PlannerPage').then((m) => ({ default: m.PlannerPage })));
 const PartnerPage = lazy(() => import('@/pages/PartnerPage').then((m) => ({ default: m.PartnerPage })));
@@ -36,6 +41,36 @@ const NotFoundPage = lazy(() => import('@/pages/HubPages').then((m) => ({ defaul
 const TravelDNAPage = lazy(() => import('@/pages/TravelDNAPage').then((m) => ({ default: m.TravelDNAPage })));
 const CollectionsListPage = lazy(() => import('@/pages/CollectionsPages').then((m) => ({ default: m.CollectionsListPage })));
 const CollectionDetailPage = lazy(() => import('@/pages/CollectionsPages').then((m) => ({ default: m.CollectionDetailPage })));
+
+const ToursListPage = lazy(() => import('@/pages/ToursTicketsPages').then((m) => ({ default: m.ToursListPage })));
+const TourDetailPage = lazy(() => import('@/pages/ToursTicketsPages').then((m) => ({ default: m.TourDetailPage })));
+const ExperienceDetailPage = lazy(() => import('@/pages/ToursTicketsPages').then((m) => ({ default: m.ExperienceDetailPage })));
+const TicketsListPage = lazy(() => import('@/pages/ToursTicketsPages').then((m) => ({ default: m.TicketsListPage })));
+const TicketDetailPage = lazy(() => import('@/pages/ToursTicketsPages').then((m) => ({ default: m.TicketDetailPage })));
+
+const RentalsListPage = lazy(() => import('@/pages/RentalsTransfersPages').then((m) => ({ default: m.RentalsListPage })));
+const RentalDetailPage = lazy(() => import('@/pages/RentalsTransfersPages').then((m) => ({ default: m.RentalDetailPage })));
+const TransfersListPage = lazy(() => import('@/pages/RentalsTransfersPages').then((m) => ({ default: m.TransfersListPage })));
+const TransferDetailPage = lazy(() => import('@/pages/RentalsTransfersPages').then((m) => ({ default: m.TransferDetailPage })));
+
+const RestaurantsListPage = lazy(() => import('@/pages/LocalServicesPages').then((m) => ({ default: m.RestaurantsListPage })));
+const RestaurantDetailPage = lazy(() => import('@/pages/LocalServicesPages').then((m) => ({ default: m.RestaurantDetailPage })));
+const WellnessListPage = lazy(() => import('@/pages/LocalServicesPages').then((m) => ({ default: m.WellnessListPage })));
+const WellnessDetailPage = lazy(() => import('@/pages/LocalServicesPages').then((m) => ({ default: m.WellnessDetailPage })));
+const CoffeeDetailPage = lazy(() => import('@/pages/LocalServicesPages').then((m) => ({ default: m.CoffeeDetailPage })));
+const LocalProductsListPage = lazy(() => import('@/pages/LocalServicesPages').then((m) => ({ default: m.LocalProductsListPage })));
+const LocalProductDetailPage = lazy(() => import('@/pages/LocalServicesPages').then((m) => ({ default: m.LocalProductDetailPage })));
+const PackagesListPage = lazy(() => import('@/pages/LocalServicesPages').then((m) => ({ default: m.PackagesListPage })));
+const PackageDetailPage = lazy(() => import('@/pages/LocalServicesPages').then((m) => ({ default: m.PackageDetailPage })));
+const PartnerDetailPage = lazy(() => import('@/pages/LocalServicesPages').then((m) => ({ default: m.PartnerDetailPage })));
+
+const SmartCartPage = lazy(() => import('@/pages/CartCheckoutPages').then((m) => ({ default: m.SmartCartPage })));
+const ServiceCheckoutPage = lazy(() => import('@/pages/CartCheckoutPages').then((m) => ({ default: m.ServiceCheckoutPage })));
+const ServiceBookingsPage = lazy(() => import('@/pages/CartCheckoutPages').then((m) => ({ default: m.ServiceBookingsPage })));
+const ServiceBookingDetailPage = lazy(() => import('@/pages/CartCheckoutPages').then((m) => ({ default: m.ServiceBookingDetailPage })));
+const MyTicketsPage = lazy(() => import('@/pages/CartCheckoutPages').then((m) => ({ default: m.MyTicketsPage })));
+const MyRentalsPage = lazy(() => import('@/pages/CartCheckoutPages').then((m) => ({ default: m.MyRentalsPage })));
+const MyActivitiesPage = lazy(() => import('@/pages/CartCheckoutPages').then((m) => ({ default: m.MyActivitiesPage })));
 
 function LocaleShell() {
   const { locale } = useParams<{ locale: string }>();
@@ -65,14 +100,47 @@ function LocaleShell() {
           <Route path="collections/:slug" element={<CollectionDetailPage />} />
           <Route path="destinations" element={<DestinationsListPage />} />
           <Route path="destinations/:slug" element={<DestinationDetailPage />} />
-          <Route path="reels" element={<ReelsPage />} />
+          <Route path="reels" element={<ReelsPage mode="feed" />} />
+          <Route path="reels/trending" element={<ReelsPage mode="trending" />} />
+          <Route path="reels/following" element={<ReelsPage mode="following" />} />
+          <Route path="reels/saved" element={<ReelsPage mode="saved" />} />
+          <Route path="reels/:slug" element={<ReelsPage mode="detail" />} />
+          <Route path="creators/:slug" element={<CreatorProfilePage />} />
           <Route path="map" element={<StaysPage forceMap />} />
           <Route path="ai" element={<NaviAIPage />} />
           <Route path="planner" element={<PlannerPage />} />
           <Route path="trips" element={<TripsPage />} />
           <Route path="experiences" element={<ExperienceHubPage kind="experience" />} />
+          <Route path="experiences/:slug" element={<ExperienceDetailPage />} />
+          <Route path="tours" element={<ToursListPage />} />
+          <Route path="tours/:slug" element={<TourDetailPage />} />
+          <Route path="tickets" element={<TicketsListPage />} />
+          <Route path="tickets/:slug" element={<TicketDetailPage />} />
+          <Route path="rentals" element={<RentalsListPage />} />
+          <Route path="rentals/motorbikes" element={<RentalsListPage mode="motorbikes" />} />
+          <Route path="rentals/cars" element={<RentalsListPage mode="cars" />} />
+          <Route path="rentals/:slug" element={<RentalDetailPage />} />
+          <Route path="transfers" element={<TransfersListPage />} />
+          <Route path="transfers/:slug" element={<TransferDetailPage />} />
+          <Route path="restaurants" element={<RestaurantsListPage />} />
+          <Route path="restaurants/:slug" element={<RestaurantDetailPage />} />
+          <Route path="wellness" element={<WellnessListPage />} />
+          <Route path="wellness/:slug" element={<WellnessDetailPage />} />
           <Route path="food" element={<ExperienceHubPage kind="food" />} />
           <Route path="coffee" element={<ExperienceHubPage kind="coffee" />} />
+          <Route path="coffee/:slug" element={<CoffeeDetailPage />} />
+          <Route path="local-products" element={<LocalProductsListPage />} />
+          <Route path="local-products/:slug" element={<LocalProductDetailPage />} />
+          <Route path="packages" element={<PackagesListPage />} />
+          <Route path="packages/:slug" element={<PackageDetailPage />} />
+          <Route path="partners/:slug" element={<PartnerDetailPage />} />
+          <Route path="cart" element={<SmartCartPage />} />
+          <Route path="service-checkout" element={<ServiceCheckoutPage />} />
+          <Route path="service-bookings" element={<ServiceBookingsPage />} />
+          <Route path="service-bookings/:id" element={<ServiceBookingDetailPage />} />
+          <Route path="my-tickets" element={<MyTicketsPage />} />
+          <Route path="my-rentals" element={<MyRentalsPage />} />
+          <Route path="my-activities" element={<MyActivitiesPage />} />
           <Route path="transport" element={<ExperienceHubPage kind="transport" />} />
           <Route path="deals" element={<DealsPage />} />
           <Route path="community" element={<GuidesPage />} />
@@ -84,7 +152,10 @@ function LocaleShell() {
           <Route path="bookings/:id" element={<BookingDetailPage />} />
           <Route path="messages" element={<InfoPage title="Messages (Demo)" body="Direct host messaging is simulated in Demo mode and will connect to a real-time chat backend in Production." />} />
           <Route path="rewards" element={<InfoPage title="NTrip Rewards (Demo)" body="Earn simulated demo reward points on every demo booking completed inside this browser." />} />
-          <Route path="creator" element={<InfoPage title="Creator Studio (Preview)" body="Travel creators can showcase vertical photo stories attached to NTrip stays. Full video upload & analytics will ship in a future release behind feature flags." />} />
+          <Route path="creator" element={<CreatorStudioPage />} />
+          <Route path="creator/videos" element={<CreatorVideosPage />} />
+          <Route path="creator/upload" element={<CreatorUploadPage />} />
+          <Route path="creator/analytics" element={<CreatorAnalyticsPage />} />
           <Route path="affiliate" element={<InfoPage title="Affiliate Program (Preview)" body="Track referrals and travel content commissions in future production releases. This preview explains program eligibility without active payouts." />} />
           <Route path="partner" element={<PartnerPage />} />
           <Route path="profile" element={<ProfilePage />} />

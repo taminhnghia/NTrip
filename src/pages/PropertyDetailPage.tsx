@@ -23,7 +23,8 @@ import type { ReviewTravellerType, RoomAllocation } from '@/types';
 import { getPropertyBySlug } from '@/repositories/demoRepository';
 import { getDestinationBySlug } from '@/data/destinations';
 import { PROPERTIES } from '@/data/propertiesSeed';
-import { DEMO_EXPERIENCES } from '@/data/contentData';
+import { DEMO_EXPERIENCES, DEMO_REELS, getReelBySlug } from '@/data/contentData';
+import { shareUrl } from '@/utils/share';
 import { useI18n } from '@/hooks/useI18n';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { checkAvailability, computeDateAvailability, makeInventoryKey } from '@/services/availabilityService';
@@ -33,6 +34,8 @@ import { formatIsoDate, getNightsList } from '@/utils/date';
 import { SmartImage } from '@/components/common/SmartImage';
 import { PropertyCard } from '@/components/property/PropertyCard';
 import { PriceCalendar } from '@/components/search/PriceCalendar';
+import { RelatedReelsSection } from '@/components/reels/RelatedReelsSection';
+import { CrossSellSection } from '@/components/marketplace/CrossSellSection';
 
 export function PropertyDetailPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -222,6 +225,9 @@ export function PropertyDetailPage() {
       return;
     }
 
+    const fromReelSlug = searchParams.get('fromReel');
+    const sourceReel = fromReelSlug ? getReelBySlug(fromReelSlug) : undefined;
+
     const result = createHold({
       propertyId: property.id,
       roomId: allocations[0].roomId,
@@ -233,6 +239,9 @@ export function PropertyDetailPage() {
       childAges: children > 0 ? childAges.slice(0, children) : [],
       rooms: totalSelectedRooms,
       checkoutIdentity: user.id || 'demo-session',
+      sourceReelId: sourceReel?.id,
+      sourceReelSlug: sourceReel?.slug,
+      sourceCreatorId: sourceReel?.creatorId,
     });
 
     if (!result.ok) {
@@ -246,11 +255,17 @@ export function PropertyDetailPage() {
     navigate(lp('/checkout'));
   };
 
-  const handleShare = () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(window.location.href).catch(() => {});
+  const handleShare = async () => {
+    const res = await shareUrl({
+      title: property.name[locale],
+      text: property.addressDescription[locale],
+      url: window.location.href,
+    });
+    if (res.ok) {
+      showToast(res.method === 'web_share' ? t('reels.sharedSuccess') : t('property.copied'));
+    } else if (res.method === 'failed') {
+      showToast(t('reels.shareFailed'));
     }
-    showToast(t('property.copied'));
   };
 
   const handleAddToTrip = () => {
@@ -1123,6 +1138,14 @@ export function PropertyDetailPage() {
         </aside>
       </div>
 
+      {/* Optional Cross-Sell Services (never preselected) */}
+      <CrossSellSection
+        destinationSlug={property.destinationSlug}
+        checkIn={checkIn}
+        checkOut={checkOut}
+        guests={adults + children}
+      />
+
       {/* Similar Stays */}
       <section className="mt-16">
         <h2 className="text-xl font-bold text-[#10233F] mb-5">{t('property.similarStays')}</h2>
@@ -1130,6 +1153,22 @@ export function PropertyDetailPage() {
           {fallbackSimilar.map((p) => <PropertyCard key={p.id} property={p} />)}
         </div>
       </section>
+
+      {/* Related Video Stories */}
+      <div className="mt-14">
+        <RelatedReelsSection
+          title={t('sections.trendingReelsTitle')}
+          reels={(() => {
+            const direct = DEMO_REELS.filter(
+              (r) => r.propertyId === property.id || r.destinationSlug === property.destinationSlug
+            );
+            return direct.length > 0 ? direct : DEMO_REELS.slice(0, 6);
+          })()}
+          ctaTo={lp('/reels')}
+          ctaLabel={t('sections.viewAll')}
+          limit={6}
+        />
+      </div>
 
       {/* Mobile Sticky Bottom Booking Bar */}
       <div className="lg:hidden fixed bottom-16 left-0 right-0 z-30 bg-white border-t border-[#E2E8F0] px-4 py-2.5 flex items-center justify-between gap-4 no-print">

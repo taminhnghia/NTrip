@@ -7,4 +7,5 @@
 - **Deterministic Local Navi AI**: Navi operates offline using deterministic rules grounded in seeded properties without requiring external LLM API keys.
 - **Demo Map Coordinates**: Map pins use representative coordinates rendered in a provider-agnostic SVG component (`DemoMapProvider`).
 - **Node Warning on Build**: `vite.config.ts` uses `__dirname`, which triggers a Vite 8 future-default informational warning during build without failing compilation.
-- **Bundle Size Advisory**: The main entry chunk (`dist/assets/index-*.js`) exceeds 500 kB minified (`790 kB`, gzip `243 kB`); further manual chunk splitting can be added when optimizing for production.
+- **Bundle Size Advisory**: The main entry chunk (`dist/assets/index-*.js`) exceeds 500 kB minified; further manual chunk splitting can be added when optimizing for production.
+- **Customer Marketplace Demo Scope**: Multi-service orders, carts, tour slots, and vehicle rentals persist locally in `localStorage` (`ntrip-marketplace-store-v1`, v1). All partner profiles are simulated (`verifiedPartnership: false`), supplier approvals are manually simulated for demo inspection, and electronic QR codes are explicitly stamped invalid for real-world admission.

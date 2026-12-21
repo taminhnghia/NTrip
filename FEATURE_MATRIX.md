@@ -19,6 +19,14 @@
 | Reviews | 7-category scores, filters, honest source tags, translation toggle | Done | Demo/partner/sponsored labels clearly disclosed |
 | Wishlist | 5 default + custom collections CRUD, move, notes, filter, sort | Done | Safe migration preserves existing `wishlistIds` |
 | Master Data | 30 dests, 105 properties, 315 rooms | Done | Preserves `prop-1`..`prop-60`, Scenarios B & J |
-| i18n | `vi`, `en`, `zh`, `ja` (630 keys) | Done | Verified empty-check & `{placeholder}` parity |
-| Testing | Automated business-logic & regression tests | Done | 52/52 passing in `src/tests/bookingIntegrity.test.ts` |
+| i18n | `vi`, `en`, `zh`, `ja` (1,027 keys) | Done | Verified empty-check & `{placeholder}` parity |
+| Reels & Creator (v1.3) | Shoppable Reels, Creator Studio, WebVTT, Attribution | Done | 25/25 passing in `src/tests/reelsV13.test.ts` |
+| Marketplace Search | Tabbed 7-service search panel in HomePage hero | Done | Preserves shared destination/dates/guests across tabs |
+| Tours & Tickets | Departure slot capacity, timed/open-date tickets, Demo QR | Done | QR explicitly stamped invalid for real-world entry |
+| Vehicle Rentals | Independent timestamp overlap + turnaround + maintenance | Done | No hotel night math; refundable deposit separated |
+| Transfers & Local | Airport/hourly transfers, restaurants, coffee, spa, products | Done | Passenger/luggage limits & night surcharge enforced |
+| Travel Packages | Bundled multi-service packages with standalone comparison | Done | `src/data/packagesData.ts` |
+| Smart Cart & Orders | Grouping, conflict warnings, strict revalidation, child cancel | Done | Never silently drops unavailable items |
+| Cross-Sell | Optional destination-matched suggestions | Done | Never preselected; standalone stay checkout preserved |
+| Testing | Automated business-logic & regression tests | Done | 52 + 25 + 13 passing across 3 test suites |
 | Production | Real DB/auth, server-side hold locks, live payments | Out of Scope (Demo) | Tracked in `PRODUCTION_CHECKLIST.md` |

@@ -4,8 +4,8 @@
 - `npm install --no-audit --no-fund` — clean install with zero `ERESOLVE` conflicts (`package-lock.json` generated without `--force` / `--legacy-peer-deps`).
 - `npm ci --dry-run --no-audit --no-fund` — exit 0.
 - `npm run lint` — `tsc --noEmit` (0 errors).
-- `npm run test:run` — **52/52 passing** in `src/tests/bookingIntegrity.test.ts` (30 original v1.1 tests + 22 v1.2 regression tests).
-- `npm run check:i18n` — **630 keys verified** across `vi`, `en`, `zh`, and `ja` (0 missing, 0 extra, 0 empty, `{placeholder}` parity verified).
+- `npm run test:run` — passes all 3 suites: `bookingIntegrity.test.ts` (52), `reelsV13.test.ts` (25), and `marketplace.test.ts` (13).
+- `npm run check:i18n` — **1,027 keys verified** across `vi`, `en`, `zh`, and `ja` (0 missing, 0 extra, 0 empty, `{placeholder}` parity verified).
 - `npm run build` — production Vite build succeeds cleanly (`dist/`).
 
 ## Regression Coverage (Tests 31–52)

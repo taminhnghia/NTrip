@@ -3,10 +3,13 @@ import { Bookmark, Share2 } from 'lucide-react';
 import { CURATED_COLLECTIONS, getCollectionBySlug } from '@/data/collectionsData';
 import { DESTINATIONS } from '@/data/destinations';
 import { PROPERTIES } from '@/data/propertiesSeed';
+import { DEMO_REELS } from '@/data/contentData';
+import { shareUrl } from '@/utils/share';
 import { useI18n } from '@/hooks/useI18n';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { SmartImage } from '@/components/common/SmartImage';
 import { PropertyCard } from '@/components/property/PropertyCard';
+import { RelatedReelsSection } from '@/components/reels/RelatedReelsSection';
 
 export function CollectionsListPage() {
   const { locale, t, lp } = useI18n();
@@ -89,12 +92,23 @@ export function CollectionDetailPage() {
     .filter(Boolean) as typeof CURATED_COLLECTIONS;
   const isSaved = savedCollectionIds.includes(collection.id);
 
-  const handleShare = () => {
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(window.location.href).catch(() => {});
+  const handleShare = async () => {
+    const res = await shareUrl({
+      title: collection.title[locale],
+      text: collection.description[locale],
+      url: window.location.href,
+    });
+    if (res.ok) {
+      showToast(res.method === 'web_share' ? t('reels.sharedSuccess') : t('property.copied'));
+    } else if (res.method === 'failed') {
+      showToast(t('reels.shareFailed'));
     }
-    showToast(t('property.copied'));
   };
+
+  const relatedReels = DEMO_REELS.filter(
+    (r) => collection.propertyIds.includes(r.propertyId) || collection.featuredDestinationSlugs.includes(r.destinationSlug)
+  );
+  const collectionReels = relatedReels.length > 0 ? relatedReels : DEMO_REELS.slice(0, 6);
 
   return (
     <div>
@@ -171,6 +185,14 @@ export function CollectionDetailPage() {
             ))}
           </div>
         </section>
+
+        <RelatedReelsSection
+          title={t('sections.trendingReelsTitle')}
+          reels={collectionReels}
+          ctaTo={lp('/reels')}
+          ctaLabel={t('sections.viewAll')}
+          limit={6}
+        />
 
         {related.length > 0 && (
           <section>

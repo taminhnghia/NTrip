@@ -15,9 +15,10 @@ import { DEMO_DEALS } from '@/data/contentData';
 import { useI18n } from '@/hooks/useI18n';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { checkAvailability, isHoldValid } from '@/services/availabilityService';
-import { calculatePriceQuote, evaluateVoucher } from '@/services/pricingService';
+import { calculatePriceQuote, evaluateVoucher, isPriceQuoteExpired } from '@/services/pricingService';
 import { formatCurrency } from '@/services/currencyService';
 import { SmartImage } from '@/components/common/SmartImage';
+import { CrossSellSection } from '@/components/marketplace/CrossSellSection';
 
 const travellerSchema = z.object({
   travellerName: z.string().trim().min(2),
@@ -47,6 +48,8 @@ export function CheckoutPage() {
   const showToast = useNTripStore((s) => s.showToast);
 
   const [nowMs, setNowMs] = useState(() => Date.now());
+  const [quoteAnchorMs, setQuoteAnchorMs] = useState(() => draft?.quoteAnchorMs ?? Date.now());
+  const [lastQuoteTotal, setLastQuoteTotal] = useState<number | null>(null);
   const [travellerName, setTravellerName] = useState(user.name.replace(' (Demo)', ''));
   const [travellerEmail, setTravellerEmail] = useState(user.email);
   const [travellerPhone, setTravellerPhone] = useState('0900123456');
@@ -65,7 +68,7 @@ export function CheckoutPage() {
     ensureInventory();
   }, [ensureInventory]);
 
-  // Countdown tick for active 10-minute room hold
+  // Countdown tick strictly for UI display & hold pruning — NEVER mutates quoteAnchorMs
   useEffect(() => {
     if (confirmed) return;
     const timer = window.setInterval(() => {
@@ -120,6 +123,7 @@ export function CheckoutPage() {
     );
   }, [draft, property, validatedAllocations, inventoryMap, holds, bookings, nowMs]);
 
+  // Stable quote snapshot: anchored to quoteAnchorMs, NEVER auto-extended by 1s countdown ticks
   const quote = useMemo(() => {
     if (!draft || !property || validatedAllocations.length === 0) return null;
     return calculatePriceQuote({
@@ -134,9 +138,18 @@ export function CheckoutPage() {
       loyaltyPointsAvailable: user.rewardsPoints,
       applyLoyaltyDiscount: applyLoyalty,
       inventoryMap,
-      nowMs,
+      nowMs: quoteAnchorMs,
     });
-  }, [draft, property, validatedAllocations, appliedVoucher, user.rewardsPoints, applyLoyalty, inventoryMap, nowMs]);
+  }, [draft, property, validatedAllocations, appliedVoucher, user.rewardsPoints, applyLoyalty, inventoryMap, quoteAnchorMs]);
+
+  const quoteExpired = Boolean(quote && isPriceQuoteExpired(quote, nowMs));
+  const quoteRemainingMs = quote ? Math.max(0, new Date(quote.quoteExpiresAt).getTime() - nowMs) : 0;
+
+  useEffect(() => {
+    if (quote?.valid && lastQuoteTotal === null) {
+      setLastQuoteTotal(quote.totalPayableVnd);
+    }
+  }, [quote, lastQuoteTotal]);
 
   // Confirmation screen takes priority after checkoutDraft is cleared atomically
   if (confirmed) {
@@ -176,11 +189,32 @@ export function CheckoutPage() {
             >
               {t('booking.goToTrips')}
             </button>
+            {confirmed.sourceReelSlug && (
+              <Link
+                to={lp(`/reels/${confirmed.sourceReelSlug}`)}
+                className="rounded-xl border border-[#0066FF]/30 bg-[#E8EFFA] px-6 py-2.5 text-sm font-semibold text-[#0066FF]"
+              >
+                {t('reels.returnToReel')}
+              </Link>
+            )}
             <Link to={lp('/')} className="rounded-xl border border-[#E2E8F0] px-6 py-2.5 text-sm font-semibold text-[#172B4D]">
               {t('common.backHome')}
             </Link>
           </div>
         </div>
+        {(() => {
+          const confirmedProp = getPropertyById(confirmed.propertyId);
+          if (!confirmedProp) return null;
+          return (
+            <CrossSellSection
+              destinationSlug={confirmedProp.destinationSlug}
+              checkIn={confirmed.checkIn}
+              checkOut={confirmed.checkOut}
+              guests={(confirmed.adults ?? 2) + (confirmed.children ?? 0)}
+              linkedBookingId={confirmed.id}
+            />
+          );
+        })()}
       </div>
     );
   }
@@ -210,7 +244,39 @@ export function CheckoutPage() {
 
   const hasActiveValidHold = Boolean(activeHold && isHoldValid(activeHold, nowMs));
 
+  const handleRefreshQuote = () => {
+    if (!property || !draft || validatedAllocations.length === 0) return;
+    const prevTotal = quote?.valid ? quote.totalPayableVnd : lastQuoteTotal;
+    const refreshNow = Date.now();
+    const freshQuote = calculatePriceQuote({
+      property,
+      allocations: validatedAllocations,
+      checkIn: draft.checkIn,
+      checkOut: draft.checkOut,
+      adults: draft.adults,
+      children: draft.children,
+      childAges: draft.childAges ?? [],
+      voucher: appliedVoucher,
+      loyaltyPointsAvailable: user.rewardsPoints,
+      applyLoyaltyDiscount: applyLoyalty,
+      inventoryMap,
+      nowMs: refreshNow,
+    });
+    setQuoteAnchorMs(refreshNow);
+    setNowMs(refreshNow);
+    setFormError(null);
+    if (freshQuote.valid && prevTotal !== null && freshQuote.totalPayableVnd !== prevTotal) {
+      setReviewRequiredTotal(freshQuote.totalPayableVnd);
+      setLastQuoteTotal(freshQuote.totalPayableVnd);
+    } else {
+      setReviewRequiredTotal(null);
+      if (freshQuote.valid) setLastQuoteTotal(freshQuote.totalPayableVnd);
+      showToast(t('quote.refreshedToast'));
+    }
+  };
+
   const handleRecheckAndHold = () => {
+    const tNow = Date.now();
     const res = createHold({
       propertyId: property.id,
       roomId: validatedAllocations[0].roomId,
@@ -222,9 +288,13 @@ export function CheckoutPage() {
       childAges: draft.childAges ?? [],
       rooms: validatedAllocations.reduce((s, a) => s + a.quantity, 0),
       checkoutIdentity: draft.checkoutIdentity ?? user.id,
-    });
+      sourceReelId: draft.sourceReelId,
+      sourceReelSlug: draft.sourceReelSlug,
+      sourceCreatorId: draft.sourceCreatorId,
+    }, undefined, tNow);
     if (res.ok) {
-      setNowMs(Date.now());
+      setNowMs(tNow);
+      setQuoteAnchorMs(tNow);
       setFormError(null);
       setReviewRequiredTotal(null);
       showToast(t('hold.holdCreated'));
@@ -294,6 +364,14 @@ export function CheckoutPage() {
       setFormError(holdExpired ? t('hold.expiredTitle') : t('quote.holdRequiredError'));
       return;
     }
+    if (quoteExpired) {
+      setFormError(t('quote.expiredError'));
+      return;
+    }
+    if (reviewRequiredTotal !== null) {
+      setFormError(t('quote.priceChangedError', { price: fmtPrice(reviewRequiredTotal) }));
+      return;
+    }
     if (!availability?.available || !quote?.valid) {
       setFormError(t('availability.soldOut'));
       return;
@@ -355,6 +433,9 @@ export function CheckoutPage() {
       travellerPhone: parsed.data.travellerPhone,
       specialRequests,
       voucherCode: quote.voucherDiscountVnd > 0 ? appliedVoucher?.code : undefined,
+      sourceReelId: draft.sourceReelId,
+      sourceReelSlug: draft.sourceReelSlug,
+      sourceCreatorId: draft.sourceCreatorId,
       paymentMethod,
       bookingStatus: 'CONFIRMED',
       paymentStatus,
@@ -402,17 +483,54 @@ export function CheckoutPage() {
         <p>{t('booking.demoBanner')}</p>
       </div>
 
-      {/* Hold Timer Banner */}
+      {/* Hold & Quote Timers (strictly separated lifecycles) */}
       {activeHold && !holdExpired && (
         <div className="rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#9A3412]">
-          <div className="flex items-center gap-2 font-semibold">
-            <Clock className="h-4 w-4 text-[#FF681F]" />
-            <span>{t('hold.bannerTitle')}</span>
-            <span className="font-mono font-bold text-[#10233F] tabular-nums bg-white px-2 py-0.5 rounded-md border border-[#FED7AA]">
-              {t('hold.expiresIn', { time: formatCountdown(holdRemainingMs) })}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 font-semibold">
+            <span className="inline-flex items-center gap-2">
+              <Clock className="h-4 w-4 text-[#FF681F]" />
+              <span>{t('hold.bannerTitle')}</span>
+              <span className="font-mono font-bold text-[#10233F] tabular-nums bg-white px-2 py-0.5 rounded-md border border-[#FED7AA]">
+                {t('hold.expiresIn', { time: formatCountdown(holdRemainingMs) })}
+              </span>
             </span>
+            {quote && (
+              <span className="inline-flex items-center gap-2 text-[#10233F]">
+                <span>{t('quote.expiresLabel')}</span>
+                <span className={`font-mono font-bold tabular-nums bg-white px-2 py-0.5 rounded-md border ${quoteExpired ? 'border-[#FECACA] text-[#DC2626]' : 'border-[#E2E8F0]'}`}>
+                  {formatCountdown(quoteRemainingMs)}
+                </span>
+              </span>
+            )}
           </div>
-          <span className="text-[11px] text-[#9A3412]/80">{t('hold.localSyncNote')}</span>
+          <div className="flex items-center gap-3">
+            {draft.sourceReelSlug && (
+              <Link
+                to={lp(`/reels/${draft.sourceReelSlug}`)}
+                className="text-[11px] font-semibold text-[#0066FF] hover:underline"
+              >
+                {t('reels.returnToReel')}
+              </Link>
+            )}
+            <span className="text-[11px] text-[#9A3412]/80">{t('hold.localSyncNote')}</span>
+          </div>
+        </div>
+      )}
+
+      {quoteExpired && (
+        <div className="rounded-2xl bg-[#FEF2F2] border border-[#FECACA] p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#991B1B]">
+          <div>
+            <p className="font-bold">{t('quote.expiredError')}</p>
+            <p className="mt-0.5">{t('quote.expiredDesc')}</p>
+          </div>
+          <button
+            type="button"
+            onClick={handleRefreshQuote}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#10233F] text-white px-4 py-2 text-xs font-semibold"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            {t('quote.refreshCta')}
+          </button>
         </div>
       )}
 
@@ -568,7 +686,7 @@ export function CheckoutPage() {
 
           <button
             type="submit"
-            disabled={submitting || !hasActiveValidHold || !availability?.available || !quote?.valid || reviewRequiredTotal !== null}
+            disabled={submitting || !hasActiveValidHold || quoteExpired || !availability?.available || !quote?.valid || reviewRequiredTotal !== null}
             className="w-full h-12 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] disabled:bg-[#CBD5E1] disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors"
           >
             {t('booking.confirmCta')}

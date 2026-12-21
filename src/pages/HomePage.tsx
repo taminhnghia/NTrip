@@ -33,8 +33,9 @@ import { getDiscountedNightlyPrice } from '@/services/pricingService';
 import { getRecommendations } from '@/services/recommendationService';
 import { formatShortDate } from '@/utils/date';
 import { LOCALE_META } from '@/config/appConfig';
-import { SearchBar } from '@/components/search/SearchBar';
+import { ServiceSearchPanel } from '@/components/marketplace/ServiceSearchPanel';
 import { PropertyCard } from '@/components/property/PropertyCard';
+import { RelatedReelsSection } from '@/components/reels/RelatedReelsSection';
 import { SmartImage } from '@/components/common/SmartImage';
 import { LazySection } from '@/components/common/LazySection';
 
@@ -188,7 +189,7 @@ export function HomePage() {
                 </div>
 
                 <div className="max-w-5xl">
-                  <SearchBar />
+                  <ServiceSearchPanel />
                 </div>
               </div>
             </div>
@@ -288,47 +289,17 @@ export function HomePage() {
 
       case 'trendingReels':
         return (
-          <section key={id} className="max-w-[1440px] mx-auto px-4 sm:px-6 pt-16">
-            {sectionHeader(t('sections.trendingReelsTitle'), t('sections.trendingReelsSubtitle'), '/reels', t('sections.viewAll'))}
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
-              {trendingReels.map((reel) => {
-                const prop = PROPERTIES.find((p) => p.id === reel.propertyId);
-                const saved = prop ? wishlistIds.includes(prop.id) : false;
-                return (
-                  <div key={reel.id} className="group relative aspect-[9/16] rounded-2xl overflow-hidden bg-[#10233F]">
-                    <Link to={lp(`/reels?id=${reel.id}`)} className="block h-full w-full">
-                      <SmartImage src={reel.posterImage} alt={reel.title[locale]} className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105" />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => prop && toggleWishlist(prop.id)}
-                      aria-label={t('property.save')}
-                      className="absolute top-3 right-3 h-8 w-8 rounded-full bg-black/45 backdrop-blur-sm flex items-center justify-center text-white hover:bg-black/65"
-                    >
-                      <Heart className={`h-4 w-4 ${saved ? 'fill-[#FF681F] text-[#FF681F]' : ''}`} />
-                    </button>
-                    <Link
-                      to={lp(`/reels?id=${reel.id}`)}
-                      aria-label={reel.title[locale]}
-                      className="absolute top-3 left-3 h-8 w-8 rounded-full bg-white/90 text-[#10233F] flex items-center justify-center"
-                    >
-                      <Play className="h-3.5 w-3.5 fill-[#10233F] ml-0.5" />
-                    </Link>
-                    <div className="absolute bottom-0 inset-x-0 p-3 text-white pointer-events-none">
-                      <div className="text-[11px] text-white/80 mb-0.5 truncate">{reel.creator.name}</div>
-                      <div className="text-xs font-semibold leading-snug line-clamp-2 mb-1">{prop?.name[locale] ?? reel.title[locale]}</div>
-                      {prop && (
-                        <div className="text-xs font-bold text-[#00E0CE] tabular-nums">
-                          {fmtPrice(getDiscountedNightlyPrice(prop.basePriceVnd, prop.discountPercent))}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
+          <LazySection key={id} minHeightClass="min-h-[320px]">
+            <section className="max-w-[1440px] mx-auto px-4 sm:px-6 pt-16">
+              <RelatedReelsSection
+                title={t('sections.trendingReelsTitle')}
+                reels={trendingReels}
+                ctaTo={lp('/reels')}
+                ctaLabel={t('sections.viewAll')}
+                limit={6}
+              />
+            </section>
+          </LazySection>
         );
 
       case 'popularDestinations':

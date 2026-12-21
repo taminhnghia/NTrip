@@ -456,26 +456,263 @@ export interface Property {
   coordinates: { lat: number; lng: number };
 }
 
+export type ReelMediaType = 'VIDEO' | 'IMAGE_PREVIEW' | 'PHOTO_CAROUSEL';
+
+export type ReelCategory =
+  | 'stay'
+  | 'villa'
+  | 'luxury'
+  | 'food'
+  | 'coffee'
+  | 'experience'
+  | 'adventure'
+  | 'hidden_gems'
+  | 'budget'
+  | 'couple'
+  | 'family'
+  | 'local_life';
+
+export type ModerationStatus =
+  | 'DRAFT'
+  | 'PENDING_REVIEW'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'HIDDEN'
+  | 'ARCHIVED';
+
+export type SponsorshipStatus = 'none' | 'organic' | 'sponsored' | 'partner_hosted' | 'editorial';
+
+export type CreatorType =
+  | 'traveller'
+  | 'blogger'
+  | 'local_expert'
+  | 'property_host'
+  | 'travel_agency'
+  | 'sponsored_creator'
+  | 'ntrip_editorial';
+
+export type ReportReason =
+  | 'misleading_price'
+  | 'wrong_property'
+  | 'copyright'
+  | 'spam'
+  | 'inappropriate'
+  | 'undisclosed_ad'
+  | 'low_quality'
+  | 'fake_review';
+
+export interface VideoSource {
+  url: string;
+  type: 'mp4' | 'webm' | 'hls' | 'indexeddb';
+  label?: string;
+  quality?: 'auto' | '720p' | '1080p';
+}
+
+export interface VttCue {
+  id: string;
+  startSec: number;
+  endSec: number;
+  text: string;
+}
+
+export interface SubtitleTrack {
+  lang: Locale;
+  label: string;
+  vttContent?: string;
+  cues?: VttCue[];
+  isOriginal?: boolean;
+  isDemoSample?: boolean;
+}
+
+export interface ReelCommentReply {
+  id: string;
+  author: string;
+  authorId?: string;
+  text: string;
+  createdAt: string;
+  isOwn?: boolean;
+}
+
+export interface ReelCommentItem {
+  id: string;
+  author: string;
+  authorId?: string;
+  text: string;
+  createdAt: string;
+  isOwn?: boolean;
+  replies?: ReelCommentReply[];
+}
+
+export interface CreatorProfile {
+  id: string;
+  slug: string;
+  name: string;
+  handle: string;
+  creatorType: CreatorType;
+  avatarImage: string;
+  coverImage: string;
+  bio: LocalizedText;
+  languages: Locale[];
+  interests: ReelCategory[];
+  featuredDestinationSlugs: string[];
+  linkedPropertyIds: string[];
+  seedFollowers: number;
+  sponsorshipDisclosure?: LocalizedText;
+  verificationStatus: 'editorial_demo' | 'partner_demo' | 'unverified';
+  isDemoProfile: true;
+}
+
+export interface ReelSeedStats {
+  views: number;
+  likes: number;
+  saves: number;
+  shares: number;
+  comments: number;
+}
+
 export interface ReelItem {
   id: string;
+  slug: string;
+  creatorId: string;
+  creatorType: CreatorType;
   propertyId: string;
+  destinationId: string;
   destinationSlug: string;
-  category: 'stay' | 'food' | 'experience';
+  relatedPropertyIds: string[];
+  relatedExperienceIds: string[];
+  category: ReelCategory;
+  tags: string[];
   title: LocalizedText;
   caption: LocalizedText;
+  localizedTitle: LocalizedText;
+  localizedCaption: LocalizedText;
+  localizedHashtags: Record<Locale, string[]>;
   creator: {
     id: string;
+    slug: string;
     name: string;
     handle: string;
     followers: number;
+    creatorType: CreatorType;
+    avatarImage?: string;
   };
+  mediaType: ReelMediaType;
+  videoUrl?: string;
+  videoSources?: VideoSource[];
+  indexedDbMediaId?: string;
   posterImage: string;
+  thumbnailImage: string;
+  carouselImages?: string[];
+  aspectRatio: '9:16' | '4:5' | '16:9';
   durationSec: number;
+  durationSeconds: number;
+  subtitleTracks: SubtitleTrack[];
+  publishedAt: string;
+  updatedAt: string;
+  moderationStatus: ModerationStatus;
+  sponsorshipStatus: SponsorshipStatus;
+  affiliateEligibility: boolean;
+  sourceAttribution: string;
+  mediaLicense: string;
+  verificationStatus: 'editorial_demo' | 'partner_demo' | 'community_demo';
+  seedStats: ReelSeedStats;
   likes: number;
   views: number;
-  comments: Array<{ id: string; author: string; text: string; createdAt: string }>;
+  comments: ReelCommentItem[];
   isTrending: boolean;
   isImagePreviewOnly: boolean;
+  isDemoContent: true;
+  isLocalUpload?: boolean;
+  rightsConfirmed?: boolean;
+}
+
+export interface ReelReport {
+  id: string;
+  reelId: string;
+  reporterId: string;
+  reason: ReportReason;
+  note: string;
+  createdAt: string;
+  status: 'OPEN' | 'REVIEWED' | 'DISMISSED' | 'ACTIONED';
+}
+
+export interface ModerationEvent {
+  id: string;
+  reelId: string;
+  fromStatus: ModerationStatus;
+  toStatus: ModerationStatus;
+  actorName: string;
+  actorRole: UserRole;
+  note: string;
+  createdAt: string;
+}
+
+export type AttributionStatus =
+  | 'TRACKED'
+  | 'BOOKED'
+  | 'CONFIRMED'
+  | 'COMPLETED'
+  | 'CANCELLED'
+  | 'REFUNDED'
+  | 'ELIGIBLE'
+  | 'SETTLED';
+
+export interface AttributionRecord {
+  id: string;
+  dedupeKey: string;
+  reelId: string;
+  reelSlug: string;
+  creatorId: string;
+  propertyId: string;
+  bookingId?: string;
+  bookingReference?: string;
+  status: AttributionStatus;
+  commissionRatePercent: number;
+  bookingValueVnd: number;
+  estimatedCommissionVnd: number;
+  payableCommissionVnd: number;
+  clickedAt: string;
+  expiresAt: string;
+  updatedAt: string;
+  windowDays: number;
+  history: Array<{ status: AttributionStatus; at: string; note: string }>;
+  isDemoSimulation: true;
+}
+
+export type ReelAnalyticsEventType =
+  | 'impression'
+  | 'view'
+  | 'complete'
+  | 'like'
+  | 'save'
+  | 'share'
+  | 'comment'
+  | 'property_click'
+  | 'availability_check'
+  | 'booking_start'
+  | 'booking_confirmed'
+  | 'booking_completed'
+  | 'video_to_trip';
+
+export interface ReelAnalyticsEvent {
+  id: string;
+  reelId: string;
+  creatorId: string;
+  sessionId: string;
+  type: ReelAnalyticsEventType;
+  watchDurationSec?: number;
+  bookingValueVnd?: number;
+  createdAt: string;
+  isLocalDemoEvent: true;
+}
+
+export interface ReelSearchState {
+  query: string;
+  category: ReelCategory | 'all';
+  destination: string;
+  maxBudgetVnd: number;
+  availableOnly: boolean;
+  hashtag: string;
 }
 
 export interface ExperienceItem {
@@ -587,6 +824,9 @@ export interface DemoBooking {
   travellerPhone: string;
   specialRequests: string;
   voucherCode?: string;
+  sourceReelId?: string;
+  sourceReelSlug?: string;
+  sourceCreatorId?: string;
   paymentMethod: PaymentMethod;
   bookingStatus: BookingStatus;
   paymentStatus: PaymentStatus;
@@ -700,7 +940,11 @@ export interface CheckoutDraft {
   checkoutIdentity?: string;
   expectedTotalVnd?: number;
   quoteExpiresAt?: string;
+  quoteAnchorMs?: number;
   voucherCode?: string;
+  sourceReelId?: string;
+  sourceReelSlug?: string;
+  sourceCreatorId?: string;
 }
 
 export type DnaCompanion = 'solo' | 'couple' | 'family' | 'friends' | 'workation';
@@ -794,3 +1038,4 @@ export interface DestinationGuide {
   relatedSlugs: string[];
 }
 
+export * from './marketplace';

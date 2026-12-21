@@ -73,34 +73,177 @@ export const DEMO_DEALS: DealItem[] = [
   },
 ];
 
-export const DEMO_REELS: ReelItem[] = PROPERTIES.slice(0, 12).map((prop, idx) => ({
-  id: `reel-${idx + 1}`,
-  propertyId: prop.id,
-  destinationSlug: prop.destinationSlug,
-  category: idx % 3 === 0 ? 'stay' : idx % 3 === 1 ? 'experience' : 'food',
-  title: prop.name,
-  caption: {
+import type { ReelCategory } from '@/types';
+import { DEMO_CREATORS } from './creatorsData';
+import { DESTINATIONS } from './destinations';
+
+const ALL_REEL_CATEGORIES: ReelCategory[] = [
+  'stay',
+  'villa',
+  'luxury',
+  'food',
+  'coffee',
+  'experience',
+  'adventure',
+  'hidden_gems',
+  'budget',
+  'couple',
+  'family',
+  'local_life',
+];
+
+function buildSampleVtt(title: string, place: string, lang: 'vi' | 'en' | 'zh' | 'ja'): string {
+  const lines = {
+    vi: [
+      `Chào buổi sáng tại ${place}.`,
+      `Góc nhìn thực tế tại ${title}.`,
+      'Kiểm tra phòng trống và giá demo ngay trên NTrip.',
+    ],
+    en: [
+      `Morning light across ${place}.`,
+      `Story preview inside ${title}.`,
+      'Check live demo availability and pricing on NTrip.',
+    ],
+    zh: [
+      `${place} 的清晨微光。`,
+      `${title} 实景故事预览。`,
+      '在 NTrip 查看实时演示房态与价格。',
+    ],
+    ja: [
+      `${place} の穏やかな朝。`,
+      `${title} のストーリープレビュー。`,
+      'NTrip で空室とデモ料金を確認できます。',
+    ],
+  }[lang];
+
+  return [
+    'WEBVTT',
+    '',
+    '1',
+    '00:00:00.000 --> 00:00:05.000',
+    lines[0],
+    '',
+    '2',
+    '00:00:05.000 --> 00:00:11.000',
+    lines[1],
+    '',
+    '3',
+    '00:00:11.000 --> 00:00:18.000',
+    lines[2],
+  ].join('\n');
+}
+
+export const DEMO_REELS: ReelItem[] = PROPERTIES.slice(0, 12).map((prop, idx) => {
+  const creator = DEMO_CREATORS[idx % DEMO_CREATORS.length];
+  const dest = DESTINATIONS.find((d) => d.slug === prop.destinationSlug);
+  const category = ALL_REEL_CATEGORIES[idx % ALL_REEL_CATEGORIES.length];
+  const isCarousel = idx % 3 === 1 && prop.images.length >= 2;
+  const durationSec = 18 + (idx % 4) * 6;
+  const baseViews = 8200 + idx * 2400;
+  const baseLikes = 420 + idx * 135;
+  const slug = `${prop.slug}-story-${idx + 1}`;
+  const publishedDate = new Date(Date.now() - (14 - idx) * 86400000).toISOString();
+  const hashtags = {
+    vi: ['#NTripDemo', `#${prop.destinationSlug.replace(/-/g, '')}`, `#${category}`, '#XemLaThich'],
+    en: ['#NTripDemo', `#${prop.destinationSlug.replace(/-/g, '')}`, `#${category}`, '#TravelStory'],
+    zh: ['#NTrip演示', `#${category}`, '#旅行灵感'],
+    ja: ['#NTripデモ', `#${category}`, '#旅ストーリー'],
+  };
+  const caption = {
     vi: `Bình minh yên bình tại ${prop.name.vi}. Xem là thích, thích là đi cùng NTrip.`,
     en: `Quiet morning light at ${prop.name.en}. See it. Love it. Go with NTrip.`,
     zh: `${prop.name.zh}的清晨光影。一眼心动，说走就走。`,
     ja: `${prop.name.ja}の静かな朝。見て、ときめいて、旅に出よう。`,
-  },
-  creator: {
-    id: `creator-${(idx % 5) + 1}`,
-    name: ['Hà Vy Travel', 'Khoa Đi Đâu', 'Linh Wander', 'Minh Khôi Lens', 'Mai Anh Notes'][idx % 5],
-    handle: ['@havytravel', '@khoadidau', '@linhwander', '@minhkhoilens', '@maianhnotes'][idx % 5],
-    followers: 12400 + idx * 4300,
-  },
-  posterImage: VERTICAL_MEDIA_POOL[idx % VERTICAL_MEDIA_POOL.length],
-  durationSec: 18 + (idx % 4) * 9,
-  likes: 420 + idx * 135,
-  views: 8200 + idx * 2400,
-  comments: [
-    { id: `c-${idx}-1`, author: 'Ngọc Trâm', text: 'Góc nhìn thoáng đẹp quá, đánh dấu cho dịp tới!', createdAt: '2h' },
-  ],
-  isTrending: idx < 6,
-  isImagePreviewOnly: true,
-}));
+  };
+  const sponsorshipStatus =
+    creator.creatorType === 'sponsored_creator'
+      ? 'sponsored'
+      : creator.creatorType === 'ntrip_editorial'
+        ? 'editorial'
+        : creator.creatorType === 'property_host'
+          ? 'partner_hosted'
+          : 'organic';
+
+  return {
+    id: `reel-${idx + 1}`,
+    slug,
+    creatorId: creator.id,
+    creatorType: creator.creatorType,
+    propertyId: prop.id,
+    destinationId: dest?.id ?? prop.destinationId,
+    destinationSlug: prop.destinationSlug,
+    relatedPropertyIds: PROPERTIES.filter((p) => p.destinationSlug === prop.destinationSlug && p.id !== prop.id)
+      .slice(0, 3)
+      .map((p) => p.id),
+    relatedExperienceIds: [`exp-${(idx % 6) + 1}`],
+    category,
+    tags: [category, prop.destinationSlug, prop.category, ...prop.travelStyles.slice(0, 2)],
+    title: prop.name,
+    caption,
+    localizedTitle: prop.name,
+    localizedCaption: caption,
+    localizedHashtags: hashtags,
+    creator: {
+      id: creator.id,
+      slug: creator.slug,
+      name: creator.name,
+      handle: creator.handle,
+      followers: creator.seedFollowers,
+      creatorType: creator.creatorType,
+      avatarImage: creator.avatarImage,
+    },
+    mediaType: isCarousel ? 'PHOTO_CAROUSEL' : 'IMAGE_PREVIEW',
+    posterImage: VERTICAL_MEDIA_POOL[idx % VERTICAL_MEDIA_POOL.length],
+    thumbnailImage: VERTICAL_MEDIA_POOL[idx % VERTICAL_MEDIA_POOL.length],
+    carouselImages: isCarousel ? [VERTICAL_MEDIA_POOL[idx % VERTICAL_MEDIA_POOL.length], ...prop.images.slice(0, 3)] : undefined,
+    aspectRatio: '9:16',
+    durationSec,
+    durationSeconds: durationSec,
+    subtitleTracks: [
+      { lang: 'vi', label: 'Tiếng Việt (Mẫu)', vttContent: buildSampleVtt(prop.name.vi, dest?.name.vi ?? prop.destinationSlug, 'vi'), isOriginal: true, isDemoSample: true },
+      { lang: 'en', label: 'English (Sample)', vttContent: buildSampleVtt(prop.name.en, dest?.name.en ?? prop.destinationSlug, 'en'), isDemoSample: true },
+      { lang: 'zh', label: '中文（示例）', vttContent: buildSampleVtt(prop.name.zh, dest?.name.zh ?? prop.destinationSlug, 'zh'), isDemoSample: true },
+      { lang: 'ja', label: '日本語（サンプル）', vttContent: buildSampleVtt(prop.name.ja, dest?.name.ja ?? prop.destinationSlug, 'ja'), isDemoSample: true },
+    ],
+    publishedAt: publishedDate,
+    updatedAt: publishedDate,
+    moderationStatus: 'APPROVED',
+    sponsorshipStatus,
+    affiliateEligibility: true,
+    sourceAttribution: `${creator.name} · NTrip Demo Catalog`,
+    mediaLicense: 'NTrip Demo Internal Image Asset (Non-commercial preview)',
+    verificationStatus: creator.creatorType === 'ntrip_editorial' ? 'editorial_demo' : 'community_demo',
+    seedStats: {
+      views: baseViews,
+      likes: baseLikes,
+      saves: Math.round(baseLikes * 0.35),
+      shares: Math.round(baseLikes * 0.14),
+      comments: 1,
+    },
+    likes: baseLikes,
+    views: baseViews,
+    comments: [
+      {
+        id: `c-${idx}-1`,
+        author: 'Ngọc Trâm',
+        text: 'Góc nhìn thoáng đẹp quá, đánh dấu cho dịp tới!',
+        createdAt: '2h',
+        replies: [],
+      },
+    ],
+    isTrending: idx < 6,
+    isImagePreviewOnly: true,
+    isDemoContent: true,
+  };
+});
+
+export function getReelBySlug(slug: string, customReels: ReelItem[] = []): ReelItem | undefined {
+  return [...customReels, ...DEMO_REELS].find((r) => r.slug === slug || r.id === slug);
+}
+
+export function getReelById(id: string, customReels: ReelItem[] = []): ReelItem | undefined {
+  return [...customReels, ...DEMO_REELS].find((r) => r.id === id);
+}
 
 export const DEMO_EXPERIENCES: ExperienceItem[] = [
   {

@@ -211,7 +211,23 @@ export function TripsPage() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
-      <h1 className="text-2xl font-bold text-[#10233F] mb-6">{t('nav.trips')}</h1>
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
+        <h1 className="text-2xl font-bold text-[#10233F]">{t('nav.trips')}</h1>
+        <div className="flex flex-wrap gap-2 text-xs font-semibold">
+          <Link to={lp('/service-bookings')} className="rounded-xl border border-[#E2E8F0] bg-white hover:border-[#0066FF] px-3 py-1.5 text-[#172B4D]">
+            {t('mkt.serviceBookingsTitle')}
+          </Link>
+          <Link to={lp('/my-tickets')} className="rounded-xl border border-[#E2E8F0] bg-white hover:border-[#0066FF] px-3 py-1.5 text-[#172B4D]">
+            {t('mkt.myTicketsLink')}
+          </Link>
+          <Link to={lp('/my-rentals')} className="rounded-xl border border-[#E2E8F0] bg-white hover:border-[#0066FF] px-3 py-1.5 text-[#172B4D]">
+            {t('mkt.myRentalsLink')}
+          </Link>
+          <Link to={lp('/my-activities')} className="rounded-xl border border-[#E2E8F0] bg-white hover:border-[#0066FF] px-3 py-1.5 text-[#172B4D]">
+            {t('mkt.myActivitiesLink')}
+          </Link>
+        </div>
+      </div>
       {bookings.length === 0 ? (
         <div className="bg-white rounded-2xl border border-[#E2E8F0] p-12 text-center">
           <p className="text-sm text-[#64748B] mb-5">{t('account.emptyTrips')}</p>

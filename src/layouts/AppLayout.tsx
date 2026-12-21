@@ -11,6 +11,7 @@ import {
   PlaySquare,
   RotateCcw,
   Search,
+  ShoppingBag,
   Sparkles,
   User,
   WifiOff,
@@ -20,6 +21,7 @@ import type { CurrencyCode, Locale } from '@/types';
 import { APP_CONFIG, LOCALE_META } from '@/config/appConfig';
 import { useI18n } from '@/hooks/useI18n';
 import { useNTripStore } from '@/stores/useNTripStore';
+import { useMarketplaceStore } from '@/stores/useMarketplaceStore';
 import { useOnlineStatus, usePWAInstall } from '@/hooks/usePWA';
 import { NTripLogo } from '@/components/common/NTripLogo';
 
@@ -33,6 +35,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const toastMessage = useNTripStore((s) => s.toastMessage);
   const showToast = useNTripStore((s) => s.showToast);
   const resetAllDemoData = useNTripStore((s) => s.resetAllDemoData);
+  const cartCount = useMarketplaceStore((s) => s.smartCart.length);
+  const resetMarketplace = useMarketplaceStore((s) => s.resetMarketplace);
   const isOnline = useOnlineStatus();
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
 
@@ -53,11 +57,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   const navLinks = [
     { to: '/stays', label: t('nav.stays') },
-    { to: '/collections', label: t('collections.navLabel') },
+    { to: '/tours', label: t('mkt.tabTour') },
+    { to: '/tickets', label: t('mkt.tabTicket') },
+    { to: '/rentals', label: t('mkt.tabRental') },
+    { to: '/transfers', label: t('mkt.tabTransfer') },
+    { to: '/packages', label: t('mkt.tabPackage') },
     { to: '/reels', label: t('nav.reels') },
     { to: '/planner', label: t('nav.planner') },
-    { to: '/deals', label: t('nav.deals') },
-    { to: '/travel-dna', label: t('travelDna.navLabel') },
   ];
 
   const search = useNTripStore((s) => s.search);
@@ -98,7 +104,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 </span>
               </Link>
             ) : (
-              <nav className="hidden lg:flex items-center gap-5 text-sm font-medium text-[#64748B]" aria-label="Primary navigation">
+              <nav className="hidden lg:flex items-center gap-3.5 xl:gap-5 text-[13px] font-medium text-[#64748B]" aria-label="Primary navigation">
                 {navLinks.map((item) => (
                   <NavLink
                     key={item.to}
@@ -174,6 +180,19 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <Bell className="h-4 w-4" />
               {unreadCount > 0 && (
                 <span className="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-[#FF681F]" />
+              )}
+            </Link>
+
+            <Link
+              to={lp('/cart')}
+              className="relative h-9 w-9 rounded-xl hover:bg-[#F6F8FC] flex items-center justify-center text-[#172B4D] shrink-0"
+              aria-label={t('mkt.cartTitle')}
+            >
+              <ShoppingBag className="h-4 w-4" />
+              {cartCount > 0 && (
+                <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 rounded-full bg-[#0066FF] text-[10px] font-semibold text-white flex items-center justify-center px-1 tabular-nums">
+                  {cartCount}
+                </span>
               )}
             </Link>
 
@@ -272,8 +291,17 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 <h4 className="text-sm font-semibold text-white mb-3">{t('nav.explore')}</h4>
                 <ul className="space-y-2 text-xs text-white/70">
                   <li><Link to={lp('/stays')} className="hover:text-white">{t('nav.stays')}</Link></li>
+                  <li><Link to={lp('/tours')} className="hover:text-white">{t('mkt.toursTitle')}</Link></li>
+                  <li><Link to={lp('/tickets')} className="hover:text-white">{t('mkt.ticketsTitle')}</Link></li>
+                  <li><Link to={lp('/rentals')} className="hover:text-white">{t('mkt.rentalsTitle')}</Link></li>
+                  <li><Link to={lp('/transfers')} className="hover:text-white">{t('mkt.transfersTitle')}</Link></li>
+                  <li><Link to={lp('/packages')} className="hover:text-white">{t('mkt.packagesTitle')}</Link></li>
+                  <li><Link to={lp('/restaurants')} className="hover:text-white">{t('mkt.restaurantsTitle')}</Link></li>
+                  <li><Link to={lp('/wellness')} className="hover:text-white">{t('mkt.wellnessTitle')}</Link></li>
+                  <li><Link to={lp('/local-products')} className="hover:text-white">{t('mkt.localProductsTitle')}</Link></li>
                   <li><Link to={lp('/collections')} className="hover:text-white">{t('collections.navLabel')}</Link></li>
                   <li><Link to={lp('/travel-dna')} className="hover:text-white">{t('travelDna.navLabel')}</Link></li>
+                  <li><Link to={lp('/deals')} className="hover:text-white">{t('nav.deals')}</Link></li>
                   <li><Link to={lp('/destinations')} className="hover:text-white">{t('sections.popularDestinationsTitle')}</Link></li>
                   <li><Link to={lp('/experiences')} className="hover:text-white">{t('categories.experience')}</Link></li>
                   <li><Link to={lp('/food')} className="hover:text-white">{t('categories.food')}</Link></li>
@@ -304,6 +332,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                       type="button"
                       onClick={() => {
                         resetAllDemoData();
+                        resetMarketplace();
                         showToast(t('common.resetConfirmed'));
                       }}
                       className="inline-flex items-center gap-1.5 text-white/70 hover:text-white"

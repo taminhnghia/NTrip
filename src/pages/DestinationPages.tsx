@@ -11,6 +11,8 @@ import { useI18n } from '@/hooks/useI18n';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { SmartImage } from '@/components/common/SmartImage';
 import { PropertyCard } from '@/components/property/PropertyCard';
+import { RelatedReelsSection } from '@/components/reels/RelatedReelsSection';
+import { CrossSellSection } from '@/components/marketplace/CrossSellSection';
 
 export function DestinationsListPage() {
   const { locale, t, lp } = useI18n();
@@ -309,20 +311,43 @@ export function DestinationDetailPage() {
           </section>
         )}
 
-        {/* Reels */}
-        <section>
-          <h2 className="text-xl font-bold text-[#10233F] mb-4">{t('sections.trendingReelsTitle')}</h2>
-          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            {fallbackReels.map((reel) => (
-              <Link key={reel.id} to={lp(`/reels?id=${reel.id}`)} className="group relative aspect-[9/16] max-h-72 rounded-2xl overflow-hidden bg-[#10233F]">
-                <SmartImage src={reel.posterImage} alt={reel.title[locale]} className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300" />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/15 to-transparent" />
-                <Play className="absolute top-3 left-3 h-5 w-5 text-white fill-white" />
-                <div className="absolute bottom-3 inset-x-3 text-white text-xs font-semibold line-clamp-2">{reel.title[locale]}</div>
+        {/* Local Services Hub for this Destination */}
+        <section className="space-y-4">
+          <div className="flex flex-wrap gap-2">
+            {[
+              { to: `/tours?dest=${dest.slug}`, label: t('mkt.toursTitle') },
+              { to: `/tickets?dest=${dest.slug}`, label: t('mkt.ticketsTitle') },
+              { to: `/rentals?dest=${dest.slug}`, label: t('mkt.rentalsTitle') },
+              { to: `/transfers?dest=${dest.slug}`, label: t('mkt.transfersTitle') },
+              { to: `/restaurants?dest=${dest.slug}`, label: t('mkt.restaurantsTitle') },
+              { to: `/wellness?dest=${dest.slug}`, label: t('mkt.wellnessTitle') },
+              { to: `/packages?dest=${dest.slug}`, label: t('mkt.packagesTitle') },
+            ].map((link) => (
+              <Link
+                key={link.to}
+                to={lp(link.to)}
+                className="rounded-xl border border-[#E2E8F0] bg-white hover:border-[#0066FF] hover:text-[#0066FF] px-3.5 py-2 text-xs font-semibold text-[#172B4D] transition-colors"
+              >
+                {link.label}
               </Link>
             ))}
           </div>
+          <CrossSellSection
+            destinationSlug={dest.slug}
+            checkIn={search.checkIn}
+            checkOut={search.checkOut}
+            guests={search.adults + search.children}
+          />
         </section>
+
+        {/* Reels */}
+        <RelatedReelsSection
+          title={t('sections.trendingReelsTitle')}
+          reels={fallbackReels}
+          ctaTo={lp('/reels')}
+          ctaLabel={t('sections.viewAll')}
+          limit={6}
+        />
 
         {/* FAQ & Related Destinations */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">

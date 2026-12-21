@@ -16,3 +16,12 @@ Key TypeScript interfaces are defined in `src/types/index.ts`.
 - **WishlistCollection**: `id`, `name`, `isDefault`, `propertyIds[]`, `notes: Record<string, string>`, `createdAt`, `updatedAt`.
 - **DestinationGuide**: Best season, ideal durations, coffee spots, experiences, 2/3/5-day `DestinationDayPlan[]`, FAQs, related slugs.
 - **HomepageSectionConfig**: Declarative config for the 20 homepage sections.
+
+## Customer Marketplace Entities (`src/types/marketplace.ts`)
+- **PartnerSupplier**: Demo supplier metadata with `isDemoPartner: true` and `verifiedPartnership: false`.
+- **TourItem / TourDepartureSlot / TourReservationRecord**: Scheduled tours/experiences with slot capacity, adult/child/infant pricing, and `INSTANT` vs `SUPPLIER_CONFIRMATION`.
+- **TicketItem / TicketOption / ElectronicDemoVoucher**: `TIMED_ENTRY`, `DATE_SPECIFIC`, and `OPEN_DATE` passes issuing deterministic demo QR vouchers stamped `isDemoInvalidForRealEntry: true`.
+- **VehicleItem / VehicleMaintenanceBlock / VehicleReservationRecord**: Fleet records with `turnaroundBufferMinutes`, maintenance blocks, separated `securityDepositVnd`, and timestamp intervals `[startIso, endIso]`.
+- **TransferItem**: Airport/intercity/hourly rides with passenger/luggage caps and night surcharge.
+- **LocalVenueItem / LocalProductItem / TravelPackageItem**: Dining, coffee, spa, specialty products, and multi-service bundles.
+- **SmartCartItem / TimeConflictWarning / TravelOrder / ChildReservation**: Multi-service cart and order records supporting independent child reservation cancellation and honest `PARTIALLY_PENDING` / `PARTIALLY_CANCELLED` states.

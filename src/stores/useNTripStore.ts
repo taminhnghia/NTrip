@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import type {
+  AttributionRecord,
   AvailabilityResult,
   CheckoutDraft,
   CurrencyCode,
@@ -9,9 +10,18 @@ import type {
   InventoryAdjustment,
   InventoryHold,
   Locale,
+  ModerationEvent,
+  ModerationStatus,
   NaviMessage,
   NotificationItem,
   PartnerApplication,
+  ReelAnalyticsEvent,
+  ReelAnalyticsEventType,
+  ReelCategory,
+  ReelCommentItem,
+  ReelItem,
+  ReelReport,
+  ReportReason,
   RoomInventory,
   SearchState,
   TravelDNA,
@@ -21,7 +31,7 @@ import type {
 } from '@/types';
 import { getDefaultStayDates } from '@/utils/date';
 import { PROPERTIES } from '@/data/propertiesSeed';
-import { DEMO_DEALS } from '@/data/contentData';
+import { DEMO_DEALS, DEMO_REELS } from '@/data/contentData';
 import {
   buildInitialInventoryMap,
   checkAvailability,
@@ -31,6 +41,11 @@ import {
   pruneExpiredHolds,
 } from '@/services/availabilityService';
 import { calculatePriceQuote, isPriceQuoteExpired } from '@/services/pricingService';
+import {
+  createAttributionRecord,
+  reverseAttributionForBooking,
+  transitionAttributionStatus,
+} from '@/services/attributionService';
 
 export type { CheckoutDraft } from '@/types';
 
@@ -79,20 +94,20 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   {
     id: 'notif-1',
     title: {
-      vi: 'Chào mừng đến NTrip Demo v1.2.0',
-      en: 'Welcome to NTrip Demo v1.2.0',
-      zh: '欢迎体验 NTrip 演示版 v1.2.0',
-      ja: 'NTrip デモ版 v1.2.0 へようこそ',
+      vi: 'Chào mừng đến NTrip Demo v1.3.0',
+      en: 'Welcome to NTrip Demo v1.3.0',
+      zh: '欢迎体验 NTrip 演示版 v1.3.0',
+      ja: 'NTrip デモ版 v1.3.0 へようこそ',
     },
     body: {
-      vi: 'Thử mã NTRIP10 hoặc HELLO200 khi đặt phòng mô phỏng. Tồn kho giữ chỗ 10 phút được đồng bộ trong trình duyệt.',
-      en: 'Try NTRIP10 or HELLO200 during demo checkout. 10-minute room holds sync locally across tabs.',
-      zh: '模拟结算可试用 NTRIP10 或 HELLO200。10 分钟房量锁定将在浏览器内本地同步。',
-      ja: 'デモ予約で NTRIP10 / HELLO200 が使えます。10分間の在庫仮押さえはタブ間で同期されます。',
+      vi: 'Khám phá Video Reels gắn chỗ nghỉ, Creator Studio Lite và quy trình đặt phòng giữ chỗ 10 phút được đồng bộ cục bộ.',
+      en: 'Explore property-linked Reels, Creator Studio Lite, and 10-minute room holds synced locally in your browser.',
+      zh: '探索绑定房源的 Reels、创作者中心精简版与本地同步的 10 分钟房量锁定。',
+      ja: '宿泊先連動リール、クリエイタースタジオLite、10分間仮押さえを体験できます。',
     },
     createdAt: new Date().toISOString(),
     read: false,
-    link: '/deals',
+    link: '/reels',
   },
 ];
 
@@ -320,7 +335,20 @@ interface NTripStoreState {
   likedReelIds: string[];
   savedReelIds: string[];
   followedCreatorIds: string[];
-  reelComments: Record<string, Array<{ id: string; author: string; text: string; createdAt: string }>>;
+  reelComments: Record<string, ReelCommentItem[]>;
+  hiddenReelIds: string[];
+  notInterestedReelIds: string[];
+  hiddenCreatorIds: string[];
+  watchedReelHistory: Array<{ reelId: string; category: ReelCategory; completed: boolean; at: string }>;
+  reelPersonalizationEnabled: boolean;
+  reelReports: ReelReport[];
+  customReels: ReelItem[];
+  moderationOverrides: Record<string, ModerationStatus>;
+  moderationEvents: ModerationEvent[];
+  attributionRecords: AttributionRecord[];
+  reelAnalyticsEvents: ReelAnalyticsEvent[];
+  lastActiveReelSlug: string | null;
+  analyticsSessionId: string;
   notifications: NotificationItem[];
   partnerApplications: PartnerApplication[];
   user: DemoUserProfile;
@@ -367,6 +395,23 @@ interface NTripStoreState {
   toggleSaveReel: (reelId: string) => void;
   toggleFollowCreator: (creatorId: string) => void;
   addReelComment: (reelId: string, author: string, text: string) => void;
+  addReelCommentReply: (reelId: string, commentId: string, author: string, text: string) => void;
+  deleteOwnReelComment: (reelId: string, commentId: string) => void;
+  deleteOwnReelReply: (reelId: string, commentId: string, replyId: string) => void;
+  toggleHideReel: (reelId: string) => void;
+  markReelNotInterested: (reelId: string) => void;
+  toggleHideCreator: (creatorId: string) => void;
+  recordReelWatch: (reelId: string, category: ReelCategory, completed?: boolean, watchDurationSec?: number) => void;
+  setReelPersonalizationEnabled: (enabled: boolean) => void;
+  resetRecommendationHistory: () => void;
+  reportReel: (reelId: string, reason: ReportReason, note: string) => ReelReport;
+  addCustomReel: (reel: ReelItem) => void;
+  deleteCustomReel: (reelId: string) => void;
+  transitionReelModeration: (reelId: string, toStatus: ModerationStatus, note: string) => boolean;
+  trackReelAttributionClick: (input: { reelId: string; reelSlug: string; creatorId: string; propertyId: string }) => AttributionRecord;
+  markBookingCompletedForAttribution: (bookingId: string) => void;
+  recordReelAnalyticsEvent: (input: { reelId: string; creatorId: string; type: ReelAnalyticsEventType; watchDurationSec?: number; bookingValueVnd?: number }) => void;
+  setLastActiveReelSlug: (slug: string | null) => void;
   markAllNotificationsRead: () => void;
   addPartnerApplication: (app: PartnerApplication) => void;
   switchDemoRole: (role: UserRole) => void;
@@ -400,6 +445,19 @@ export const useNTripStore = create<NTripStoreState>()(
       savedReelIds: [],
       followedCreatorIds: [],
       reelComments: {},
+      hiddenReelIds: [],
+      notInterestedReelIds: [],
+      hiddenCreatorIds: [],
+      watchedReelHistory: [],
+      reelPersonalizationEnabled: true,
+      reelReports: [],
+      customReels: [],
+      moderationOverrides: {},
+      moderationEvents: [],
+      attributionRecords: [],
+      reelAnalyticsEvents: [],
+      lastActiveReelSlug: null,
+      analyticsSessionId: `sess-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
       notifications: INITIAL_NOTIFICATIONS,
       partnerApplications: [],
       user: INITIAL_USER,
@@ -808,33 +866,70 @@ export const useNTripStore = create<NTripStoreState>()(
           appliedAt: nowIso,
         }));
 
-        // Atomically transition hold -> CONVERTED and insert authoritative booking
-        set((s) => ({
-          inventoryMap: invMap,
-          holds: prunedHolds.map((h) =>
-            h.id === hold.id ? { ...h, status: 'CONVERTED' } : h
-          ),
-          bookings: [authoritativeBooking, ...s.bookings],
-          inventoryAdjustments: [...adjustments, ...s.inventoryAdjustments],
-          checkoutDraft: null,
-          user: { ...s.user, rewardsPoints: s.user.rewardsPoints + 150 },
-          notifications: [
-            {
-              id: `notif-${nowMs}`,
-              title: {
-                vi: `Đã xác nhận đặt phòng Demo #${authoritativeBooking.reference}`,
-                en: `Demo booking confirmed #${authoritativeBooking.reference}`,
-                zh: `演示预订已确认 #${authoritativeBooking.reference}`,
-                ja: `デモ予約確定 #${authoritativeBooking.reference}`,
+        // Atomically transition hold -> CONVERTED, insert authoritative booking, and attribute if originated from a Reel
+        set((s) => {
+          let nextAttributions = s.attributionRecords;
+          let nextAnalytics = s.reelAnalyticsEvents;
+          if (authoritativeBooking.sourceReelId && authoritativeBooking.sourceCreatorId) {
+            const { record, duplicate } = createAttributionRecord(nextAttributions, {
+              reelId: authoritativeBooking.sourceReelId,
+              reelSlug: authoritativeBooking.sourceReelSlug ?? authoritativeBooking.sourceReelId,
+              creatorId: authoritativeBooking.sourceCreatorId,
+              propertyId: authoritativeBooking.propertyId,
+              bookingId: authoritativeBooking.id,
+              bookingReference: authoritativeBooking.reference,
+              bookingValueVnd: authoritativeBooking.priceSnapshot.totalPayableVnd,
+              status: 'CONFIRMED',
+              nowMs,
+              note: 'booking_confirmed_from_reel',
+            });
+            if (!duplicate) {
+              nextAttributions = [record, ...nextAttributions];
+            }
+            nextAnalytics = [
+              {
+                id: `ev-${nowMs}-bc`,
+                reelId: authoritativeBooking.sourceReelId,
+                creatorId: authoritativeBooking.sourceCreatorId,
+                sessionId: s.analyticsSessionId,
+                type: 'booking_confirmed' as const,
+                bookingValueVnd: authoritativeBooking.priceSnapshot.totalPayableVnd,
+                createdAt: nowIso,
+                isLocalDemoEvent: true as const,
               },
-              body: authoritativeBooking.propertyName,
-              createdAt: nowIso,
-              read: false,
-              link: `/bookings/${authoritativeBooking.id}`,
-            },
-            ...s.notifications,
-          ],
-        }));
+              ...nextAnalytics,
+            ].slice(0, 500);
+          }
+
+          return {
+            inventoryMap: invMap,
+            holds: prunedHolds.map((h) =>
+              h.id === hold.id ? { ...h, status: 'CONVERTED' } : h
+            ),
+            bookings: [authoritativeBooking, ...s.bookings],
+            inventoryAdjustments: [...adjustments, ...s.inventoryAdjustments],
+            attributionRecords: nextAttributions,
+            reelAnalyticsEvents: nextAnalytics,
+            checkoutDraft: null,
+            user: { ...s.user, rewardsPoints: s.user.rewardsPoints + 150 },
+            notifications: [
+              {
+                id: `notif-${nowMs}`,
+                title: {
+                  vi: `Đã xác nhận đặt phòng Demo #${authoritativeBooking.reference}`,
+                  en: `Demo booking confirmed #${authoritativeBooking.reference}`,
+                  zh: `演示预订已确认 #${authoritativeBooking.reference}`,
+                  ja: `デモ予約確定 #${authoritativeBooking.reference}`,
+                },
+                body: authoritativeBooking.propertyName,
+                createdAt: nowIso,
+                read: false,
+                link: `/bookings/${authoritativeBooking.id}`,
+              },
+              ...s.notifications,
+            ],
+          };
+        });
 
         return { ok: true, booking: authoritativeBooking, availability: avail };
       },
@@ -881,6 +976,11 @@ export const useNTripStore = create<NTripStoreState>()(
               : b
           ),
           inventoryAdjustments: [...releaseAdjustments, ...s.inventoryAdjustments],
+          attributionRecords: reverseAttributionForBooking(
+            s.attributionRecords,
+            bookingId,
+            target.paymentStatus === 'PAID' || target.paymentStatus === 'DEPOSIT_PAID' ? 'REFUNDED' : 'CANCELLED'
+          ),
         }));
         return { ok: true };
       },
@@ -898,17 +998,25 @@ export const useNTripStore = create<NTripStoreState>()(
       addNaviMessage: (msg) => set((s) => ({ naviMessages: [...s.naviMessages, msg] })),
       clearNaviMessages: () => set({ naviMessages: [] }),
       toggleLikeReel: (reelId) =>
-        set((s) => ({
-          likedReelIds: s.likedReelIds.includes(reelId)
-            ? s.likedReelIds.filter((id) => id !== reelId)
-            : [...s.likedReelIds, reelId],
-        })),
+        set((s) => {
+          const already = s.likedReelIds.includes(reelId);
+          const nextIds = already ? s.likedReelIds.filter((id) => id !== reelId) : [...s.likedReelIds, reelId];
+          const reel = [...s.customReels, ...DEMO_REELS].find((r) => r.id === reelId);
+          const nextEvents = !already && reel
+            ? [{ id: `ev-${Date.now()}-like`, reelId, creatorId: reel.creatorId, sessionId: s.analyticsSessionId, type: 'like' as const, createdAt: new Date().toISOString(), isLocalDemoEvent: true as const }, ...s.reelAnalyticsEvents].slice(0, 500)
+            : s.reelAnalyticsEvents;
+          return { likedReelIds: nextIds, reelAnalyticsEvents: nextEvents };
+        }),
       toggleSaveReel: (reelId) =>
-        set((s) => ({
-          savedReelIds: s.savedReelIds.includes(reelId)
-            ? s.savedReelIds.filter((id) => id !== reelId)
-            : [...s.savedReelIds, reelId],
-        })),
+        set((s) => {
+          const already = s.savedReelIds.includes(reelId);
+          const nextIds = already ? s.savedReelIds.filter((id) => id !== reelId) : [...s.savedReelIds, reelId];
+          const reel = [...s.customReels, ...DEMO_REELS].find((r) => r.id === reelId);
+          const nextEvents = !already && reel
+            ? [{ id: `ev-${Date.now()}-save`, reelId, creatorId: reel.creatorId, sessionId: s.analyticsSessionId, type: 'save' as const, createdAt: new Date().toISOString(), isLocalDemoEvent: true as const }, ...s.reelAnalyticsEvents].slice(0, 500)
+            : s.reelAnalyticsEvents;
+          return { savedReelIds: nextIds, reelAnalyticsEvents: nextEvents };
+        }),
       toggleFollowCreator: (creatorId) =>
         set((s) => ({
           followedCreatorIds: s.followedCreatorIds.includes(creatorId)
@@ -916,15 +1024,231 @@ export const useNTripStore = create<NTripStoreState>()(
             : [...s.followedCreatorIds, creatorId],
         })),
       addReelComment: (reelId, author, text) =>
+        set((s) => {
+          const clean = text.trim();
+          if (!clean) return {};
+          const reel = [...s.customReels, ...DEMO_REELS].find((r) => r.id === reelId);
+          return {
+            reelComments: {
+              ...s.reelComments,
+              [reelId]: [
+                ...(s.reelComments[reelId] ?? []),
+                {
+                  id: `rc-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+                  author,
+                  authorId: s.user.id,
+                  text: clean,
+                  createdAt: new Date().toISOString(),
+                  isOwn: true,
+                  replies: [],
+                },
+              ],
+            },
+            reelAnalyticsEvents: reel
+              ? [{ id: `ev-${Date.now()}-cmt`, reelId, creatorId: reel.creatorId, sessionId: s.analyticsSessionId, type: 'comment' as const, createdAt: new Date().toISOString(), isLocalDemoEvent: true as const }, ...s.reelAnalyticsEvents].slice(0, 500)
+              : s.reelAnalyticsEvents,
+          };
+        }),
+      addReelCommentReply: (reelId, commentId, author, text) =>
+        set((s) => {
+          const clean = text.trim();
+          if (!clean) return {};
+          const current = s.reelComments[reelId] ?? [];
+          const reply = {
+            id: `rr-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+            author,
+            authorId: s.user.id,
+            text: clean,
+            createdAt: new Date().toISOString(),
+            isOwn: true,
+          };
+          const found = current.some((c) => c.id === commentId);
+          const nextComments = found
+            ? current.map((c) => (c.id === commentId ? { ...c, replies: [...(c.replies ?? []), reply] } : c))
+            : [...current, { id: commentId, author: 'Seed', text: '', createdAt: '', isOwn: false, replies: [reply] }];
+          return { reelComments: { ...s.reelComments, [reelId]: nextComments } };
+        }),
+      deleteOwnReelComment: (reelId, commentId) =>
         set((s) => ({
           reelComments: {
             ...s.reelComments,
-            [reelId]: [
-              ...(s.reelComments[reelId] ?? []),
-              { id: `rc-${Date.now()}`, author, text, createdAt: 'now' },
-            ],
+            [reelId]: (s.reelComments[reelId] ?? []).filter((c) => !(c.id === commentId && c.isOwn)),
           },
         })),
+      deleteOwnReelReply: (reelId, commentId, replyId) =>
+        set((s) => ({
+          reelComments: {
+            ...s.reelComments,
+            [reelId]: (s.reelComments[reelId] ?? []).map((c) =>
+              c.id === commentId
+                ? { ...c, replies: (c.replies ?? []).filter((r) => !(r.id === replyId && r.isOwn)) }
+                : c
+            ),
+          },
+        })),
+      toggleHideReel: (reelId) =>
+        set((s) => ({
+          hiddenReelIds: s.hiddenReelIds.includes(reelId)
+            ? s.hiddenReelIds.filter((id) => id !== reelId)
+            : [...s.hiddenReelIds, reelId],
+        })),
+      markReelNotInterested: (reelId) =>
+        set((s) => ({
+          notInterestedReelIds: s.notInterestedReelIds.includes(reelId)
+            ? s.notInterestedReelIds
+            : [...s.notInterestedReelIds, reelId],
+        })),
+      toggleHideCreator: (creatorId) =>
+        set((s) => ({
+          hiddenCreatorIds: s.hiddenCreatorIds.includes(creatorId)
+            ? s.hiddenCreatorIds.filter((id) => id !== creatorId)
+            : [...s.hiddenCreatorIds, creatorId],
+        })),
+      recordReelWatch: (reelId, category, completed = false, watchDurationSec = 0) =>
+        set((s) => {
+          const reel = [...s.customReels, ...DEMO_REELS].find((r) => r.id === reelId);
+          return {
+            watchedReelHistory: [
+              { reelId, category, completed, at: new Date().toISOString() },
+              ...s.watchedReelHistory.filter((w) => !(w.reelId === reelId && !completed)),
+            ].slice(0, 60),
+            reelAnalyticsEvents: reel
+              ? [
+                  {
+                    id: `ev-${Date.now()}-${completed ? 'cmp' : 'vw'}`,
+                    reelId,
+                    creatorId: reel.creatorId,
+                    sessionId: s.analyticsSessionId,
+                    type: (completed ? 'complete' : 'view') as ReelAnalyticsEventType,
+                    watchDurationSec,
+                    createdAt: new Date().toISOString(),
+                    isLocalDemoEvent: true as const,
+                  },
+                  ...s.reelAnalyticsEvents,
+                ].slice(0, 500)
+              : s.reelAnalyticsEvents,
+          };
+        }),
+      setReelPersonalizationEnabled: (enabled) => set({ reelPersonalizationEnabled: enabled }),
+      resetRecommendationHistory: () =>
+        set({
+          watchedReelHistory: [],
+          notInterestedReelIds: [],
+          hiddenReelIds: [],
+          hiddenCreatorIds: [],
+          reelPersonalizationEnabled: true,
+        }),
+      reportReel: (reelId, reason, note) => {
+        const report: ReelReport = {
+          id: `rep-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          reelId,
+          reporterId: get().user.id,
+          reason,
+          note: note.trim(),
+          createdAt: new Date().toISOString(),
+          status: 'OPEN',
+        };
+        set((s) => ({ reelReports: [report, ...s.reelReports] }));
+        return report;
+      },
+      addCustomReel: (reel) =>
+        set((s) => ({
+          customReels: [reel, ...s.customReels.filter((r) => r.id !== reel.id)],
+          moderationEvents: [
+            {
+              id: `mod-${Date.now()}`,
+              reelId: reel.id,
+              fromStatus: 'DRAFT',
+              toStatus: reel.moderationStatus,
+              actorName: s.user.name,
+              actorRole: s.user.role,
+              note: 'creator_submitted_demo',
+              createdAt: new Date().toISOString(),
+            },
+            ...s.moderationEvents,
+          ],
+        })),
+      deleteCustomReel: (reelId) =>
+        set((s) => ({
+          customReels: s.customReels.filter((r) => r.id !== reelId),
+        })),
+      transitionReelModeration: (reelId, toStatus, note) => {
+        const s = get();
+        const role = s.user.role;
+        const allowedRoles: UserRole[] = ['moderator', 'admin', 'super_admin'];
+        if (!allowedRoles.includes(role) && toStatus !== 'PENDING_REVIEW' && toStatus !== 'DRAFT') {
+          return false;
+        }
+        const custom = s.customReels.find((r) => r.id === reelId);
+        const seed = DEMO_REELS.find((r) => r.id === reelId);
+        const fromStatus: ModerationStatus = custom?.moderationStatus ?? s.moderationOverrides[reelId] ?? seed?.moderationStatus ?? 'DRAFT';
+        const evt: ModerationEvent = {
+          id: `mod-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          reelId,
+          fromStatus,
+          toStatus,
+          actorName: s.user.name,
+          actorRole: role,
+          note: note.trim() || `status_changed_to_${toStatus.toLowerCase()}`,
+          createdAt: new Date().toISOString(),
+        };
+        set((prev) => ({
+          customReels: prev.customReels.map((r) =>
+            r.id === reelId ? { ...r, moderationStatus: toStatus, updatedAt: evt.createdAt } : r
+          ),
+          moderationOverrides: { ...prev.moderationOverrides, [reelId]: toStatus },
+          moderationEvents: [evt, ...prev.moderationEvents],
+          reelReports:
+            toStatus === 'HIDDEN' || toStatus === 'REJECTED'
+              ? prev.reelReports.map((rep) => (rep.reelId === reelId ? { ...rep, status: 'ACTIONED' } : rep))
+              : prev.reelReports,
+        }));
+        return true;
+      },
+      trackReelAttributionClick: (input) => {
+        const { record, duplicate } = createAttributionRecord(get().attributionRecords, {
+          reelId: input.reelId,
+          reelSlug: input.reelSlug,
+          creatorId: input.creatorId,
+          propertyId: input.propertyId,
+          status: 'TRACKED',
+        });
+        if (!duplicate) {
+          set((s) => ({ attributionRecords: [record, ...s.attributionRecords] }));
+        }
+        return record;
+      },
+      markBookingCompletedForAttribution: (bookingId) =>
+        set((s) => ({
+          bookings: s.bookings.map((b) =>
+            b.id === bookingId && b.bookingStatus === 'CONFIRMED'
+              ? { ...b, bookingStatus: 'COMPLETED' }
+              : b
+          ),
+          attributionRecords: s.attributionRecords.map((r) =>
+            r.bookingId === bookingId && r.status === 'CONFIRMED'
+              ? transitionAttributionStatus(r, 'COMPLETED', 'demo_stay_completed')
+              : r
+          ),
+        })),
+      recordReelAnalyticsEvent: (input) =>
+        set((s) => ({
+          reelAnalyticsEvents: [
+            {
+              id: `ev-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+              reelId: input.reelId,
+              creatorId: input.creatorId,
+              sessionId: s.analyticsSessionId,
+              type: input.type,
+              watchDurationSec: input.watchDurationSec,
+              bookingValueVnd: input.bookingValueVnd,
+              createdAt: new Date().toISOString(),
+              isLocalDemoEvent: true as const,
+            },
+            ...s.reelAnalyticsEvents,
+          ].slice(0, 500),
+        })),
+      setLastActiveReelSlug: (lastActiveReelSlug) => set({ lastActiveReelSlug }),
       markAllNotificationsRead: () =>
         set((s) => ({
           notifications: s.notifications.map((n) => ({ ...n, read: true })),
@@ -966,6 +1290,18 @@ export const useNTripStore = create<NTripStoreState>()(
           savedReelIds: [],
           followedCreatorIds: [],
           reelComments: {},
+          hiddenReelIds: [],
+          notInterestedReelIds: [],
+          hiddenCreatorIds: [],
+          watchedReelHistory: [],
+          reelPersonalizationEnabled: true,
+          reelReports: [],
+          customReels: [],
+          moderationOverrides: {},
+          moderationEvents: [],
+          attributionRecords: [],
+          reelAnalyticsEvents: [],
+          lastActiveReelSlug: null,
           notifications: INITIAL_NOTIFICATIONS,
           partnerApplications: [],
           user: INITIAL_USER,
@@ -975,7 +1311,7 @@ export const useNTripStore = create<NTripStoreState>()(
     }),
     {
       name: PERSIST_KEY,
-      version: 3,
+      version: 4,
       migrate: (persistedState: unknown) => {
         const ps = (persistedState ?? {}) as Partial<NTripStoreState>;
         const existingWishlistIds = Array.isArray(ps.wishlistIds) ? ps.wishlistIds : INITIAL_WISHLIST_IDS;
@@ -991,6 +1327,18 @@ export const useNTripStore = create<NTripStoreState>()(
           wishlistCollections: existingCollections,
           savedCollectionIds: Array.isArray(ps.savedCollectionIds) ? ps.savedCollectionIds : [],
           travelDNA: ps.travelDNA ?? null,
+          hiddenReelIds: Array.isArray(ps.hiddenReelIds) ? ps.hiddenReelIds : [],
+          notInterestedReelIds: Array.isArray(ps.notInterestedReelIds) ? ps.notInterestedReelIds : [],
+          hiddenCreatorIds: Array.isArray(ps.hiddenCreatorIds) ? ps.hiddenCreatorIds : [],
+          watchedReelHistory: Array.isArray(ps.watchedReelHistory) ? ps.watchedReelHistory : [],
+          reelPersonalizationEnabled: typeof ps.reelPersonalizationEnabled === 'boolean' ? ps.reelPersonalizationEnabled : true,
+          reelReports: Array.isArray(ps.reelReports) ? ps.reelReports : [],
+          customReels: Array.isArray(ps.customReels) ? ps.customReels : [],
+          moderationOverrides: ps.moderationOverrides && typeof ps.moderationOverrides === 'object' ? ps.moderationOverrides : {},
+          moderationEvents: Array.isArray(ps.moderationEvents) ? ps.moderationEvents : [],
+          attributionRecords: Array.isArray(ps.attributionRecords) ? ps.attributionRecords : [],
+          reelAnalyticsEvents: Array.isArray(ps.reelAnalyticsEvents) ? ps.reelAnalyticsEvents : [],
+          lastActiveReelSlug: ps.lastActiveReelSlug ?? null,
           bookings: Array.isArray(ps.bookings)
             ? ps.bookings.map((b) => ({
                 ...b,
@@ -1026,6 +1374,18 @@ export const useNTripStore = create<NTripStoreState>()(
         savedReelIds: state.savedReelIds,
         followedCreatorIds: state.followedCreatorIds,
         reelComments: state.reelComments,
+        hiddenReelIds: state.hiddenReelIds,
+        notInterestedReelIds: state.notInterestedReelIds,
+        hiddenCreatorIds: state.hiddenCreatorIds,
+        watchedReelHistory: state.watchedReelHistory,
+        reelPersonalizationEnabled: state.reelPersonalizationEnabled,
+        reelReports: state.reelReports,
+        customReels: state.customReels,
+        moderationOverrides: state.moderationOverrides,
+        moderationEvents: state.moderationEvents,
+        attributionRecords: state.attributionRecords,
+        reelAnalyticsEvents: state.reelAnalyticsEvents,
+        lastActiveReelSlug: state.lastActiveReelSlug,
         notifications: state.notifications,
         partnerApplications: state.partnerApplications,
         user: state.user,

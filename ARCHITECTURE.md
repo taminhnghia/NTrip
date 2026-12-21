@@ -15,4 +15,10 @@
   - `collectionsData.ts`: 15 curated collections dynamically computed via attribute predicates.
   - `destinationGuides.ts`: 30 destination guides with 2/3/5-day itineraries.
   - `contentData.ts`: Deals/vouchers, reels previews, experiences, travel guides, FAQs.
-- **Localization (`src/locales/`)**: `vi.ts`, `en.ts`, `zh.ts`, `ja.ts` (630 parity-verified keys).
+- **Localization (`src/locales/`)**: `vi.ts`, `en.ts`, `zh.ts`, `ja.ts` (1,027 parity-verified keys including 179 `mkt.*` marketplace keys).
+- **Customer Marketplace Layer**:
+  - Dedicated persisted Zustand store (`src/stores/useMarketplaceStore.ts`, key `ntrip-marketplace-store-v1`, v1) keeps `useNTripStore.ts` isolated.
+  - Domain services: `tourAvailabilityService.ts`, `vehicleAvailabilityService.ts`, `ticketTransferService.ts`, `serviceCartService.ts`, `travelOrderService.ts`.
+  - Seeded demo catalogs: `partnersData.ts`, `toursData.ts`, `ticketsData.ts`, `vehiclesData.ts`, `transfersData.ts`, `diningWellnessData.ts`, `packagesData.ts`.
+  - Lazy-loaded page chunks: `ToursTicketsPages.tsx`, `RentalsTransfersPages.tsx`, `LocalServicesPages.tsx`, `CartCheckoutPages.tsx`.
+  - Components: `ServiceSearchPanel.tsx`, `ServiceCard.tsx`, `DemoQrCode.tsx`, `CrossSellSection.tsx`.

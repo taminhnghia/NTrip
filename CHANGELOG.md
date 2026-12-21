@@ -1,5 +1,18 @@
 # CHANGELOG — NTrip
 
+## Customer Marketplace Extension (2026-12-20)
+### Added
+- **Multi-Service Marketplace Catalogs (`src/data/`)**: 8 honest demo partner profiles (`partnersData.ts`), 8 tours & local experiences (`toursData.ts`), 6 attraction tickets (`ticketsData.ts`), 8 motorbikes & cars with maintenance blocks (`vehiclesData.ts`), 6 airport/intercity transfers (`transfersData.ts`), 7 restaurants/coffee/spa venues & 4 local products (`diningWellnessData.ts`), and 4 bundled packages (`packagesData.ts`). All assets reuse local `MEDIA_ASSETS`.
+- **Independent Domain Engines (`src/services/`)**: `tourAvailabilityService.ts` (slot capacity & refund policy), `vehicleAvailabilityService.ts` (timestamp-based `[startMs, endMs + turnaroundBufferMs)` overlap checks & deposit separation), `ticketTransferService.ts` (timed/open-date validation, transfer capacity/night surcharge, deterministic 21×21 Demo QR matrix), `serviceCartService.ts` (grouping, voucher, deposit separation, time-conflict detection), and `travelOrderService.ts` (strict revalidation refusing partial failures without silently dropping items).
+- **Dedicated Store (`src/stores/useMarketplaceStore.ts`)**: Persisted Zustand store (`ntrip-marketplace-store-v1`, v1) preserving `useNTripStore.ts` untouched. Wired to footer Demo Reset.
+- **UI Components & Lazy Pages**: `ServiceSearchPanel` (7 service tabs mounted in HomePage hero while preserving blinking category marquee), `ServiceCard`, `DemoQrCode` (`DEMO · NOT VALID FOR ENTRY`), `CrossSellSection` (never preselected; mounted on `PropertyDetailPage`, `CheckoutPage` confirmation, and `DestinationDetailPage`), plus `ToursTicketsPages`, `RentalsTransfersPages`, `LocalServicesPages`, and `CartCheckoutPages`.
+- **Routes & Navigation (`src/App.tsx`, `src/layouts/AppLayout.tsx`, `src/pages/AccountPages.tsx`)**: Added all marketplace routes (static `/rentals/motorbikes` and `/rentals/cars` ordered before `/rentals/:slug`), header Smart Cart icon with live count badge, concise desktop nav links, footer links, and quick links in `TripsPage`.
+- **Localization & Tests**: Added 179 `mkt.*` keys identically across `vi`, `en`, `zh`, and `ja` (1,027 total keys verified by `check:i18n`). Added `src/tests/marketplace.test.ts` (13 tests passing) and `src/hooks/useCurrency.ts`.
+
+## v1.3.0 (2026-12-20)
+### Added
+- **Video Discovery, Commerce & Creator Studio**: Upgraded Reels feed/detail/trending/following/saved, Creator profiles & Creator Studio (`analytics`, `upload`, `videos`), WebVTT subtitle parser, Reel-to-booking attribution with cancellation reversal, video-to-trip draft builder, and 25 automated tests in `src/tests/reelsV13.test.ts`.
+
 ## v1.2.0 (2026-12-20)
 ### Fixed
 - **Dependency Resolution (`package.json`, `package-lock.json`)**: Removed conflicting explicit `esbuild: ^0.25.0` so Vite 8 resolves `@esbuild/* 0.28.2` cleanly under `npm install` and `npm ci --dry-run` without `--force` or `--legacy-peer-deps`. Bumped package version to `1.2.0`.
