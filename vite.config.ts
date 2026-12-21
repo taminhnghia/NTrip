@@ -2,10 +2,24 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
-import {defineConfig} from 'vite';
+import { defineConfig } from 'vite';
+
+const pkg = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, 'package.json'), 'utf8')) as {
+  name: string;
+  version: string;
+};
+
+const shortCommit = (process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || 'local').slice(0, 7);
+const buildTime = new Date().toISOString();
+const buildEnv = process.env.VITE_APP_MODE || 'PUBLIC_DEMO';
 
 export default defineConfig(() => {
   return {
+    define: {
+      __APP_VERSION__: JSON.stringify(pkg.version),
+      __BUILD_ID__: JSON.stringify(shortCommit),
+      __BUILD_TIME__: JSON.stringify(buildTime),
+    },
     plugins: [
       react(),
       tailwindcss(),
@@ -23,13 +37,22 @@ export default defineConfig(() => {
           const srcAssets = path.resolve(import.meta.dirname, 'src/assets');
           const distAssets = path.resolve(distDir, 'src/assets');
           if (fs.existsSync(distDir) && fs.existsSync(srcAssets)) {
-            fs.cpSync(srcAssets, distAssets, {recursive: true, force: true});
+            fs.cpSync(srcAssets, distAssets, { recursive: true, force: true });
+          }
+          // Emit non-sensitive public build metadata file
+          if (fs.existsSync(distDir)) {
+            const buildMeta = {
+              app: pkg.name.toUpperCase(),
+              version: pkg.version,
+              commit: shortCommit,
+              builtAt: buildTime,
+              environment: ['DEMO', 'PUBLIC_DEMO', 'STAGING', 'PRODUCTION'].includes(buildEnv) ? buildEnv : 'PUBLIC_DEMO',
+            };
+            fs.writeFileSync(path.resolve(distDir, 'build-meta.json'), JSON.stringify(buildMeta, null, 2));
           }
         },
       },
     ],
-    // Pre-bundle pre-installed React hook libraries at boot so lazy discovery
-    // with HMR disabled cannot split React across mismatched .vite/deps hashes.
     optimizeDeps: {
       include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
     },
@@ -55,10 +78,7 @@ export default defineConfig(() => {
       },
     },
     server: {
-      // HMR is disabled in AI Studio via DISABLE_HMR env var.
-      // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',
-      // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
   };

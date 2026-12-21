@@ -32,6 +32,7 @@ import {
 } from '@/services/localServicesEngine';
 import type { FoodOrderLine } from '@/types/v2';
 import { SmartImage } from '@/components/common/SmartImage';
+import { EntityNotFound } from '@/components/common/EntityStates';
 
 const TOMORROW = format(addDays(new Date(), 1), 'yyyy-MM-dd');
 
@@ -202,7 +203,21 @@ export function VenuesDirectoryPage() {
 export function VenueDetailV2Page() {
   const { slug = '' } = useParams<{ slug: string }>();
   const { locale, lp } = useI18n();
-  const venue = DEMO_VENUES.find((v) => v.slug === slug) ?? DEMO_VENUES[0];
+  const venue = DEMO_VENUES.find((v) => v.slug === slug);
+  if (!venue) {
+    return (
+      <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8">
+        <EntityNotFound
+          title="Không tìm thấy địa điểm này"
+          description="Địa điểm bạn tìm không tồn tại hoặc đã ngừng hiển thị trong danh bạ."
+          primaryTo={lp('/venues')}
+          primaryLabel="Xem danh bạ địa điểm"
+          secondaryTo={lp('/')}
+          secondaryLabel="Về trang chủ"
+        />
+      </div>
+    );
+  }
   const partner = DEMO_PARTNERS.find((p) => p.id === venue.supplierId);
 
   const actionPath =
@@ -266,17 +281,37 @@ export function PartnerServiceDetailV2Page() {
 
 export function CoffeeMenuV2Page() {
   const { slug = '' } = useParams<{ slug: string }>();
+  const { lp } = useI18n();
+  const venue = DEMO_VENUES.find((v) => v.slug === slug && v.kind === 'coffee');
+  if (!venue) {
+    return (
+      <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8">
+        <EntityNotFound
+          title="Không tìm thấy quán cà phê này"
+          description="Quán cà phê bạn chọn hiện không khả dụng hoặc đường dẫn chưa chính xác."
+          primaryTo={lp('/coffee')}
+          primaryLabel="Xem các quán cà phê khác"
+          secondaryTo={lp('/')}
+          secondaryLabel="Về trang chủ"
+        />
+      </div>
+    );
+  }
+  return <CoffeeMenuV2Content venue={venue} />;
+}
+
+function CoffeeMenuV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number] }) {
   const { locale, lp } = useI18n();
   const { format: fmt } = useCurrency();
   const navigate = useNavigate();
   const showToast = useNTripStore((s) => s.showToast);
   const createFoodOrder = useNTripV2Store((s) => s.createFoodOrder);
 
-  const venue = DEMO_VENUES.find((v) => v.slug === slug) ?? DEMO_VENUES.find((v) => v.kind === 'coffee') ?? DEMO_VENUES[0];
   const [selectedId, setSelectedId] = useState(DEMO_CAFE_MENU[0].id);
   const [qty, setQty] = useState(1);
   const [sizeLabel, setSizeLabel] = useState('M');
   const [temperature, setTemperature] = useState<'hot' | 'iced'>('iced');
+  const [coffeeStrength, setCoffeeStrength] = useState<'light' | 'medium' | 'strong'>('medium');
   const [sweetness, setSweetness] = useState<FoodOrderLine['sweetness']>('70%');
   const [iceLevel, setIceLevel] = useState<FoodOrderLine['iceLevel']>('normal');
   const [milkOption, setMilkOption] = useState('Condensed milk');
@@ -287,6 +322,8 @@ export function CoffeeMenuV2Page() {
   const [basket, setBasket] = useState<FoodOrderLine[]>([]);
 
   const item = DEMO_CAFE_MENU.find((m) => m.id === selectedId) ?? DEMO_CAFE_MENU[0];
+  const strengthLabel = coffeeStrength === 'light' ? 'Độ đậm: Nhẹ' : coffeeStrength === 'strong' ? 'Độ đậm: Đậm' : 'Độ đậm: Vừa';
+  const combinedNote = [strengthLabel, note.trim()].filter(Boolean).join(' · ');
   const previewLine = useMemo(
     () =>
       calculateMenuLinePrice({
@@ -298,9 +335,9 @@ export function CoffeeMenuV2Page() {
         iceLevel,
         milkOptionLabel: milkOption,
         toppingLabels: toppings,
-        note,
+        note: combinedNote,
       }),
-    [item, qty, sizeLabel, temperature, sweetness, iceLevel, milkOption, toppings, note]
+    [item, qty, sizeLabel, temperature, sweetness, iceLevel, milkOption, toppings, combinedNote]
   );
 
   const subtotal = basket.reduce((s, l) => s + l.lineTotalVnd, 0);
@@ -393,6 +430,14 @@ export function CoffeeMenuV2Page() {
                 <label className="block text-[#64748B] mb-1">Độ ngọt</label>
                 <select value={sweetness} onChange={(e) => setSweetness(e.target.value as FoodOrderLine['sweetness'])} className="w-full h-9 rounded-xl border border-[#E2E8F0] px-2 bg-white">
                   {(['0%', '30%', '50%', '70%', '100%'] as const).map((sw) => <option key={sw} value={sw}>{sw}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[#64748B] mb-1">Độ đậm cà phê</label>
+                <select value={coffeeStrength} onChange={(e) => setCoffeeStrength(e.target.value as 'light' | 'medium' | 'strong')} className="w-full h-9 rounded-xl border border-[#E2E8F0] px-2 bg-white">
+                  <option value="light">Nhẹ</option>
+                  <option value="medium">Vừa</option>
+                  <option value="strong">Đậm</option>
                 </select>
               </div>
               <div>
@@ -507,13 +552,32 @@ export function CoffeeMenuV2Page() {
 
 export function RestaurantMenuReservationPage() {
   const { slug = '' } = useParams<{ slug: string }>();
+  const { lp } = useI18n();
+  const venue = DEMO_VENUES.find((v) => v.slug === slug && v.kind === 'restaurant');
+  if (!venue) {
+    return (
+      <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8">
+        <EntityNotFound
+          title="Không tìm thấy nhà hàng này"
+          description="Nhà hàng bạn chọn không tồn tại trong danh sách hoặc đường dẫn không hợp lệ."
+          primaryTo={lp('/restaurants')}
+          primaryLabel="Xem nhà hàng khác"
+          secondaryTo={lp('/')}
+          secondaryLabel="Về trang chủ"
+        />
+      </div>
+    );
+  }
+  return <RestaurantMenuReservationContent venue={venue} />;
+}
+
+function RestaurantMenuReservationContent({ venue }: { venue: (typeof DEMO_VENUES)[number] }) {
   const { locale, lp } = useI18n();
   const navigate = useNavigate();
   const showToast = useNTripStore((s) => s.showToast);
   const reservations = useNTripV2Store((s) => s.tableReservations);
   const createTableReservation = useNTripV2Store((s) => s.createTableReservation);
 
-  const venue = DEMO_VENUES.find((v) => v.slug === slug) ?? DEMO_VENUES.find((v) => v.kind === 'restaurant') ?? DEMO_VENUES[0];
   const [date, setDate] = useState(TOMORROW);
   const [startTime, setStartTime] = useState('19:00');
   const [partySize, setPartySize] = useState(2);
@@ -603,6 +667,26 @@ export function RestaurantMenuReservationPage() {
 
 export function SpaTreatmentsV2Page() {
   const { slug = '' } = useParams<{ slug: string }>();
+  const { lp } = useI18n();
+  const venue = DEMO_VENUES.find((v) => v.slug === slug && v.kind === 'wellness');
+  if (!venue) {
+    return (
+      <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8">
+        <EntityNotFound
+          title="Không tìm thấy cơ sở Spa & Wellness này"
+          description="Dịch vụ bạn đang xem không tồn tại hoặc đã thay đổi đường dẫn."
+          primaryTo={lp('/wellness')}
+          primaryLabel="Xem Spa & Wellness khác"
+          secondaryTo={lp('/')}
+          secondaryLabel="Về trang chủ"
+        />
+      </div>
+    );
+  }
+  return <SpaTreatmentsV2Content venue={venue} />;
+}
+
+function SpaTreatmentsV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number] }) {
   const { locale, lp } = useI18n();
   const { format: fmt } = useCurrency();
   const navigate = useNavigate();
@@ -610,7 +694,6 @@ export function SpaTreatmentsV2Page() {
   const appointments = useNTripV2Store((s) => s.spaAppointments);
   const createSpaAppointment = useNTripV2Store((s) => s.createSpaAppointment);
 
-  const venue = DEMO_VENUES.find((v) => v.slug === slug) ?? DEMO_VENUES.find((v) => v.kind === 'wellness') ?? DEMO_VENUES[0];
   const [treatmentId, setTreatmentId] = useState(DEMO_SPA_TREATMENTS[0].id);
   const [staffId, setStaffId] = useState(DEMO_SPA_STAFF[0].staffId);
   const [roomId, setRoomId] = useState('room-zen-1');

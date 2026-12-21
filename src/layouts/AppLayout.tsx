@@ -47,6 +47,30 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   const [scrolled, setScrolled] = useState(false);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
+  const [showResetModal, setShowResetModal] = useState(false);
+  const [resetScope, setResetScope] = useState<'search' | 'bookings' | 'all'>('bookings');
+  const clearSearchHistory = useNTripV2Store((s) => s.clearSearchHistory);
+  const resetSearchFilters = useNTripStore((s) => s.resetSearchFilters);
+
+  const handleConfirmedReset = () => {
+    if (resetScope === 'search') {
+      resetSearchFilters();
+      clearSearchHistory();
+      showToast('Đã xóa lịch sử tìm kiếm và bộ lọc.');
+    } else if (resetScope === 'bookings') {
+      resetMarketplace();
+      resetFlexibleStay();
+      resetV2();
+      showToast('Đã làm mới đặt chỗ và đơn hàng trải nghiệm.');
+    } else {
+      resetAllDemoData();
+      resetMarketplace();
+      resetFlexibleStay();
+      resetV2();
+      showToast(t('common.resetConfirmed'));
+    }
+    setShowResetModal(false);
+  };
 
   const unreadCount = notifications.filter((n) => !n.read).length + v2Notifications.filter((n) => !n.read).length;
 
@@ -322,38 +346,34 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <div>
                 <h4 className="text-sm font-semibold text-white mb-3">{t('brand.name')}</h4>
                 <ul className="space-y-2 text-xs text-white/70">
+                  <li><Link to={lp('/directory')} className="hover:text-white">{t('v21.directoryLabel')}</Link></li>
                   <li><Link to={lp('/partner')} className="hover:text-white">{t('nav.partner')}</Link></li>
-                  <li><Link to={lp('/mobility')} className="hover:text-white">Mobility V2</Link></li>
-                  <li><Link to={lp('/local')} className="hover:text-white">Local Services V2</Link></li>
-                  <li><Link to={lp('/combo-builder')} className="hover:text-white">Combo Builder</Link></li>
-                  <li><Link to={lp('/group-travel')} className="hover:text-white">Group Travel</Link></li>
-                  <li><Link to={lp('/trip-wallet')} className="hover:text-white">Trip Wallet</Link></li>
-                  <li><Link to={lp('/rewards')} className="hover:text-white">Rewards</Link></li>
-                  <li><Link to={lp('/vouchers')} className="hover:text-white">Voucher Wallet</Link></li>
-                  <li><Link to={lp('/creator')} className="hover:text-white">Creator Studio</Link></li>
-                  <li><Link to={lp('/affiliate')} className="hover:text-white">Affiliate</Link></li>
+                  <li><Link to={lp('/mobility')} className="hover:text-white">{t('v21.mobilityLabel')}</Link></li>
+                  <li><Link to={lp('/local')} className="hover:text-white">{t('v21.localLabel')}</Link></li>
+                  <li><Link to={lp('/combo-builder')} className="hover:text-white">{t('v21.comboBuilderLabel')}</Link></li>
+                  <li><Link to={lp('/group-travel')} className="hover:text-white">{t('v21.groupTravelLabel')}</Link></li>
+                  <li><Link to={lp('/trip-wallet')} className="hover:text-white">{t('v21.tripWalletLabel')}</Link></li>
+                  <li><Link to={lp('/rewards')} className="hover:text-white">{t('v21.rewardsLabel')}</Link></li>
+                  <li><Link to={lp('/vouchers')} className="hover:text-white">{t('v21.vouchersLabel')}</Link></li>
+                  <li><Link to={lp('/creator')} className="hover:text-white">{t('v21.creatorLabel')}</Link></li>
+                  <li><Link to={lp('/affiliate')} className="hover:text-white">{t('v21.affiliateLabel')}</Link></li>
                   <li><Link to={lp('/guides')} className="hover:text-white">{t('sections.guidesTitle')}</Link></li>
-                  <li><Link to={lp('/about')} className="hover:text-white">About NTrip</Link></li>
+                  <li><Link to={lp('/about')} className="hover:text-white">{t('v21.aboutLabel')}</Link></li>
                 </ul>
               </div>
 
               <div>
-                <h4 className="text-sm font-semibold text-white mb-3">Support</h4>
+                <h4 className="text-sm font-semibold text-white mb-3">{t('v21.brandSupportHeading')}</h4>
                 <ul className="space-y-2 text-xs text-white/70">
-                  <li><Link to={lp('/support')} className="hover:text-white">Support & FAQ</Link></li>
-                  <li><Link to={lp('/contact')} className="hover:text-white">Contact</Link></li>
-                  <li><Link to={lp('/privacy')} className="hover:text-white">Privacy</Link></li>
-                  <li><Link to={lp('/terms')} className="hover:text-white">Terms</Link></li>
+                  <li><Link to={lp('/support')} className="hover:text-white">{t('v21.supportLabel')}</Link></li>
+                  <li><Link to={lp('/contact')} className="hover:text-white">{t('v21.contactLabel')}</Link></li>
+                  <li><Link to={lp('/privacy')} className="hover:text-white">{t('v21.privacyLabel')}</Link></li>
+                  <li><Link to={lp('/terms')} className="hover:text-white">{t('v21.termsLabel')}</Link></li>
+                  <li><Link to={lp('/diagnostics')} className="hover:text-white">{t('v21.diagnosticsLabel')}</Link></li>
                   <li>
                     <button
                       type="button"
-                      onClick={() => {
-                        resetAllDemoData();
-                        resetMarketplace();
-                        resetFlexibleStay();
-                        resetV2();
-                        showToast(t('common.resetConfirmed'));
-                      }}
+                      onClick={() => setShowResetModal(true)}
                       className="inline-flex items-center gap-1.5 text-white/70 hover:text-white"
                     >
                       <RotateCcw className="h-3.5 w-3.5" />
@@ -366,8 +386,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
             <div className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-white/60">
               <span>{t('common.allRights')}</span>
-              <span className="tabular-nums font-medium text-white/75">
-                NTrip V{APP_CONFIG.version.split('.').slice(0, 2).join('.')} · Base FX: VND · Demo Rates
+              <span className="tabular-nums font-medium text-white/80">
+                NTrip v{APP_CONFIG.version} · {t('v21.experienceBadge')} · {t('v21.demoFooterNote')}
               </span>
             </div>
           </div>
@@ -418,6 +438,60 @@ export function AppLayout({ children }: { children: ReactNode }) {
             >
               {t('common.close')}
             </button>
+          </div>
+        </div>
+      )}
+      {/* Controlled Granular Demo Reset Confirmation Modal */}
+      {showResetModal && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ntrip-reset-title"
+        >
+          <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl space-y-4">
+            <h3 id="ntrip-reset-title" className="text-lg font-bold text-[#172B4D]">
+              {t('v21.resetModalTitle')}
+            </h3>
+            <p className="text-sm text-[#64748B] leading-relaxed">{t('v21.resetModalDesc')}</p>
+            <div className="space-y-2 text-sm">
+              {[
+                { id: 'search' as const, label: t('v21.resetSearchOnly') },
+                { id: 'bookings' as const, label: t('v21.resetBookingsOnly') },
+                { id: 'all' as const, label: t('v21.resetAllOption') },
+              ].map((opt) => (
+                <label
+                  key={opt.id}
+                  className={`flex items-center gap-3 rounded-xl border p-3 cursor-pointer transition-colors ${
+                    resetScope === opt.id ? 'border-[#0066FF] bg-[#EFF6FF]' : 'border-[#E2E8F0] hover:bg-[#F8FAFC]'
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="ntrip-reset-scope"
+                    checked={resetScope === opt.id}
+                    onChange={() => setResetScope(opt.id)}
+                  />
+                  <span className="font-medium text-[#172B4D]">{opt.label}</span>
+                </label>
+              ))}
+            </div>
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <button
+                type="button"
+                onClick={() => setShowResetModal(false)}
+                className="min-h-[42px] rounded-xl border border-[#CBD5E1] px-4 text-sm font-semibold text-[#475569] hover:bg-[#F8FAFC]"
+              >
+                {t('common.cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmedReset}
+                className="min-h-[42px] rounded-xl bg-[#DC2626] px-4 text-sm font-semibold text-white hover:bg-[#B91C1C]"
+              >
+                {t('v21.resetConfirmBtn')}
+              </button>
+            </div>
           </div>
         </div>
       )}

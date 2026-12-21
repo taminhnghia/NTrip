@@ -1,46 +1,143 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Home, RefreshCw } from 'lucide-react';
+import { classifyRuntimeError, recordDiagnosticError } from '@/services/diagnosticsService';
+
+const CHUNK_RELOAD_GUARD_KEY = 'ntrip_chunk_reload_once';
 
 interface Props {
   children: ReactNode;
+  scope?: 'root' | 'route';
+  resetKey?: string;
 }
 
 interface State {
   hasError: boolean;
+  isChunkError: boolean;
+}
+
+function trySingleChunkReload(): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.sessionStorage) return false;
+    const alreadyRetried = window.sessionStorage.getItem(CHUNK_RELOAD_GUARD_KEY);
+    if (alreadyRetried === '1') return false;
+    window.sessionStorage.setItem(CHUNK_RELOAD_GUARD_KEY, '1');
+    window.location.reload();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function clearChunkReloadGuard(): void {
+  try {
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      window.sessionStorage.removeItem(CHUNK_RELOAD_GUARD_KEY);
+    }
+  } catch {
+    // Ignore storage access errors in restricted webviews
+  }
 }
 
 export class ErrorBoundary extends Component<Props, State> {
-  state: State = { hasError: false };
+  state: State = { hasError: false, isChunkError: false };
 
-  static getDerivedStateFromError(): State {
-    return { hasError: true };
+  static getDerivedStateFromError(error: Error): State {
+    const category = classifyRuntimeError(error);
+    return {
+      hasError: true,
+      isChunkError: category === 'CHUNK_LOAD_ERROR',
+    };
+  }
+
+  componentDidUpdate(prevProps: Props) {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false, isChunkError: false });
+    }
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
-    console.error('NTrip runtime error boundary:', error, info);
+    const category = classifyRuntimeError(error);
+    const route = typeof window !== 'undefined' ? window.location.pathname : undefined;
+    recordDiagnosticError({
+      category,
+      code: `${this.props.scope ?? 'root'}_boundary`.toUpperCase(),
+      message: error.message || 'Unhandled UI error',
+      route,
+    });
+    if (category === 'CHUNK_LOAD_ERROR') {
+      // Single controlled reload attempt on stale Vite asset hash after deploy
+      trySingleChunkReload();
+    }
+    if (import.meta.env.DEV) {
+      console.error('NTrip runtime error boundary:', error, info);
+    }
   }
 
+  private handleReload = () => {
+    clearChunkReloadGuard();
+    if (typeof window !== 'undefined') window.location.reload();
+  };
+
+  private handleResetAndGoHome = () => {
+    clearChunkReloadGuard();
+    this.setState({ hasError: false, isChunkError: false });
+    if (typeof window !== 'undefined') window.location.assign('/');
+  };
+
   render() {
-    if (this.state.hasError) {
-      return (
-        <div className="min-h-screen flex items-center justify-center bg-[#F6F8FC] p-6">
-          <div className="max-w-md w-full bg-white border border-[#E2E8F0] rounded-2xl p-8 text-center">
-            <AlertTriangle className="h-10 w-10 text-[#FF681F] mx-auto mb-4" />
-            <h1 className="text-xl font-bold text-[#172B4D] mb-2">Đã có lỗi xảy ra</h1>
-            <p className="text-sm text-[#64748B] mb-6">
-              Ứng dụng gặp sự cố tạm thời. Bạn có thể tải lại trang để tiếp tục trải nghiệm NTrip.
-            </p>
+    if (!this.state.hasError) {
+      return this.props.children;
+    }
+
+    const isRoute = this.props.scope === 'route';
+
+    return (
+      <div
+        className={`${
+          isRoute ? 'min-h-[60vh] py-12' : 'min-h-screen'
+        } flex items-center justify-center bg-[#F6F8FC] p-6`}
+        role="alert"
+      >
+        <div className="w-full max-w-md rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center shadow-xs">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#FFF3EB]">
+            <AlertTriangle className="h-6 w-6 text-[#FF681F]" />
+          </div>
+          <h1 className="text-xl font-bold text-[#172B4D]">
+            {this.state.isChunkError ? 'Phiên bản mới vừa được cập nhật' : 'Đã xảy ra sự cố tạm thời'}
+          </h1>
+          <p className="mt-2 text-sm leading-relaxed text-[#64748B]">
+            {this.state.isChunkError
+              ? 'Một số thành phần trang vừa được làm mới. Vui lòng tải lại trang để tiếp tục trải nghiệm NTrip ổn định nhất.'
+              : 'Rất tiếc, nội dung này chưa thể hiển thị ngay lúc này. Dữ liệu của bạn vẫn được giữ an toàn.'}
+          </p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <button
               type="button"
-              onClick={() => window.location.reload()}
-              className="inline-flex items-center justify-center rounded-xl bg-[#0066FF] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[#0052CC] transition-colors"
+              onClick={this.handleReload}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#0066FF] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#0052CC]"
             >
+              <RefreshCw className="h-4 w-4" />
               Tải lại trang
+            </button>
+            <button
+              type="button"
+              onClick={this.handleResetAndGoHome}
+              className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-5 text-sm font-semibold text-[#172B4D] transition-colors hover:bg-[#F8FAFC]"
+            >
+              <Home className="h-4 w-4" />
+              Về trang chủ
             </button>
           </div>
         </div>
-      );
-    }
-    return this.props.children;
+      </div>
+    );
   }
+}
+
+export function RouteErrorBoundary({ children, resetKey }: { children: ReactNode; resetKey?: string }) {
+  return (
+    <ErrorBoundary scope="route" resetKey={resetKey}>
+      {children}
+    </ErrorBoundary>
+  );
 }

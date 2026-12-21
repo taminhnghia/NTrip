@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { AppLayout } from '@/layouts/AppLayout';
-import { ErrorBoundary } from '@/components/common/ErrorBoundary';
+import { ErrorBoundary, RouteErrorBoundary } from '@/components/common/ErrorBoundary';
 import { PageSkeleton } from '@/components/common/PageSkeleton';
 import { isValidLocale } from '@/hooks/useI18n';
 import { useNTripStore } from '@/stores/useNTripStore';
@@ -35,6 +35,8 @@ const ExperienceHubPage = lazy(() => import('@/pages/HubPages').then((m) => ({ d
 const DealsPage = lazy(() => import('@/pages/HubPages').then((m) => ({ default: m.DealsPage })));
 const GuidesPage = lazy(() => import('@/pages/HubPages').then((m) => ({ default: m.GuidesPage })));
 const InfoPage = lazy(() => import('@/pages/HubPages').then((m) => ({ default: m.InfoPage })));
+const ServicesDirectoryPage = lazy(() => import('@/pages/HubPages').then((m) => ({ default: m.ServicesDirectoryPage })));
+const DiagnosticsPage = lazy(() => import('@/pages/HubPages').then((m) => ({ default: m.DiagnosticsPage })));
 const NotFoundPage = lazy(() => import('@/pages/HubPages').then((m) => ({ default: m.NotFoundPage })));
 
 const TravelDNAPage = lazy(() => import('@/pages/TravelDNAPage').then((m) => ({ default: m.TravelDNAPage })));
@@ -118,6 +120,7 @@ const NotificationsV2Page = lazy(() => import('@/pages/GrowthV2Pages').then((m) 
 
 function LocaleShell() {
   const { locale } = useParams<{ locale: string }>();
+  const location = useLocation();
   const setLocale = useNTripStore((s) => s.setLocale);
   const storedLocale = useNTripStore((s) => s.locale);
 
@@ -133,8 +136,9 @@ function LocaleShell() {
 
   return (
     <AppLayout>
-      <Suspense fallback={<PageSkeleton />}>
-        <Routes>
+      <RouteErrorBoundary resetKey={location.pathname}>
+        <Suspense fallback={<PageSkeleton />}>
+          <Routes>
           <Route index element={<HomePage />} />
           <Route path="stays" element={<StaysPage />} />
           <Route path="stays/search" element={<FlexibleStaysPage theme="search" />} />
@@ -241,7 +245,7 @@ function LocaleShell() {
           <Route path="checkout" element={<CheckoutPage />} />
           <Route path="bookings" element={<TripsPage />} />
           <Route path="bookings/:id" element={<BookingDetailPage />} />
-          <Route path="messages" element={<InfoPage title="Messages (Demo)" body="Direct host messaging is simulated in Demo mode and will connect to a real-time chat backend in Production." />} />
+          <Route path="messages" element={<InfoPage title="Tin nhắn trải nghiệm" body="Tính năng nhắn tin trực tiếp với chủ nhà và đối tác đang hoạt động ở chế độ mô phỏng trong phiên bản trải nghiệm." />} />
           <Route path="rewards" element={<RewardsV2Page tab="overview" />} />
           <Route path="rewards/history" element={<RewardsV2Page tab="history" />} />
           <Route path="rewards/tiers" element={<RewardsV2Page tab="tiers" />} />
@@ -261,16 +265,19 @@ function LocaleShell() {
           <Route path="affiliate/payouts" element={<AffiliateSectionPage section="payouts" />} />
           <Route path="affiliate/reports" element={<AffiliateSectionPage section="reports" />} />
           <Route path="partner" element={<PartnerPage />} />
+          <Route path="directory" element={<ServicesDirectoryPage />} />
+          <Route path="diagnostics" element={<DiagnosticsPage />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="notifications" element={<NotificationsV2Page />} />
-          <Route path="support" element={<InfoPage title="Support & FAQ" body="Find answers about NTrip Demo bookings, currency conversion, language switching, and future production integrations." showFaq />} />
-          <Route path="about" element={<InfoPage title="About NTrip" body="NTrip is an independent smart travel platform focused on short-term stays, authentic local experiences, visual discovery, and itinerary planning. See it. Love it. Go." />} />
-          <Route path="contact" element={<InfoPage title="Contact NTrip" body="Demo environment contact channel. Production support email, hotline, and ticketing endpoints are configured via environment variables." />} />
-          <Route path="privacy" element={<InfoPage title="Privacy Notice" body="NTrip Demo stores preferences, wishlist items, demo bookings, and itineraries exclusively in your browser localStorage. No real payment card or sensitive personal information is required." />} />
-          <Route path="terms" element={<InfoPage title="Terms & Cancellation Policy" body="All reservations in Demo mode are simulations and do not constitute binding travel contracts. Demo bookings may be cancelled at any time inside My Trips." />} />
+          <Route path="support" element={<InfoPage title="Hỗ trợ & Câu hỏi thường gặp" body="Giải đáp nhanh về cách đặt chỗ mô phỏng, chuyển đổi tiền tệ, ngôn ngữ và trải nghiệm dịch vụ trên NTrip." showFaq />} />
+          <Route path="about" element={<InfoPage title="Về NTrip" body="NTrip là nền tảng du lịch thông minh giúp bạn khám phá điểm đến, xem trải nghiệm thực tế, lên lịch trình và đặt dịch vụ thuận tiện. Xem là thích. Thích là đi." showAppMeta />} />
+          <Route path="contact" element={<InfoPage title="Liên hệ NTrip" body="Đây là phiên bản trải nghiệm công khai. Kênh hỗ trợ khách hàng và đối tác chính thức sẽ được công bố khi triển khai thương mại." />} />
+          <Route path="privacy" element={<InfoPage title="Chính sách bảo mật" body="Phiên bản trải nghiệm NTrip chỉ lưu tùy chọn, danh sách yêu thích, lịch trình và đặt chỗ mô phỏng ngay trên trình duyệt của bạn. Không yêu cầu thẻ thanh toán thật." />} />
+          <Route path="terms" element={<InfoPage title="Điều khoản & Hoàn hủy" body="Mọi đặt chỗ trên phiên bản trải nghiệm đều là mô phỏng, không phát sinh giao dịch tài chính thật và có thể hủy bất kỳ lúc nào trong mục Chuyến đi của tôi." />} />
           <Route path="*" element={<NotFoundPage />} />
-        </Routes>
-      </Suspense>
+          </Routes>
+        </Suspense>
+      </RouteErrorBoundary>
     </AppLayout>
   );
 }

@@ -94,10 +94,10 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   {
     id: 'notif-1',
     title: {
-      vi: 'Chào mừng đến NTrip Demo v1.3.0',
-      en: 'Welcome to NTrip Demo v1.3.0',
-      zh: '欢迎体验 NTrip 演示版 v1.3.0',
-      ja: 'NTrip デモ版 v1.3.0 へようこそ',
+      vi: 'Chào mừng đến với NTrip (Phiên bản trải nghiệm)',
+      en: 'Welcome to NTrip (Demo Experience)',
+      zh: '欢迎体验 NTrip（演示版）',
+      ja: 'NTrip（体験デモ版）へようこそ',
     },
     body: {
       vi: 'Khám phá Video Reels gắn chỗ nghỉ, Creator Studio Lite và quy trình đặt phòng giữ chỗ 10 phút được đồng bộ cục bộ.',

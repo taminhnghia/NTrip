@@ -5,7 +5,8 @@
  */
 
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { safeStorage } from '@/utils/safeStorage';
 import { canTransitionHandover } from '@/services/mobilityEngine';
 import {
   buildReferralUrl,
@@ -56,7 +57,7 @@ const SEED_NOTIFICATIONS: V2NotificationItem[] = [
   {
     id: 'v2n-welcome',
     category: 'promo',
-    title: 'Chào mừng đến với NTrip V2.0 (Demo)',
+    title: 'Chào mừng đến với NTrip (Phiên bản trải nghiệm)',
     body: 'Khám phá lưu trú linh hoạt, thuê xe, cà phê đặc sản, spa, workshop và ví điểm thưởng — hoàn toàn trên dữ liệu mô phỏng.',
     deepLink: '/local',
     read: false,
@@ -594,7 +595,21 @@ export const useNTripV2Store = create<NTripV2StoreState>()(
     }),
     {
       name: 'ntrip-v2-store-v1',
-      version: 1,
+      version: 2,
+      storage: createJSONStorage(() => safeStorage),
+      migrate: (persistedState: unknown) => {
+        if (!persistedState || typeof persistedState !== 'object') return persistedState as NTripV2StoreState;
+        const prev = persistedState as Partial<NTripV2StoreState>;
+        return {
+          ...prev,
+          notificationPrefs: {
+            ...DEFAULT_NOTIF_PREFS,
+            ...(prev.notificationPrefs ?? {}),
+          },
+          v2Notifications: Array.isArray(prev.v2Notifications) ? prev.v2Notifications : SEED_NOTIFICATIONS,
+          searchHistory: Array.isArray(prev.searchHistory) ? prev.searchHistory : [],
+        } as NTripV2StoreState;
+      },
     }
   )
 );

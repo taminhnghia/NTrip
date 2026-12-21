@@ -1,5 +1,28 @@
-import { useState } from 'react';
-import { Compass } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  BedDouble,
+  CarFront,
+  Coffee,
+  Compass,
+  Film,
+  Palette,
+  Plane,
+  Sparkles,
+  UtensilsCrossed,
+} from 'lucide-react';
+import { recordDiagnosticError } from '@/services/diagnosticsService';
+
+export type SmartImageCategory =
+  | 'stay'
+  | 'coffee'
+  | 'restaurant'
+  | 'spa'
+  | 'vehicle'
+  | 'transfer'
+  | 'workshop'
+  | 'tour'
+  | 'video'
+  | 'generic';
 
 interface SmartImageProps {
   src: string;
@@ -7,6 +30,31 @@ interface SmartImageProps {
   className?: string;
   loading?: 'lazy' | 'eager';
   fallbackLabel?: string;
+  category?: SmartImageCategory;
+}
+
+function CategoryIcon({ category }: { category: SmartImageCategory }) {
+  const iconClass = 'h-7 w-7 text-[#0066FF] mb-2';
+  switch (category) {
+    case 'stay':
+      return <BedDouble className={iconClass} strokeWidth={1.75} />;
+    case 'coffee':
+      return <Coffee className={iconClass} strokeWidth={1.75} />;
+    case 'restaurant':
+      return <UtensilsCrossed className={iconClass} strokeWidth={1.75} />;
+    case 'spa':
+      return <Sparkles className={iconClass} strokeWidth={1.75} />;
+    case 'vehicle':
+      return <CarFront className={iconClass} strokeWidth={1.75} />;
+    case 'transfer':
+      return <Plane className={iconClass} strokeWidth={1.75} />;
+    case 'workshop':
+      return <Palette className={iconClass} strokeWidth={1.75} />;
+    case 'video':
+      return <Film className={iconClass} strokeWidth={1.75} />;
+    default:
+      return <Compass className={iconClass} strokeWidth={1.75} />;
+  }
 }
 
 export function SmartImage({
@@ -15,20 +63,28 @@ export function SmartImage({
   className = 'h-full w-full object-cover',
   loading = 'lazy',
   fallbackLabel,
+  category = 'generic',
 }: SmartImageProps) {
   const [failed, setFailed] = useState(false);
   const [loaded, setLoaded] = useState(loading === 'eager');
 
+  useEffect(() => {
+    setFailed(false);
+    setLoaded(loading === 'eager');
+  }, [src, loading]);
+
   if (failed || !src) {
     return (
       <div
-        className={`flex flex-col items-center justify-center bg-[#E8EFFA] text-[#10233F] p-4 text-center ${className}`}
+        className={`flex flex-col items-center justify-center bg-[#E8EFFA] p-4 text-center text-[#10233F] ${className}`}
         role="img"
         aria-label={alt}
       >
-        <Compass className="h-7 w-7 text-[#0066FF] mb-2" strokeWidth={1.75} />
-        {fallbackLabel && (
-          <span className="text-xs font-medium text-[#64748B] line-clamp-2">{fallbackLabel}</span>
+        <CategoryIcon category={category} />
+        {(fallbackLabel || alt) && (
+          <span className="line-clamp-2 text-xs font-medium text-[#475569]">
+            {fallbackLabel || alt}
+          </span>
         )}
       </div>
     );
@@ -44,7 +100,14 @@ export function SmartImage({
         decoding="async"
         referrerPolicy="no-referrer"
         onLoad={() => setLoaded(true)}
-        onError={() => setFailed(true)}
+        onError={() => {
+          setFailed(true);
+          recordDiagnosticError({
+            category: 'MEDIA_ERROR',
+            code: 'IMAGE_LOAD_FAILED',
+            message: `Fallback rendered for ${category} image (${alt})`,
+          });
+        }}
         className={`${className} transition-opacity duration-300 ${loaded ? 'opacity-100' : 'opacity-0'}`}
       />
     </div>

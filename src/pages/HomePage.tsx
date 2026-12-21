@@ -57,6 +57,29 @@ export function HomePage() {
   const toggleWishlist = useNTripStore((s) => s.toggleWishlist);
   const addSearchHistory = useNTripV2Store((s) => s.addSearchHistory);
   const [globalQuery, setGlobalQuery] = useState('');
+  const [showAllMobileServices, setShowAllMobileServices] = useState(false);
+
+  const intentShortcuts = [
+    { key: 'travel', label: t('v21.intentTravel'), to: '/stays' },
+    { key: 'near', label: t('v21.intentNearMe'), to: '/near-me' },
+    { key: 'services', label: t('v21.intentServices'), to: '/directory' },
+    { key: 'plan', label: t('v21.intentPlan'), to: '/planner' },
+  ];
+
+  const twelveServices = [
+    { label: 'Lưu trú', to: '/stays', icon: Bed },
+    { label: 'Theo giờ', to: '/stays/hourly', icon: Home },
+    { label: 'Thuê xe', to: '/rentals', icon: Car },
+    { label: 'Đưa đón', to: '/transfers', icon: Compass },
+    { label: 'Cà phê', to: '/coffee', icon: Coffee },
+    { label: 'Nhà hàng', to: '/restaurants', icon: Utensils },
+    { label: 'Spa & Thư giãn', to: '/wellness', icon: Sparkles },
+    { label: 'Workshop', to: '/workshops', icon: Trees },
+    { label: 'Tour', to: '/tours', icon: Mountain },
+    { label: 'Vé vui chơi', to: '/tickets', icon: Palmtree },
+    { label: 'Combo', to: '/combo-builder', icon: Building2 },
+    { label: 'Video', to: '/reels', icon: Play },
+  ];
 
   const handleGlobalSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -204,6 +227,20 @@ export function HomePage() {
                 </div>
 
                 <div className="max-w-5xl space-y-3">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                    <p className="text-sm font-semibold text-white/95">{t('v21.intentPrompt')}</p>
+                    <div className="flex flex-wrap gap-2" role="group" aria-label={t('v21.intentPrompt')}>
+                      {intentShortcuts.map((item) => (
+                        <Link
+                          key={item.key}
+                          to={lp(item.to)}
+                          className="inline-flex min-h-[34px] items-center rounded-xl border border-white/25 bg-white/10 px-3 text-xs font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/20"
+                        >
+                          {item.label}
+                        </Link>
+                      ))}
+                    </div>
+                  </div>
                   <ServiceSearchPanel />
                   <form onSubmit={handleGlobalSearch} className="flex items-center gap-2 max-w-2xl">
                     <div className="relative flex-1">
@@ -261,6 +298,31 @@ export function HomePage() {
                 ))}
               </div>
             </div>
+            </section>
+            <section className="max-w-[1440px] mx-auto px-4 sm:px-6 pt-5" aria-label="Danh mục dịch vụ nhanh">
+              <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-12 gap-2.5">
+                {twelveServices.map(({ label, to, icon: Icon }, idx) => (
+                  <Link
+                    key={to}
+                    to={lp(to)}
+                    className={`flex flex-col items-center justify-center gap-1.5 rounded-2xl border border-[#E2E8F0] bg-white px-2 py-3 text-center transition-colors hover:border-[#0066FF] hover:bg-[#F8FBFF] ${
+                      idx >= 8 && !showAllMobileServices ? 'hidden sm:flex' : 'flex'
+                    }`}
+                  >
+                    <Icon className="h-4 w-4 text-[#0066FF]" strokeWidth={1.85} />
+                    <span className="text-[11px] font-medium text-[#172B4D] leading-tight line-clamp-1">{label}</span>
+                  </Link>
+                ))}
+              </div>
+              <div className="mt-2.5 flex justify-center sm:hidden">
+                <button
+                  type="button"
+                  onClick={() => setShowAllMobileServices((prev) => !prev)}
+                  className="text-xs font-semibold text-[#0066FF] px-3 py-1.5"
+                >
+                  {showAllMobileServices ? t('v21.showLessCategories') : t('v21.showMoreCategories')}
+                </button>
+              </div>
             </section>
             <FlexibleStaySearchWidget />
           </div>

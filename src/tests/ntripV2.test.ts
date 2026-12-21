@@ -560,7 +560,7 @@ async function run() {
 
     const s3 = parseGlobalSearchIntent('thuê xe điện');
     assert.equal(s3.detectedCategory, 'vehicle');
-    assert.equal(s3.targetRoute, '/rentals');
+    assert.equal(s3.targetRoute, '/rentals/electric');
   });
 
   console.log(`\nNTrip V2.0 Test Suite: ${passed} passed, 0 failed.`);

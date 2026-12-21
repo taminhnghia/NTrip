@@ -1,3 +1,3 @@
-# NTrip Demo Environment - Search indexing disabled by default
+# PUBLIC_DEMO default: prevent indexing synthetic demonstration listings
 User-agent: *
 Disallow: /

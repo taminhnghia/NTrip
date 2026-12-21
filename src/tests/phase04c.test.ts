@@ -67,7 +67,7 @@ test('01. Version matches package.json (>= 1.5.0) and AppLayout footer renders d
   assert.ok(major > 1 || (major === 1 && minor >= 5), 'Version must be >= 1.5.0');
   const layoutSrc = fs.readFileSync('src/layouts/AppLayout.tsx', 'utf8');
   assert.ok(layoutSrc.includes('APP_CONFIG.version'), 'Footer must reference APP_CONFIG.version');
-  assert.ok(layoutSrc.includes('NTrip V'), 'Footer must display NTrip V version prefix');
+  assert.ok(/NTrip [vV]\{APP_CONFIG\.version\}/.test(layoutSrc), 'Footer must display dynamic NTrip v/V version label');
 });
 
 test('02. Policy inheritance resolver merges platform -> property -> room -> plan', () => {
