@@ -135,6 +135,20 @@ function createRooms(
       breakfastIncluded: idx > 0 || category === 'resort' || category === 'hotel',
       freeCancellation: idx !== 0 || category !== 'hostel',
       image: images[idx % images.length],
+      minStayNights: category === 'villa' || category === 'resort' ? 2 : 1,
+      maxStayNights: 30,
+      occupancyPolicy: {
+        maxAdults: t.guests,
+        maxChildren: Math.max(1, Math.floor(t.guests / 2)),
+        maxTotalGuests: t.guests + (t.guests >= 4 ? 1 : 0),
+        freeChildMaxAge: 5,
+        childMaxAge: 11,
+        extraBedAvailable: idx > 0 || category === 'villa' || category === 'resort',
+        maxExtraBeds: idx > 0 ? 1 : 0,
+        extraBedFeeVnd: 250000,
+        extraAdultFeeVnd: category === 'villa' ? 250000 : 180000,
+        extraChildFeeVnd: 120000,
+      },
     };
   });
 }

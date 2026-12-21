@@ -1,14 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CheckCircle2, Info } from 'lucide-react';
+import { addDays, parseISO } from 'date-fns';
+import { AlertTriangle, CheckCircle2, Clock, Info, RefreshCw } from 'lucide-react';
 import { z } from 'zod';
-import type { DealItem, DemoBooking, PaymentMethod, PaymentStatus } from '@/types';
+import type {
+  BookingAllocation,
+  DealItem,
+  DemoBooking,
+  PaymentMethod,
+  PaymentStatus,
+} from '@/types';
 import { getPropertyById } from '@/repositories/demoRepository';
-import { PROPERTIES } from '@/data/propertiesSeed';
 import { DEMO_DEALS } from '@/data/contentData';
 import { useI18n } from '@/hooks/useI18n';
 import { useNTripStore } from '@/stores/useNTripStore';
-import { calculateBookingPrice, validateVoucher } from '@/services/pricingService';
+import { checkAvailability, isHoldValid } from '@/services/availabilityService';
+import { calculatePriceQuote, validateVoucher } from '@/services/pricingService';
 import { formatCurrency } from '@/services/currencyService';
 import { SmartImage } from '@/components/common/SmartImage';
 
@@ -18,110 +25,119 @@ const travellerSchema = z.object({
   travellerPhone: z.string().trim().min(7),
 });
 
+function formatCountdown(remainingMs: number): string {
+  const safe = Math.max(0, Math.floor(remainingMs / 1000));
+  const mins = Math.floor(safe / 60);
+  const secs = safe % 60;
+  return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
 export function CheckoutPage() {
   const { locale, currency, t, fmtPrice, lp } = useI18n();
   const navigate = useNavigate();
   const draft = useNTripStore((s) => s.checkoutDraft);
+  const inventoryMap = useNTripStore((s) => s.inventoryMap);
+  const holds = useNTripStore((s) => s.holds);
+  const bookings = useNTripStore((s) => s.bookings);
   const user = useNTripStore((s) => s.user);
-  const addBooking = useNTripStore((s) => s.addBooking);
-  const setCheckoutDraft = useNTripStore((s) => s.setCheckoutDraft);
-  const search = useNTripStore((s) => s.search);
+  const createHold = useNTripStore((s) => s.createHold);
+  const pruneHolds = useNTripStore((s) => s.pruneHolds);
+  const confirmBookingFromHold = useNTripStore((s) => s.confirmBookingFromHold);
+  const ensureInventory = useNTripStore((s) => s.ensureInventory);
+  const showToast = useNTripStore((s) => s.showToast);
 
-  const property = (draft && getPropertyById(draft.propertyId)) || PROPERTIES[0];
-  const room = property.roomTypes.find((r) => r.id === draft?.roomId) ?? property.roomTypes[0];
-  const checkIn = draft?.checkIn || search.checkIn;
-  const checkOut = draft?.checkOut || search.checkOut;
-  const adults = draft?.adults || search.adults;
-  const children = draft?.children || search.children;
-  const rooms = draft?.rooms || search.rooms;
-
+  const [nowMs, setNowMs] = useState(() => Date.now());
   const [travellerName, setTravellerName] = useState(user.name.replace(' (Demo)', ''));
   const [travellerEmail, setTravellerEmail] = useState(user.email);
   const [travellerPhone, setTravellerPhone] = useState('0900123456');
   const [specialRequests, setSpecialRequests] = useState('');
-  const [voucherCode, setVoucherCode] = useState('');
+  const [voucherCode, setVoucherCode] = useState(draft?.voucherCode ?? '');
   const [appliedVoucher, setAppliedVoucher] = useState<DealItem | null>(null);
   const [voucherFeedback, setVoucherFeedback] = useState<string | null>(null);
+  const [applyLoyalty, setApplyLoyalty] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('DEMO_FULL');
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [confirmed, setConfirmed] = useState<DemoBooking | null>(null);
 
-  const breakdown = calculateBookingPrice({
-    property,
-    room,
-    checkIn,
-    checkOut,
-    adults,
-    children,
-    rooms,
-    voucher: appliedVoucher,
-  });
+  useEffect(() => {
+    ensureInventory();
+  }, [ensureInventory]);
 
-  const handleApplyVoucher = () => {
-    const check = validateVoucher(voucherCode, DEMO_DEALS, breakdown.nightlyBaseSumVnd, property.destinationSlug);
-    if (check.valid && check.deal) {
-      setAppliedVoucher(check.deal);
-      setVoucherFeedback(t('booking.voucherApplied', { code: check.deal.code }));
-    } else {
-      setAppliedVoucher(null);
-      setVoucherFeedback(t('booking.voucherInvalid'));
-    }
-  };
+  // Countdown tick for active 10-minute room hold
+  useEffect(() => {
+    if (confirmed) return;
+    const timer = window.setInterval(() => {
+      const tNow = Date.now();
+      setNowMs(tNow);
+      pruneHolds(tNow);
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [confirmed, pruneHolds]);
 
-  const handleConfirm = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (submitting) return;
-    const parsed = travellerSchema.safeParse({ travellerName, travellerEmail, travellerPhone });
-    if (!parsed.success) {
-      setFormError(t('booking.validationError'));
-      return;
-    }
-    setFormError(null);
-    setSubmitting(true);
+  // Strict validation — NO silent fallback to PROPERTIES[0] or roomTypes[0]
+  const property = draft ? getPropertyById(draft.propertyId) : undefined;
+  const activeHold = draft?.holdId ? holds.find((h) => h.id === draft.holdId) : undefined;
+  const holdExpired = Boolean(activeHold && !isHoldValid(activeHold, nowMs));
+  const holdRemainingMs = activeHold ? Math.max(0, new Date(activeHold.expiresAt).getTime() - nowMs) : 0;
 
-    const paymentStatus: PaymentStatus =
-      paymentMethod === 'DEMO_FULL'
-        ? 'PAID'
-        : paymentMethod === 'DEMO_DEPOSIT'
-          ? 'DEPOSIT_PAID'
-          : 'PAY_AT_PROPERTY';
+  const validatedAllocations = useMemo(() => {
+    if (!draft || !property) return [];
+    const rawAllocs = draft.allocations?.length
+      ? draft.allocations
+      : draft.roomId
+        ? [{ roomId: draft.roomId, quantity: Math.max(1, draft.rooms || 1) }]
+        : [];
+    return rawAllocs.filter((a) => property.roomTypes.some((r) => r.id === a.roomId) && a.quantity > 0);
+  }, [draft, property]);
 
-    const ref = `NT${Date.now().toString().slice(-6)}`;
-    const booking: DemoBooking = {
-      id: `bkg-${Date.now()}`,
-      reference: ref,
-      propertyId: property.id,
-      propertySlug: property.slug,
-      propertyName: property.name,
-      propertyImage: property.images[0],
-      destinationSlug: property.destinationSlug,
-      roomId: room.id,
-      roomName: room.name,
-      checkIn,
-      checkOut,
-      adults,
-      children,
-      rooms,
-      travellerName: parsed.data.travellerName,
-      travellerEmail: parsed.data.travellerEmail,
-      travellerPhone: parsed.data.travellerPhone,
-      specialRequests,
-      voucherCode: appliedVoucher?.code,
-      paymentMethod,
-      bookingStatus: 'CONFIRMED',
-      paymentStatus,
-      breakdown,
-      createdAt: new Date().toISOString(),
-      isDemoTransaction: true,
-    };
+  const rawRequestedCount = draft?.allocations?.length
+    ? draft.allocations.length
+    : draft?.roomId
+      ? 1
+      : 0;
+  const hasInvalidRoom = Boolean(draft && property && validatedAllocations.length !== rawRequestedCount);
 
-    addBooking(booking);
-    setCheckoutDraft(null);
-    setConfirmed(booking);
-    setSubmitting(false);
-  };
+  const availability = useMemo(() => {
+    if (!draft || !property || validatedAllocations.length === 0) return null;
+    return checkAvailability(
+      {
+        propertyId: property.id,
+        checkIn: draft.checkIn,
+        checkOut: draft.checkOut,
+        adults: draft.adults,
+        children: draft.children,
+        childAges: draft.childAges ?? [],
+        allocations: validatedAllocations,
+        excludeHoldId: draft.holdId,
+      },
+      [property],
+      inventoryMap,
+      holds,
+      bookings,
+      nowMs
+    );
+  }, [draft, property, validatedAllocations, inventoryMap, holds, bookings, nowMs]);
 
+  const quote = useMemo(() => {
+    if (!draft || !property || validatedAllocations.length === 0) return null;
+    return calculatePriceQuote({
+      property,
+      allocations: validatedAllocations,
+      checkIn: draft.checkIn,
+      checkOut: draft.checkOut,
+      adults: draft.adults,
+      children: draft.children,
+      childAges: draft.childAges ?? [],
+      voucher: appliedVoucher,
+      loyaltyPointsAvailable: user.rewardsPoints,
+      applyLoyaltyDiscount: applyLoyalty,
+      inventoryMap,
+      nowMs,
+    });
+  }, [draft, property, validatedAllocations, appliedVoucher, user.rewardsPoints, applyLoyalty, inventoryMap, nowMs]);
+
+  // Confirmation screen takes priority after checkoutDraft is cleared atomically
   if (confirmed) {
     return (
       <div className="max-w-2xl mx-auto px-4 py-14">
@@ -139,8 +155,16 @@ export function CheckoutPage() {
               <span className="font-semibold text-[#172B4D]">{confirmed.propertyName[locale]}</span>
             </div>
             <div className="flex justify-between">
+              <span className="text-[#64748B]">{t('hero.checkInLabel')} → {t('hero.checkOutLabel')}</span>
+              <span className="font-medium text-[#172B4D]">{confirmed.checkIn} → {confirmed.checkOut}</span>
+            </div>
+            <div className="flex justify-between text-xs text-[#64748B]">
+              <span>{t('errors.idempotencyLabel')}</span>
+              <span className="font-mono truncate max-w-[180px]">{confirmed.idempotencyKey}</span>
+            </div>
+            <div className="flex justify-between pt-2 border-t border-[#E2E8F0]">
               <span className="text-[#64748B]">{t('booking.totalAmount')}</span>
-              <span className="font-bold text-[#10233F]">{formatCurrency(confirmed.breakdown.totalVnd, 'VND', locale)}</span>
+              <span className="font-bold text-[#10233F]">{formatCurrency(confirmed.priceSnapshot.totalPayableVnd, 'VND', locale)}</span>
             </div>
           </div>
           <div className="flex flex-wrap gap-3 justify-center">
@@ -160,14 +184,192 @@ export function CheckoutPage() {
     );
   }
 
+  // Strict missing/invalid draft state — zero silent fallback
+  if (!draft || !property || property.isActive === false || validatedAllocations.length === 0 || hasInvalidRoom) {
+    return (
+      <div className="max-w-xl mx-auto px-4 py-16 text-center">
+        <div className="bg-white rounded-3xl border border-[#E2E8F0] p-8 space-y-4">
+          <AlertTriangle className="h-10 w-10 text-[#FF681F] mx-auto" />
+          <h1 className="text-xl font-bold text-[#10233F]">
+            {hasInvalidRoom ? t('availability.roomMismatch') : t('errors.missingDraftTitle')}
+          </h1>
+          <p className="text-sm text-[#64748B]">
+            {hasInvalidRoom ? t('errors.invalidRoomDesc') : t('errors.missingDraftDesc')}
+          </p>
+          <Link
+            to={lp('/stays')}
+            className="inline-flex rounded-xl bg-[#0066FF] px-6 py-2.5 text-sm font-semibold text-white"
+          >
+            {t('errors.browseStays')}
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const handleRecheckAndHold = () => {
+    const res = createHold({
+      propertyId: property.id,
+      roomId: validatedAllocations[0].roomId,
+      allocations: validatedAllocations,
+      checkIn: draft.checkIn,
+      checkOut: draft.checkOut,
+      adults: draft.adults,
+      children: draft.children,
+      childAges: draft.childAges ?? [],
+      rooms: validatedAllocations.reduce((s, a) => s + a.quantity, 0),
+    });
+    if (res.ok) {
+      setNowMs(Date.now());
+      setFormError(null);
+      showToast(t('hold.holdCreated'));
+    } else {
+      setFormError(t('availability.soldOut'));
+    }
+  };
+
+  const handleApplyVoucher = () => {
+    if (!quote?.valid) return;
+    const check = validateVoucher(voucherCode, DEMO_DEALS, quote.nightlyBaseSumVnd, property.destinationSlug, new Date(nowMs));
+    if (check.valid && check.deal) {
+      setAppliedVoucher(check.deal);
+      setVoucherFeedback(t('booking.voucherApplied', { code: check.deal.code }));
+    } else {
+      setAppliedVoucher(null);
+      setVoucherFeedback(t('booking.voucherInvalid'));
+    }
+  };
+
+  const handleConfirm = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (submitting) return;
+    if (holdExpired) {
+      setFormError(t('hold.expiredTitle'));
+      return;
+    }
+    if (!availability?.available || !quote?.valid) {
+      setFormError(t('availability.soldOut'));
+      return;
+    }
+
+    const parsed = travellerSchema.safeParse({ travellerName, travellerEmail, travellerPhone });
+    if (!parsed.success) {
+      setFormError(t('booking.validationError'));
+      return;
+    }
+
+    setFormError(null);
+    setSubmitting(true);
+
+    const primaryRoom = property.roomTypes.find((r) => r.id === validatedAllocations[0].roomId)!;
+    const bookingAllocations: BookingAllocation[] = validatedAllocations.map((alloc) => {
+      const r = property.roomTypes.find((rt) => rt.id === alloc.roomId)!;
+      const roomNights = quote.nightlyBreakdown.filter((n) => n.roomId === r.id);
+      const avg = roomNights.length > 0
+        ? Math.round(roomNights.reduce((s, n) => s + n.effectiveRateVnd, 0) / roomNights.length)
+        : r.basePriceVnd;
+      return { roomId: r.id, roomName: r.name, quantity: alloc.quantity, nightlyBaseAverageVnd: avg };
+    });
+
+    const paymentStatus: PaymentStatus =
+      paymentMethod === 'DEMO_FULL'
+        ? 'PAID'
+        : paymentMethod === 'DEMO_DEPOSIT'
+          ? 'DEPOSIT_PAID'
+          : 'PAY_AT_PROPERTY';
+
+    const checkInDate = parseISO(draft.checkIn);
+    const deadlineDaysBefore = property.cancellationPolicy === 'flexible' ? 2 : property.cancellationPolicy === 'moderate' ? 5 : 14;
+    const cancellationDeadlineIso = addDays(checkInDate, -deadlineDaysBefore).toISOString();
+    const nowIso = new Date().toISOString();
+    const idempotencyKey = draft.idempotencyKey || `idem-${property.id}-${draft.checkIn}-${draft.checkOut}-${Date.now()}`;
+
+    const booking: DemoBooking = {
+      id: `bkg-${Date.now()}`,
+      reference: `NT${Date.now().toString().slice(-6)}`,
+      idempotencyKey,
+      holdId: activeHold?.status === 'ACTIVE' ? activeHold.id : undefined,
+      propertyId: property.id,
+      propertySlug: property.slug,
+      propertyName: property.name,
+      propertyImage: property.images[0],
+      destinationSlug: property.destinationSlug,
+      roomId: primaryRoom.id,
+      roomName: primaryRoom.name,
+      allocations: bookingAllocations,
+      checkIn: draft.checkIn,
+      checkOut: draft.checkOut,
+      adults: draft.adults,
+      children: draft.children,
+      childAges: draft.childAges ?? [],
+      rooms: validatedAllocations.reduce((s, a) => s + a.quantity, 0),
+      travellerName: parsed.data.travellerName,
+      travellerEmail: parsed.data.travellerEmail,
+      travellerPhone: parsed.data.travellerPhone,
+      specialRequests,
+      voucherCode: appliedVoucher?.code,
+      paymentMethod,
+      bookingStatus: 'CONFIRMED',
+      paymentStatus,
+      cancellationPolicy: property.cancellationPolicy,
+      cancellationDeadlineIso,
+      timeline: [{ timestamp: nowIso, label: 'booking_confirmed', status: 'CONFIRMED' }],
+      priceSnapshot: quote,
+      breakdown: quote,
+      createdAt: nowIso,
+      isDemoTransaction: true,
+    };
+
+    const result = confirmBookingFromHold(booking);
+    setSubmitting(false);
+
+    if (!result.ok || !result.booking) {
+      setFormError(result.reason === 'hold_expired' ? t('hold.expiredTitle') : t('availability.soldOut'));
+      return;
+    }
+
+    setConfirmed(result.booking);
+  };
+
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8">
-      <div className="rounded-2xl bg-[#E8EFFA] border border-[#0066FF]/20 p-4 mb-6 flex items-start gap-3 text-xs text-[#10233F]">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-5">
+      <div className="rounded-2xl bg-[#E8EFFA] border border-[#0066FF]/20 p-4 flex items-start gap-3 text-xs text-[#10233F]">
         <Info className="h-4 w-4 text-[#0066FF] shrink-0 mt-0.5" />
         <p>{t('booking.demoBanner')}</p>
       </div>
 
-      <h1 className="text-2xl font-bold text-[#10233F] mb-6">{t('booking.checkoutTitle')}</h1>
+      {/* Hold Timer Banner */}
+      {activeHold && !holdExpired && (
+        <div className="rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#9A3412]">
+          <div className="flex items-center gap-2 font-semibold">
+            <Clock className="h-4 w-4 text-[#FF681F]" />
+            <span>{t('hold.bannerTitle')}</span>
+            <span className="font-mono font-bold text-[#10233F] tabular-nums bg-white px-2 py-0.5 rounded-md border border-[#FED7AA]">
+              {t('hold.expiresIn', { time: formatCountdown(holdRemainingMs) })}
+            </span>
+          </div>
+          <span className="text-[11px] text-[#9A3412]/80">{t('hold.localSyncNote')}</span>
+        </div>
+      )}
+
+      {holdExpired && (
+        <div className="rounded-2xl bg-[#FEF2F2] border border-[#FECACA] p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#991B1B]">
+          <div>
+            <p className="font-bold">{t('hold.expiredTitle')}</p>
+            <p className="mt-0.5">{t('hold.expiredDesc')}</p>
+          </div>
+          <button
+            type="button"
+            onClick={handleRecheckAndHold}
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0066FF] text-white px-4 py-2 text-xs font-semibold"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+            {t('hold.recheckAndHold')}
+          </button>
+        </div>
+      )}
+
+      <h1 className="text-2xl font-bold text-[#10233F]">{t('booking.checkoutTitle')}</h1>
 
       <form onSubmit={handleConfirm} className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-7 space-y-6">
@@ -239,6 +441,23 @@ export function CheckoutPage() {
                 {voucherFeedback}
               </p>
             )}
+            {quote?.stackingPolicyNote === 'voucher_replaced_property_promo' && (
+              <p className="text-[11px] text-[#0066FF]">{t('errors.stackingNoteReplaced')}</p>
+            )}
+            {quote?.stackingPolicyNote === 'property_promo_kept_best_discount' && (
+              <p className="text-[11px] text-[#64748B]">{t('errors.stackingNoteKept')}</p>
+            )}
+            {user.rewardsPoints > 0 && (
+              <label className="flex items-center gap-2.5 pt-2 border-t border-[#F1F5F9] cursor-pointer text-xs text-[#172B4D]">
+                <input
+                  type="checkbox"
+                  checked={applyLoyalty}
+                  onChange={(e) => setApplyLoyalty(e.target.checked)}
+                  className="rounded accent-[#0066FF]"
+                />
+                <span>{t('errors.loyaltyToggle')} ({user.rewardsPoints} pts)</span>
+              </label>
+            )}
           </div>
 
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-3">
@@ -266,83 +485,116 @@ export function CheckoutPage() {
 
           <button
             type="submit"
-            disabled={submitting}
-            className="w-full h-12 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white text-sm font-semibold transition-colors"
+            disabled={submitting || holdExpired || !availability?.available || !quote?.valid}
+            className="w-full h-12 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] disabled:bg-[#CBD5E1] disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors"
           >
             {t('booking.confirmCta')}
           </button>
         </div>
 
         {/* Summary */}
-        <aside className="lg:col-span-5 lg:sticky lg:top-20 bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-4">
-          <div className="flex gap-3 pb-4 border-b border-[#E2E8F0]">
-            <div className="w-24 h-20 rounded-xl overflow-hidden shrink-0">
-              <SmartImage src={property.images[0]} alt={property.name[locale]} />
+        {quote && (
+          <aside className="lg:col-span-5 lg:sticky lg:top-20 bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-4">
+            <div className="flex gap-3 pb-4 border-b border-[#E2E8F0]">
+              <div className="w-24 h-20 rounded-xl overflow-hidden shrink-0">
+                <SmartImage src={property.images[0]} alt={property.name[locale]} />
+              </div>
+              <div className="min-w-0">
+                <h3 className="font-bold text-sm text-[#10233F] line-clamp-2">{property.name[locale]}</h3>
+                <p className="text-xs text-[#64748B] mt-1">
+                  {validatedAllocations
+                    .map((a) => {
+                      const rt = property.roomTypes.find((r) => r.id === a.roomId);
+                      return `${a.quantity}× ${rt ? rt.name[locale] : a.roomId}`;
+                    })
+                    .join(' + ')}
+                </p>
+                <p className="text-xs text-[#64748B] tabular-nums mt-0.5">{draft.checkIn} → {draft.checkOut}</p>
+              </div>
             </div>
-            <div className="min-w-0">
-              <h3 className="font-bold text-sm text-[#10233F] line-clamp-2">{property.name[locale]}</h3>
-              <p className="text-xs text-[#64748B] mt-1">{room.name[locale]}</p>
-              <p className="text-xs text-[#64748B] tabular-nums mt-0.5">{checkIn} → {checkOut}</p>
-            </div>
-          </div>
 
-          <h2 className="text-sm font-bold text-[#10233F]">{t('booking.priceBreakdown')}</h2>
-          <div className="space-y-2 text-xs tabular-nums">
-            <div className="flex justify-between">
-              <span className="text-[#64748B]">{t('booking.roomSubtotal', { nights: breakdown.nights, rooms: breakdown.rooms })}</span>
-              <span>{fmtPrice(breakdown.nightlyBaseSumVnd)}</span>
-            </div>
-            {breakdown.extraGuestFeeVnd > 0 && (
+            <h2 className="text-sm font-bold text-[#10233F]">{t('booking.priceBreakdown')}</h2>
+            <div className="space-y-2 text-xs tabular-nums">
               <div className="flex justify-between">
-                <span className="text-[#64748B]">{t('booking.extraGuestFee', { count: breakdown.extraGuests })}</span>
-                <span>{fmtPrice(breakdown.extraGuestFeeVnd)}</span>
+                <span className="text-[#64748B]">{t('booking.roomSubtotal', { nights: quote.nights, rooms: quote.rooms })}</span>
+                <span>{fmtPrice(quote.nightlyBaseSumVnd)}</span>
               </div>
-            )}
-            {breakdown.cleaningFeeVnd > 0 && (
+              {(quote.extraAdultChargesVnd + quote.extraChildChargesVnd) > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-[#64748B]">{t('booking.extraGuestFee', { count: quote.extraAdults + quote.extraChildren })}</span>
+                  <span>{fmtPrice(quote.extraAdultChargesVnd + quote.extraChildChargesVnd)}</span>
+                </div>
+              )}
+              {quote.extraBedChargesVnd > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-[#64748B]">{t('errors.extraBedFee', { count: quote.extraBedsCount })}</span>
+                  <span>{fmtPrice(quote.extraBedChargesVnd)}</span>
+                </div>
+              )}
+              {quote.cleaningFeeVnd > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-[#64748B]">{t('booking.cleaningFee')}</span>
+                  <span>{fmtPrice(quote.cleaningFeeVnd)}</span>
+                </div>
+              )}
+              {quote.serviceFeeVnd > 0 && (
+                <div className="flex justify-between">
+                  <span className="text-[#64748B]">{t('errors.serviceFee')}</span>
+                  <span>{fmtPrice(quote.serviceFeeVnd)}</span>
+                </div>
+              )}
+              {quote.promoDiscountVnd > 0 && (
+                <div className="flex justify-between text-[#16A34A]">
+                  <span>{t('booking.promoDiscount')}</span>
+                  <span>-{fmtPrice(quote.promoDiscountVnd)}</span>
+                </div>
+              )}
+              {quote.voucherDiscountVnd > 0 && (
+                <div className="flex justify-between text-[#16A34A]">
+                  <span>{t('booking.voucherDiscount')}</span>
+                  <span>-{fmtPrice(quote.voucherDiscountVnd)}</span>
+                </div>
+              )}
+              {quote.loyaltyDiscountVnd > 0 && (
+                <div className="flex justify-between text-[#16A34A]">
+                  <span>{t('account.rewardsPoints')}</span>
+                  <span>-{fmtPrice(quote.loyaltyDiscountVnd)}</span>
+                </div>
+              )}
               <div className="flex justify-between">
-                <span className="text-[#64748B]">{t('booking.cleaningFee')}</span>
-                <span>{fmtPrice(breakdown.cleaningFeeVnd)}</span>
+                <span className="text-[#64748B]">{t('booking.taxes', { rate: property.taxRatePercent })}</span>
+                <span>{fmtPrice(quote.taxVnd)}</span>
               </div>
-            )}
-            {breakdown.promoDiscountVnd > 0 && (
-              <div className="flex justify-between text-[#16A34A]">
-                <span>{t('booking.promoDiscount')}</span>
-                <span>-{fmtPrice(breakdown.promoDiscountVnd)}</span>
+              <div className="pt-3 border-t border-[#E2E8F0] flex justify-between text-base font-bold text-[#10233F]">
+                <span>{t('booking.totalAmount')}</span>
+                <span>{fmtPrice(quote.totalPayableVnd)}</span>
               </div>
-            )}
-            {breakdown.voucherDiscountVnd > 0 && (
-              <div className="flex justify-between text-[#16A34A]">
-                <span>{t('booking.voucherDiscount')}</span>
-                <span>-{fmtPrice(breakdown.voucherDiscountVnd)}</span>
-              </div>
-            )}
-            <div className="flex justify-between">
-              <span className="text-[#64748B]">{t('booking.taxes', { rate: property.taxRatePercent })}</span>
-              <span>{fmtPrice(breakdown.taxVnd)}</span>
-            </div>
-            <div className="pt-3 border-t border-[#E2E8F0] flex justify-between text-base font-bold text-[#10233F]">
-              <span>{t('booking.totalAmount')}</span>
-              <span>{fmtPrice(breakdown.totalVnd)}</span>
-            </div>
-            {currency !== 'VND' && (
-              <div className="text-[11px] text-[#64748B] text-right">
-                Demo settlement (VND): {formatCurrency(breakdown.totalVnd, 'VND', locale)}
-              </div>
-            )}
-            {paymentMethod === 'DEMO_DEPOSIT' && (
-              <div className="pt-2 border-t border-[#F1F5F9] space-y-1">
-                <div className="flex justify-between font-semibold text-[#0066FF]">
-                  <span>{t('booking.depositDue')}</span>
-                  <span>{fmtPrice(breakdown.depositVnd)}</span>
+              {quote.refundableSecurityDepositVnd > 0 && (
+                <div className="pt-2 border-t border-[#F1F5F9] flex justify-between text-[11px] text-[#64748B]">
+                  <span>{t('errors.securityDepositNote')}</span>
+                  <span className="font-semibold text-[#172B4D]">{fmtPrice(quote.refundableSecurityDepositVnd)}</span>
                 </div>
-                <div className="flex justify-between text-[#64748B]">
-                  <span>{t('booking.remainingDue')}</span>
-                  <span>{fmtPrice(breakdown.remainingBalanceVnd)}</span>
+              )}
+              {currency !== 'VND' && (
+                <div className="text-[11px] text-[#64748B] text-right">
+                  Demo settlement (VND): {formatCurrency(quote.totalPayableVnd, 'VND', locale)}
                 </div>
-              </div>
-            )}
-          </div>
-        </aside>
+              )}
+              {paymentMethod === 'DEMO_DEPOSIT' && (
+                <div className="pt-2 border-t border-[#F1F5F9] space-y-1">
+                  <div className="flex justify-between font-semibold text-[#0066FF]">
+                    <span>{t('booking.depositDue')}</span>
+                    <span>{fmtPrice(quote.depositAmountVnd)}</span>
+                  </div>
+                  <div className="flex justify-between text-[#64748B]">
+                    <span>{t('booking.remainingDue')}</span>
+                    <span>{fmtPrice(quote.remainingBalanceVnd)}</span>
+                  </div>
+                </div>
+              )}
+            </div>
+          </aside>
+        )}
       </form>
     </div>
   );

@@ -16,6 +16,7 @@ export const DEMO_DEALS: DealItem[] = [
     maxDiscountVnd: 500000,
     expiresAt: FUTURE_DAYS(14),
     remainingDemoCount: 42,
+    allowStackWithPropertyPromo: true,
   },
   {
     id: 'deal-2',
@@ -28,6 +29,7 @@ export const DEMO_DEALS: DealItem[] = [
     maxDiscountVnd: 200000,
     expiresAt: FUTURE_DAYS(5),
     remainingDemoCount: 18,
+    allowStackWithPropertyPromo: true,
   },
   {
     id: 'deal-3',
@@ -41,6 +43,7 @@ export const DEMO_DEALS: DealItem[] = [
     expiresAt: FUTURE_DAYS(10),
     remainingDemoCount: 9,
     destinationSlug: 'da-lat',
+    allowStackWithPropertyPromo: false,
   },
   {
     id: 'deal-4',
@@ -53,6 +56,20 @@ export const DEMO_DEALS: DealItem[] = [
     maxDiscountVnd: 300000,
     expiresAt: FUTURE_DAYS(7),
     remainingDemoCount: 15,
+    allowStackWithPropertyPromo: true,
+  },
+  {
+    id: 'deal-5',
+    code: 'EXPIRED50',
+    title: { vi: 'Mã đã hết hạn (Demo Scenario H)', en: 'Expired demo voucher (Scenario H)', zh: '已过期演示券（场景 H）', ja: '期限切れデモクーポン（シナリオ H）' },
+    description: { vi: 'Dùng để kiểm thử từ chối mã ưu đãi hết hạn.', en: 'Used to verify expired voucher rejection.', zh: '用于验证过期优惠券拒绝逻辑。', ja: '期限切れクーポンの検証用。' },
+    discountType: 'fixed',
+    discountValue: 500000,
+    minSpendVnd: 500000,
+    maxDiscountVnd: 500000,
+    expiresAt: FUTURE_DAYS(-10),
+    remainingDemoCount: 5,
+    allowStackWithPropertyPromo: true,
   },
 ];
 

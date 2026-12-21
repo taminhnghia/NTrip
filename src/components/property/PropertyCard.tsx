@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, Heart, Play, Star } from 'lucide-react';
-import type { Property } from '@/types';
+import type { BudgetMode, PriceQuote, Property, RoomCombination } from '@/types';
 import { useI18n } from '@/hooks/useI18n';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { getDestinationBySlug } from '@/data/destinations';
@@ -12,9 +12,20 @@ import { SmartImage } from '@/components/common/SmartImage';
 interface PropertyCardProps {
   property: Property;
   layout?: 'grid' | 'list';
+  quote?: PriceQuote | null;
+  bestCombination?: RoomCombination | null;
+  available?: boolean;
+  budgetMode?: BudgetMode;
 }
 
-export function PropertyCard({ property, layout = 'grid' }: PropertyCardProps) {
+export function PropertyCard({
+  property,
+  layout = 'grid',
+  quote,
+  bestCombination,
+  available = true,
+  budgetMode = 'PER_NIGHT',
+}: PropertyCardProps) {
   const { locale, t, fmtPrice, lp } = useI18n();
   const wishlistIds = useNTripStore((s) => s.wishlistIds);
   const toggleWishlist = useNTripStore((s) => s.toggleWishlist);
@@ -27,9 +38,32 @@ export function PropertyCard({ property, layout = 'grid' }: PropertyCardProps) {
   const isSaved = wishlistIds.includes(property.id);
   const isCompared = compareIds.includes(property.id);
   const dest = getDestinationBySlug(property.destinationSlug);
-  const nightlyDiscounted = getDiscountedNightlyPrice(property.basePriceVnd, property.discountPercent);
+
   const dateCheck = validateDateRange(search.checkIn, search.checkOut);
-  const totalForStay = dateCheck.valid ? nightlyDiscounted * dateCheck.nights : null;
+  const fallbackNightly = getDiscountedNightlyPrice(property.basePriceVnd, property.discountPercent);
+  const hasQuote = Boolean(quote && quote.valid);
+
+  const primaryAmount = hasQuote
+    ? budgetMode === 'TOTAL_STAY'
+      ? quote!.totalPayableVnd
+      : budgetMode === 'PER_PERSON'
+        ? quote!.averagePricePerTravellerVnd
+        : quote!.averageNightlyPriceVnd
+    : fallbackNightly;
+
+  const primaryUnit = hasQuote
+    ? budgetMode === 'TOTAL_STAY'
+      ? t('property.totalForNights', { nights: quote!.nights })
+      : budgetMode === 'PER_PERSON'
+        ? t('budgetModes.PER_PERSON')
+        : t('property.perNight')
+    : t('property.perNight');
+
+  const totalForStay = hasQuote
+    ? quote!.totalPayableVnd
+    : dateCheck.valid
+      ? fallbackNightly * dateCheck.nights
+      : null;
 
   const handleImgPrev = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -61,8 +95,8 @@ export function PropertyCard({ property, layout = 'grid' }: PropertyCardProps) {
   return (
     <article
       className={`group bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${
-        layout === 'list' ? 'flex flex-col sm:flex-row' : 'flex flex-col'
-      }`}
+        !available ? 'opacity-75' : ''
+      } ${layout === 'list' ? 'flex flex-col sm:flex-row' : 'flex flex-col'}`}
     >
       <Link
         to={detailUrl}
@@ -107,11 +141,15 @@ export function PropertyCard({ property, layout = 'grid' }: PropertyCardProps) {
           <Heart className={`h-4 w-4 ${isSaved ? 'fill-[#FF681F] text-[#FF681F]' : 'text-[#172B4D]'}`} />
         </button>
 
-        {property.discountPercent > 0 && (
+        {!available ? (
+          <span className="absolute top-3 left-3 rounded-lg bg-[#DC2626] px-2.5 py-1 text-xs font-semibold text-white">
+            {t('availability.soldOut')}
+          </span>
+        ) : property.discountPercent > 0 ? (
           <span className="absolute top-3 left-3 rounded-lg bg-[#FF681F] px-2.5 py-1 text-xs font-semibold text-white tabular-nums">
             -{property.discountPercent}%
           </span>
-        )}
+        ) : null}
 
         {property.hasVideo && (
           <span className="absolute bottom-3 left-3 inline-flex items-center gap-1 rounded-lg bg-[#10233F]/80 px-2 py-1 text-[11px] font-medium text-white backdrop-blur-sm">
@@ -153,22 +191,35 @@ export function PropertyCard({ property, layout = 'grid' }: PropertyCardProps) {
               </>
             )}
           </p>
+
+          {bestCombination && bestCombination.allocations.length > 0 && (
+            <p className="mt-1 text-[11px] font-medium text-[#0066FF] line-clamp-1">
+              {bestCombination.allocations
+                .map((a) => `${a.quantity}× ${a.roomName ? a.roomName[locale] : a.roomId}`)
+                .join(' + ')}
+            </p>
+          )}
         </div>
 
         <div className="pt-2 border-t border-[#F1F5F9] flex items-end justify-between gap-2">
           <div className="min-w-0">
-            {property.discountPercent > 0 && (
+            {!hasQuote && property.discountPercent > 0 && (
               <div className="text-xs text-[#94A3B8] line-through tabular-nums">
                 {fmtPrice(property.basePriceVnd)}
               </div>
             )}
-            <div className="flex items-baseline gap-1">
+            <div className="flex items-baseline gap-1 flex-wrap">
               <span className="text-base font-bold text-[#10233F] tabular-nums">
-                {fmtPrice(nightlyDiscounted)}
+                {fmtPrice(primaryAmount)}
               </span>
-              <span className="text-xs text-[#64748B] whitespace-nowrap">{t('property.perNight')}</span>
+              <span className="text-[11px] text-[#64748B] whitespace-nowrap">{primaryUnit}</span>
             </div>
-            {totalForStay && dateCheck.nights > 1 && (
+            {hasQuote && budgetMode !== 'TOTAL_STAY' && totalForStay !== null && (
+              <div className="text-[11px] text-[#64748B] tabular-nums">
+                {t('property.totalForNights', { nights: quote!.nights })}: {fmtPrice(totalForStay)}
+              </div>
+            )}
+            {!hasQuote && totalForStay !== null && dateCheck.nights > 1 && (
               <div className="text-[11px] text-[#64748B] tabular-nums">
                 {t('property.totalForNights', { nights: dateCheck.nights })}: {fmtPrice(totalForStay)}
               </div>
