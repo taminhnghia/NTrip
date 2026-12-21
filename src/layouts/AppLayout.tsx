@@ -53,12 +53,15 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   const navLinks = [
     { to: '/stays', label: t('nav.stays') },
-    { to: '/explore', label: t('nav.explore') },
+    { to: '/collections', label: t('collections.navLabel') },
     { to: '/reels', label: t('nav.reels') },
     { to: '/planner', label: t('nav.planner') },
     { to: '/deals', label: t('nav.deals') },
-    { to: '/community', label: t('nav.community') },
+    { to: '/travel-dna', label: t('travelDna.navLabel') },
   ];
+
+  const search = useNTripStore((s) => s.search);
+  const showCompactSearch = scrolled && !location.pathname.endsWith('/stays') && !location.pathname.endsWith('/checkout');
 
   const isReelsPage = location.pathname.endsWith('/reels');
 
@@ -76,32 +79,52 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <NTripLogo variant="horizontal" theme="light" />
             </Link>
 
-            <nav className="hidden lg:flex items-center gap-5 text-sm font-medium text-[#64748B]" aria-label="Primary navigation">
-              {navLinks.map((item) => (
+            {showCompactSearch ? (
+              <Link
+                to={lp('/stays')}
+                className="hidden md:inline-flex items-center gap-2 rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] hover:border-[#0066FF] px-3.5 h-9 text-xs text-[#172B4D] transition-colors whitespace-nowrap shrink-0"
+              >
+                <Search className="h-3.5 w-3.5 text-[#0066FF]" />
+                <span className="font-semibold truncate max-w-[140px]">
+                  {search.destination || t('header.anywhere')}
+                </span>
+                <span className="text-[#CBD5E1]" aria-hidden="true">|</span>
+                <span className="text-[#64748B] tabular-nums">
+                  {search.checkIn.slice(5)} → {search.checkOut.slice(5)}
+                </span>
+                <span className="text-[#CBD5E1]" aria-hidden="true">|</span>
+                <span className="text-[#64748B] tabular-nums">
+                  {search.adults + search.children} {t('header.guestsShort')}
+                </span>
+              </Link>
+            ) : (
+              <nav className="hidden lg:flex items-center gap-5 text-sm font-medium text-[#64748B]" aria-label="Primary navigation">
+                {navLinks.map((item) => (
+                  <NavLink
+                    key={item.to}
+                    to={lp(item.to)}
+                    className={({ isActive }) =>
+                      `whitespace-nowrap shrink-0 transition-colors hover:text-[#172B4D] ${
+                        isActive ? 'text-[#0066FF] font-semibold' : ''
+                      }`
+                    }
+                  >
+                    {item.label}
+                  </NavLink>
+                ))}
                 <NavLink
-                  key={item.to}
-                  to={lp(item.to)}
+                  to={lp('/ai')}
                   className={({ isActive }) =>
-                    `whitespace-nowrap shrink-0 transition-colors hover:text-[#172B4D] ${
-                      isActive ? 'text-[#0066FF] font-semibold' : ''
+                    `inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
+                      isActive ? 'text-[#0066FF] font-semibold' : 'text-[#10233F] hover:text-[#0066FF]'
                     }`
                   }
                 >
-                  {item.label}
+                  <Sparkles className="h-3.5 w-3.5 text-[#00B8A9]" />
+                  {t('nav.ai')}
                 </NavLink>
-              ))}
-              <NavLink
-                to={lp('/ai')}
-                className={({ isActive }) =>
-                  `inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
-                    isActive ? 'text-[#0066FF] font-semibold' : 'text-[#10233F] hover:text-[#0066FF]'
-                  }`
-                }
-              >
-                <Sparkles className="h-3.5 w-3.5 text-[#00B8A9]" />
-                {t('nav.ai')}
-              </NavLink>
-            </nav>
+              </nav>
+            )}
           </div>
 
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
@@ -195,12 +218,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      {/* Floating Navi AI Button (desktop + non-obstructing mobile) */}
-      {!location.pathname.endsWith('/ai') && !isReelsPage && (
+      {/* Floating Navi AI Button (hidden on checkout/property detail mobile bar to avoid covering CTAs) */}
+      {!location.pathname.endsWith('/ai') && !isReelsPage && !location.pathname.endsWith('/checkout') && (
         <Link
           to={lp('/ai')}
           aria-label={t('nav.ai')}
-          className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-30 h-12 w-12 rounded-2xl bg-[#0066FF] text-white shadow-lg flex items-center justify-center hover:bg-[#0052CC] transition-transform hover:scale-105 no-print"
+          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] right-4 md:bottom-6 md:right-6 z-30 h-12 w-12 rounded-2xl bg-[#0066FF] text-white shadow-lg flex items-center justify-center hover:bg-[#0052CC] transition-transform hover:scale-105 no-print"
         >
           <Sparkles className="h-5 w-5" />
         </Link>
@@ -249,11 +272,12 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 <h4 className="text-sm font-semibold text-white mb-3">{t('nav.explore')}</h4>
                 <ul className="space-y-2 text-xs text-white/70">
                   <li><Link to={lp('/stays')} className="hover:text-white">{t('nav.stays')}</Link></li>
+                  <li><Link to={lp('/collections')} className="hover:text-white">{t('collections.navLabel')}</Link></li>
+                  <li><Link to={lp('/travel-dna')} className="hover:text-white">{t('travelDna.navLabel')}</Link></li>
                   <li><Link to={lp('/destinations')} className="hover:text-white">{t('sections.popularDestinationsTitle')}</Link></li>
                   <li><Link to={lp('/experiences')} className="hover:text-white">{t('categories.experience')}</Link></li>
                   <li><Link to={lp('/food')} className="hover:text-white">{t('categories.food')}</Link></li>
                   <li><Link to={lp('/coffee')} className="hover:text-white">{t('categories.coffee')}</Link></li>
-                  <li><Link to={lp('/transport')} className="hover:text-white">{t('categories.transport')}</Link></li>
                 </ul>
               </div>
 
@@ -300,9 +324,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </footer>
       )}
 
-      {/* Mobile Bottom Navigation */}
+      {/* Mobile Bottom Navigation with Safe Area Inset */}
       <nav
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-16 bg-white border-t border-[#E2E8F0] grid grid-cols-5 no-print"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#E2E8F0] grid grid-cols-5 h-16 pb-safe no-print"
         aria-label="Mobile navigation"
       >
         {[

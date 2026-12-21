@@ -14,11 +14,14 @@ import type {
   PartnerApplication,
   RoomInventory,
   SearchState,
+  TravelDNA,
   TripItinerary,
   UserRole,
+  WishlistCollection,
 } from '@/types';
 import { getDefaultStayDates } from '@/utils/date';
 import { PROPERTIES } from '@/data/propertiesSeed';
+import { DEMO_DEALS } from '@/data/contentData';
 import {
   buildInitialInventoryMap,
   checkAvailability,
@@ -27,6 +30,7 @@ import {
   isHoldValid,
   pruneExpiredHolds,
 } from '@/services/availabilityService';
+import { calculatePriceQuote, isPriceQuoteExpired } from '@/services/pricingService';
 
 export type { CheckoutDraft } from '@/types';
 
@@ -75,10 +79,10 @@ const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   {
     id: 'notif-1',
     title: {
-      vi: 'Chào mừng đến NTrip Demo v1.1.0',
-      en: 'Welcome to NTrip Demo v1.1.0',
-      zh: '欢迎体验 NTrip 演示版 v1.1.0',
-      ja: 'NTrip デモ版 v1.1.0 へようこそ',
+      vi: 'Chào mừng đến NTrip Demo v1.2.0',
+      en: 'Welcome to NTrip Demo v1.2.0',
+      zh: '欢迎体验 NTrip 演示版 v1.2.0',
+      ja: 'NTrip デモ版 v1.2.0 へようこそ',
     },
     body: {
       vi: 'Thử mã NTRIP10 hoặc HELLO200 khi đặt phòng mô phỏng. Tồn kho giữ chỗ 10 phút được đồng bộ trong trình duyệt.',
@@ -165,14 +169,116 @@ const INITIAL_ITINERARY: TripItinerary = {
   isSharedDemo: false,
 };
 
+function normalizeAllocations(allocs: Array<{ roomId: string; quantity: number }>): Array<{ roomId: string; quantity: number }> {
+  const merged = new Map<string, number>();
+  for (const a of allocs) {
+    if (!a.roomId) continue;
+    merged.set(a.roomId, (merged.get(a.roomId) ?? 0) + a.quantity);
+  }
+  return [...merged.entries()]
+    .map(([roomId, quantity]) => ({ roomId, quantity }))
+    .sort((a, b) => a.roomId.localeCompare(b.roomId));
+}
+
 function allocationsSignature(allocs: Array<{ roomId: string; quantity: number }>): string {
-  return [...allocs]
-    .sort((a, b) => a.roomId.localeCompare(b.roomId))
+  return normalizeAllocations(allocs)
     .map((a) => `${a.roomId}:${a.quantity}`)
     .join('|');
 }
 
+function childAgesSignature(ages: number[] | undefined): string {
+  return [...(ages ?? [])].sort((a, b) => a - b).join(',');
+}
+
+function makeDefaultWishlistCollections(initialIds: string[] = []): WishlistCollection[] {
+  const nowIso = new Date().toISOString();
+  return [
+    {
+      id: 'wl-dalat',
+      name: 'Đà Lạt cuối tuần',
+      isDefault: true,
+      propertyIds: initialIds.filter((id) => PROPERTIES.find((p) => p.id === id)?.destinationSlug === 'da-lat'),
+      notes: {},
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'wl-beach',
+      name: 'Biển mùa hè',
+      isDefault: true,
+      propertyIds: initialIds.filter((id) => {
+        const p = PROPERTIES.find((x) => x.id === id);
+        return p ? p.amenities.includes('beachfront') || p.travelStyles.includes('beach') : false;
+      }),
+      notes: {},
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'wl-family',
+      name: 'Gia đình',
+      isDefault: true,
+      propertyIds: [],
+      notes: {},
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'wl-dream',
+      name: 'Chuyến đi mơ ước',
+      isDefault: true,
+      propertyIds: initialIds.filter((id) => !PROPERTIES.find((p) => p.id === id)?.amenities.includes('beachfront')),
+      notes: {},
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+    {
+      id: 'wl-workation',
+      name: 'Workation',
+      isDefault: true,
+      propertyIds: [],
+      notes: {},
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    },
+  ];
+}
+
+function bookingPayloadSignature(b: {
+  propertyId: string;
+  checkIn: string;
+  checkOut: string;
+  adults: number;
+  children: number;
+  childAges?: number[];
+  allocations: Array<{ roomId: string; quantity: number }>;
+  holdId?: string;
+  checkoutIdentity?: string;
+}): string {
+  return [
+    b.propertyId,
+    b.checkIn,
+    b.checkOut,
+    b.adults,
+    b.children,
+    childAgesSignature(b.childAges),
+    allocationsSignature(b.allocations),
+    b.holdId ?? '',
+    b.checkoutIdentity ?? '',
+  ].join('||');
+}
+
 const INITIAL_INVENTORY_MAP: Record<string, RoomInventory> = buildInitialInventoryMap(PROPERTIES);
+
+export type ConfirmBookingErrorReason =
+  | 'hold_required'
+  | 'hold_invalid'
+  | 'hold_expired'
+  | 'hold_mismatch'
+  | 'idempotency_conflict'
+  | 'quote_expired'
+  | 'quote_changed'
+  | 'unavailable';
 
 interface CreateHoldResult {
   ok: boolean;
@@ -182,7 +288,10 @@ interface CreateHoldResult {
 
 interface ConfirmBookingResult {
   ok: boolean;
-  reason?: 'hold_invalid' | 'hold_expired' | 'unavailable';
+  idempotentReplay?: boolean;
+  reason?: ConfirmBookingErrorReason;
+  detail?: string;
+  recalculatedQuoteTotalVnd?: number;
   booking?: DemoBooking;
   availability?: AvailabilityResult;
 }
@@ -200,6 +309,9 @@ interface NTripStoreState {
   holds: InventoryHold[];
   inventoryAdjustments: InventoryAdjustment[];
   wishlistIds: string[];
+  wishlistCollections: WishlistCollection[];
+  savedCollectionIds: string[];
+  travelDNA: TravelDNA | null;
   compareIds: string[];
   recentlyViewedIds: string[];
   bookings: DemoBooking[];
@@ -222,17 +334,29 @@ interface NTripStoreState {
   ensureInventory: () => void;
   pruneHolds: (nowMs?: number) => void;
   createHold: (
-    draft: Omit<CheckoutDraft, 'holdId' | 'idempotencyKey'> & { idempotencyKey?: string },
+    draft: Omit<CheckoutDraft, 'holdId' | 'idempotencyKey'> & { idempotencyKey?: string; checkoutIdentity?: string },
     durationMs?: number,
     nowMs?: number
   ) => CreateHoldResult;
   releaseHold: (holdId: string) => void;
   toggleWishlist: (propertyId: string) => void;
+  createWishlistCollection: (name: string) => string;
+  renameWishlistCollection: (collectionId: string, name: string) => void;
+  deleteWishlistCollection: (collectionId: string) => void;
+  togglePropertyInCollection: (collectionId: string, propertyId: string) => void;
+  movePropertyBetweenCollections: (fromId: string, toId: string, propertyId: string) => void;
+  setWishlistPropertyNote: (collectionId: string, propertyId: string, note: string) => void;
+  toggleSaveCuratedCollection: (collectionId: string) => void;
+  setTravelDNA: (dna: TravelDNA) => void;
+  resetTravelDNA: () => void;
   toggleCompare: (propertyId: string) => void;
   clearCompare: () => void;
   markViewed: (propertyId: string) => void;
   setCheckoutDraft: (draft: CheckoutDraft | null) => void;
-  confirmBookingFromHold: (booking: DemoBooking, nowMs?: number) => ConfirmBookingResult;
+  confirmBookingFromHold: (
+    booking: DemoBooking,
+    options?: { nowMs?: number; applyLoyaltyDiscount?: boolean; checkoutIdentity?: string } | number
+  ) => ConfirmBookingResult;
   addBooking: (booking: DemoBooking) => void;
   cancelBooking: (bookingId: string) => CancelBookingResult;
   upsertItinerary: (trip: TripItinerary) => void;
@@ -252,6 +376,7 @@ interface NTripStoreState {
 }
 
 const PERSIST_KEY = 'ntrip-demo-store-v2';
+const INITIAL_WISHLIST_IDS = [PROPERTIES[0]?.id, PROPERTIES[3]?.id].filter(Boolean) as string[];
 
 export const useNTripStore = create<NTripStoreState>()(
   persist(
@@ -262,7 +387,10 @@ export const useNTripStore = create<NTripStoreState>()(
       inventoryMap: INITIAL_INVENTORY_MAP,
       holds: [],
       inventoryAdjustments: [],
-      wishlistIds: [PROPERTIES[0]?.id, PROPERTIES[3]?.id].filter(Boolean) as string[],
+      wishlistIds: INITIAL_WISHLIST_IDS,
+      wishlistCollections: makeDefaultWishlistCollections(INITIAL_WISHLIST_IDS),
+      savedCollectionIds: [],
+      travelDNA: null,
       compareIds: [],
       recentlyViewedIds: [],
       bookings: [],
@@ -323,15 +451,21 @@ export const useNTripStore = create<NTripStoreState>()(
         const pruned = pruneExpiredHolds(state.holds, nowMs);
         const draftSig = allocationsSignature(draft.allocations);
 
-        // Reuse matching active hold to avoid accidental duplicate holds
+        const checkoutIdentity = draft.checkoutIdentity || state.user.id || 'demo-session';
+
+        // Reuse matching active hold ONLY if every critical reservation parameter matches
         const existing = pruned.find(
           (h) =>
             isHoldValid(h, nowMs) &&
-            ((draft.idempotencyKey && h.idempotencyKey === draft.idempotencyKey) ||
-              (h.propertyId === draft.propertyId &&
-                h.checkIn === draft.checkIn &&
-                h.checkOut === draft.checkOut &&
-                allocationsSignature(h.allocations) === draftSig))
+            h.propertyId === draft.propertyId &&
+            h.checkIn === draft.checkIn &&
+            h.checkOut === draft.checkOut &&
+            h.adults === draft.adults &&
+            h.children === draft.children &&
+            childAgesSignature(h.childAges) === childAgesSignature(draft.childAges) &&
+            allocationsSignature(h.allocations) === draftSig &&
+            (!h.checkoutIdentity || h.checkoutIdentity === checkoutIdentity) &&
+            (!draft.idempotencyKey || h.idempotencyKey === draft.idempotencyKey)
         );
         if (existing) {
           set({
@@ -341,6 +475,7 @@ export const useNTripStore = create<NTripStoreState>()(
               ...draft,
               holdId: existing.id,
               idempotencyKey: existing.idempotencyKey,
+              checkoutIdentity: existing.checkoutIdentity ?? checkoutIdentity,
             },
           });
           return { ok: true, hold: existing };
@@ -376,8 +511,9 @@ export const useNTripStore = create<NTripStoreState>()(
             adults: draft.adults,
             children: draft.children,
             childAges: draft.childAges,
-            allocations: draft.allocations,
+            allocations: normalizeAllocations(draft.allocations),
             idempotencyKey: draft.idempotencyKey,
+            checkoutIdentity,
           },
           durationMs,
           nowMs
@@ -388,8 +524,10 @@ export const useNTripStore = create<NTripStoreState>()(
           holds: [newHold, ...pruned],
           checkoutDraft: {
             ...draft,
+            allocations: newHold.allocations,
             holdId: newHold.id,
             idempotencyKey: newHold.idempotencyKey,
+            checkoutIdentity,
           },
         });
         return { ok: true, hold: newHold, availability: avail };
@@ -401,11 +539,96 @@ export const useNTripStore = create<NTripStoreState>()(
           ),
         })),
       toggleWishlist: (propertyId) =>
-        set((s) => ({
-          wishlistIds: s.wishlistIds.includes(propertyId)
+        set((s) => {
+          const exists = s.wishlistIds.includes(propertyId);
+          const nextIds = exists
             ? s.wishlistIds.filter((id) => id !== propertyId)
-            : [propertyId, ...s.wishlistIds],
+            : [propertyId, ...s.wishlistIds];
+          const nextCollections = s.wishlistCollections.map((col, idx) => {
+            if (exists) {
+              return col.propertyIds.includes(propertyId)
+                ? { ...col, propertyIds: col.propertyIds.filter((id) => id !== propertyId), updatedAt: new Date().toISOString() }
+                : col;
+            }
+            if (idx === 0 && !col.propertyIds.includes(propertyId)) {
+              return { ...col, propertyIds: [propertyId, ...col.propertyIds], updatedAt: new Date().toISOString() };
+            }
+            return col;
+          });
+          return { wishlistIds: nextIds, wishlistCollections: nextCollections };
+        }),
+      createWishlistCollection: (name) => {
+        const id = `wl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+        const nowIso = new Date().toISOString();
+        set((s) => ({
+          wishlistCollections: [
+            ...s.wishlistCollections,
+            { id, name: name.trim() || 'Bộ sưu tập mới', isDefault: false, propertyIds: [], notes: {}, createdAt: nowIso, updatedAt: nowIso },
+          ],
+        }));
+        return id;
+      },
+      renameWishlistCollection: (collectionId, name) =>
+        set((s) => ({
+          wishlistCollections: s.wishlistCollections.map((c) =>
+            c.id === collectionId ? { ...c, name: name.trim() || c.name, updatedAt: new Date().toISOString() } : c
+          ),
         })),
+      deleteWishlistCollection: (collectionId) =>
+        set((s) => ({
+          wishlistCollections: s.wishlistCollections.filter((c) => c.id !== collectionId || c.isDefault),
+        })),
+      togglePropertyInCollection: (collectionId, propertyId) =>
+        set((s) => {
+          const target = s.wishlistCollections.find((c) => c.id === collectionId);
+          if (!target) return {};
+          const exists = target.propertyIds.includes(propertyId);
+          const nextCollections = s.wishlistCollections.map((c) =>
+            c.id === collectionId
+              ? {
+                  ...c,
+                  propertyIds: exists ? c.propertyIds.filter((id) => id !== propertyId) : [propertyId, ...c.propertyIds],
+                  updatedAt: new Date().toISOString(),
+                }
+              : c
+          );
+          const nextWishlistIds = exists
+            ? s.wishlistIds
+            : s.wishlistIds.includes(propertyId) ? s.wishlistIds : [propertyId, ...s.wishlistIds];
+          return { wishlistCollections: nextCollections, wishlistIds: nextWishlistIds };
+        }),
+      movePropertyBetweenCollections: (fromId, toId, propertyId) =>
+        set((s) => {
+          if (fromId === toId) return {};
+          const nowIso = new Date().toISOString();
+          return {
+            wishlistCollections: s.wishlistCollections.map((c) => {
+              if (c.id === fromId) {
+                return { ...c, propertyIds: c.propertyIds.filter((id) => id !== propertyId), updatedAt: nowIso };
+              }
+              if (c.id === toId && !c.propertyIds.includes(propertyId)) {
+                return { ...c, propertyIds: [propertyId, ...c.propertyIds], updatedAt: nowIso };
+              }
+              return c;
+            }),
+          };
+        }),
+      setWishlistPropertyNote: (collectionId, propertyId, note) =>
+        set((s) => ({
+          wishlistCollections: s.wishlistCollections.map((c) =>
+            c.id === collectionId
+              ? { ...c, notes: { ...c.notes, [propertyId]: note }, updatedAt: new Date().toISOString() }
+              : c
+          ),
+        })),
+      toggleSaveCuratedCollection: (collectionId) =>
+        set((s) => ({
+          savedCollectionIds: s.savedCollectionIds.includes(collectionId)
+            ? s.savedCollectionIds.filter((id) => id !== collectionId)
+            : [collectionId, ...s.savedCollectionIds],
+        })),
+      setTravelDNA: (travelDNA) => set({ travelDNA }),
+      resetTravelDNA: () => set({ travelDNA: null }),
       toggleCompare: (propertyId) =>
         set((s) => {
           if (s.compareIds.includes(propertyId)) {
@@ -422,35 +645,126 @@ export const useNTripStore = create<NTripStoreState>()(
           recentlyViewedIds: [propertyId, ...s.recentlyViewedIds.filter((id) => id !== propertyId)].slice(0, 12),
         })),
       setCheckoutDraft: (checkoutDraft) => set({ checkoutDraft }),
-      confirmBookingFromHold: (booking, nowMs = Date.now()) => {
+      confirmBookingFromHold: (booking, options) => {
+        const nowMs = typeof options === 'number' ? options : (options?.nowMs ?? Date.now());
+        const applyLoyaltyDiscount = typeof options === 'object' ? Boolean(options?.applyLoyaltyDiscount) : false;
+        const expectedIdentity = typeof options === 'object' ? options?.checkoutIdentity : undefined;
         const state = get();
-        // Strictly idempotent by idempotencyKey
+
+        // 1. Idempotency handling: exact retry succeeds idempotently; conflicting payload MUST be rejected
         const duplicate = state.bookings.find((b) => b.idempotencyKey === booking.idempotencyKey);
         if (duplicate) {
-          return { ok: true, booking: duplicate };
+          if (bookingPayloadSignature(duplicate) === bookingPayloadSignature(booking)) {
+            return { ok: true, idempotentReplay: true, booking: duplicate };
+          }
+          return {
+            ok: false,
+            reason: 'idempotency_conflict',
+            detail: 'Idempotency key already used with different reservation details.',
+          };
         }
 
         const prunedHolds = pruneExpiredHolds(state.holds, nowMs);
-        if (booking.holdId) {
-          const hold = prunedHolds.find((h) => h.id === booking.holdId);
-          if (!hold) {
-            set({ holds: prunedHolds });
-            return { ok: false, reason: 'hold_invalid' };
-          }
-          if (hold.status === 'EXPIRED' || new Date(hold.expiresAt).getTime() <= nowMs) {
-            set({ holds: prunedHolds });
-            return { ok: false, reason: 'hold_expired' };
-          }
-          if (hold.status !== 'ACTIVE') {
-            set({ holds: prunedHolds });
-            return { ok: false, reason: 'hold_invalid' };
-          }
+
+        // 2. Booking confirmation STRICTLY REQUIRES an existing hold ID
+        if (!booking.holdId || !booking.holdId.trim()) {
+          set({ holds: prunedHolds });
+          return { ok: false, reason: 'hold_required', detail: 'Active inventory hold is required before confirming.' };
         }
 
+        // 3. Hold must exist, be ACTIVE, and not be expired
+        const hold = prunedHolds.find((h) => h.id === booking.holdId);
+        if (!hold) {
+          set({ holds: prunedHolds });
+          return { ok: false, reason: 'hold_invalid', detail: 'Hold ID not found.' };
+        }
+        if (hold.status === 'EXPIRED' || new Date(hold.expiresAt).getTime() <= nowMs) {
+          set({ holds: prunedHolds });
+          return { ok: false, reason: 'hold_expired', detail: 'Hold has expired.' };
+        }
+        if (hold.status !== 'ACTIVE') {
+          set({ holds: prunedHolds });
+          return { ok: false, reason: 'hold_invalid', detail: `Hold status is ${hold.status}.` };
+        }
+
+        // 4. Every critical field must strictly match the hold record
+        const bookingAllocsNorm = normalizeAllocations(booking.allocations);
+        const holdAllocsNorm = normalizeAllocations(hold.allocations);
+        const bookingTotalQty = bookingAllocsNorm.reduce((s, a) => s + a.quantity, 0);
+        const holdTotalQty = holdAllocsNorm.reduce((s, a) => s + a.quantity, 0);
+
+        if (hold.propertyId !== booking.propertyId) {
+          return { ok: false, reason: 'hold_mismatch', detail: 'propertyId does not match hold.' };
+        }
+        if (hold.checkIn !== booking.checkIn || hold.checkOut !== booking.checkOut) {
+          return { ok: false, reason: 'hold_mismatch', detail: 'Stay dates do not match hold.' };
+        }
+        if (allocationsSignature(holdAllocsNorm) !== allocationsSignature(bookingAllocsNorm) || holdTotalQty !== bookingTotalQty || booking.rooms !== bookingTotalQty) {
+          return { ok: false, reason: 'hold_mismatch', detail: 'Room allocations or quantities do not match hold.' };
+        }
+        if (hold.adults !== booking.adults || hold.children !== booking.children) {
+          return { ok: false, reason: 'hold_mismatch', detail: 'Guest counts do not match hold.' };
+        }
+        if (childAgesSignature(hold.childAges) !== childAgesSignature(booking.childAges)) {
+          return { ok: false, reason: 'hold_mismatch', detail: 'Child ages do not match hold.' };
+        }
+        if (hold.idempotencyKey !== booking.idempotencyKey) {
+          return { ok: false, reason: 'hold_mismatch', detail: 'Idempotency key does not match hold.' };
+        }
+        const effectiveBookingIdentity = booking.checkoutIdentity ?? expectedIdentity;
+        if (hold.checkoutIdentity && effectiveBookingIdentity && hold.checkoutIdentity !== effectiveBookingIdentity) {
+          return { ok: false, reason: 'hold_mismatch', detail: 'Checkout identity does not match hold.' };
+        }
+        if (hold.checkoutIdentity && !effectiveBookingIdentity) {
+          return { ok: false, reason: 'hold_mismatch', detail: 'Checkout identity is required for this hold.' };
+        }
+
+        // 5. Quote expiry & authoritative price recalculation check
+        if (isPriceQuoteExpired(booking.priceSnapshot, nowMs)) {
+          return { ok: false, reason: 'quote_expired', detail: 'Price quote has expired and requires review.' };
+        }
+
+        const property = PROPERTIES.find((p) => p.id === booking.propertyId);
         const invMap = Object.keys(state.inventoryMap).length > 0
           ? state.inventoryMap
           : buildInitialInventoryMap(PROPERTIES);
 
+        if (!property) {
+          return { ok: false, reason: 'unavailable', detail: 'Property not found.' };
+        }
+
+        const voucherDeal = booking.voucherCode
+          ? DEMO_DEALS.find((d) => d.code.toUpperCase() === booking.voucherCode!.trim().toUpperCase()) ?? null
+          : null;
+
+        const recalcQuote = calculatePriceQuote({
+          property,
+          allocations: bookingAllocsNorm,
+          checkIn: booking.checkIn,
+          checkOut: booking.checkOut,
+          adults: booking.adults,
+          children: booking.children,
+          childAges: booking.childAges,
+          voucher: voucherDeal,
+          loyaltyPointsAvailable: state.user.rewardsPoints,
+          applyLoyaltyDiscount: applyLoyaltyDiscount || booking.priceSnapshot.loyaltyDiscountVnd > 0,
+          inventoryMap: invMap,
+          nowMs,
+        });
+
+        if (!recalcQuote.valid) {
+          return { ok: false, reason: 'unavailable', detail: recalcQuote.errorCode };
+        }
+        if (recalcQuote.totalPayableVnd !== booking.priceSnapshot.totalPayableVnd) {
+          return {
+            ok: false,
+            reason: 'quote_changed',
+            detail: `Quote total changed from ${booking.priceSnapshot.totalPayableVnd} to ${recalcQuote.totalPayableVnd}.`,
+            recalculatedQuoteTotalVnd: recalcQuote.totalPayableVnd,
+          };
+        }
+
+        // 6. Final inventory availability re-check (excluding the hold being converted)
         const avail = checkAvailability(
           {
             propertyId: booking.propertyId,
@@ -459,7 +773,7 @@ export const useNTripStore = create<NTripStoreState>()(
             adults: booking.adults,
             children: booking.children,
             childAges: booking.childAges,
-            allocations: booking.allocations.map((a) => ({ roomId: a.roomId, quantity: a.quantity })),
+            allocations: bookingAllocsNorm,
             excludeHoldId: booking.holdId,
           },
           PROPERTIES,
@@ -475,25 +789,32 @@ export const useNTripStore = create<NTripStoreState>()(
         }
 
         const nowIso = new Date(nowMs).toISOString();
-        const adjustments: InventoryAdjustment[] = booking.allocations.map((a, idx) => ({
-          id: `adj-res-${booking.id}-${idx}`,
-          bookingId: booking.id,
-          propertyId: booking.propertyId,
+        const authoritativeBooking: DemoBooking = {
+          ...booking,
+          checkoutIdentity: effectiveBookingIdentity ?? hold.checkoutIdentity,
+          priceSnapshot: recalcQuote,
+          breakdown: recalcQuote,
+        };
+
+        const adjustments: InventoryAdjustment[] = authoritativeBooking.allocations.map((a, idx) => ({
+          id: `adj-res-${authoritativeBooking.id}-${idx}`,
+          bookingId: authoritativeBooking.id,
+          propertyId: authoritativeBooking.propertyId,
           roomId: a.roomId,
-          checkIn: booking.checkIn,
-          checkOut: booking.checkOut,
+          checkIn: authoritativeBooking.checkIn,
+          checkOut: authoritativeBooking.checkOut,
           quantity: a.quantity,
           kind: 'RESERVE',
           appliedAt: nowIso,
         }));
 
-        // Atomically transition hold -> CONVERTED and insert booking to prevent double counting
+        // Atomically transition hold -> CONVERTED and insert authoritative booking
         set((s) => ({
           inventoryMap: invMap,
           holds: prunedHolds.map((h) =>
-            booking.holdId && h.id === booking.holdId ? { ...h, status: 'CONVERTED' } : h
+            h.id === hold.id ? { ...h, status: 'CONVERTED' } : h
           ),
-          bookings: [booking, ...s.bookings],
+          bookings: [authoritativeBooking, ...s.bookings],
           inventoryAdjustments: [...adjustments, ...s.inventoryAdjustments],
           checkoutDraft: null,
           user: { ...s.user, rewardsPoints: s.user.rewardsPoints + 150 },
@@ -501,21 +822,21 @@ export const useNTripStore = create<NTripStoreState>()(
             {
               id: `notif-${nowMs}`,
               title: {
-                vi: `Đã xác nhận đặt phòng Demo #${booking.reference}`,
-                en: `Demo booking confirmed #${booking.reference}`,
-                zh: `演示预订已确认 #${booking.reference}`,
-                ja: `デモ予約確定 #${booking.reference}`,
+                vi: `Đã xác nhận đặt phòng Demo #${authoritativeBooking.reference}`,
+                en: `Demo booking confirmed #${authoritativeBooking.reference}`,
+                zh: `演示预订已确认 #${authoritativeBooking.reference}`,
+                ja: `デモ予約確定 #${authoritativeBooking.reference}`,
               },
-              body: booking.propertyName,
+              body: authoritativeBooking.propertyName,
               createdAt: nowIso,
               read: false,
-              link: `/bookings/${booking.id}`,
+              link: `/bookings/${authoritativeBooking.id}`,
             },
             ...s.notifications,
           ],
         }));
 
-        return { ok: true, booking, availability: avail };
+        return { ok: true, booking: authoritativeBooking, availability: avail };
       },
       addBooking: (booking) => {
         get().confirmBookingFromHold(booking);
@@ -632,7 +953,10 @@ export const useNTripStore = create<NTripStoreState>()(
           inventoryMap: buildInitialInventoryMap(PROPERTIES),
           holds: [],
           inventoryAdjustments: [],
-          wishlistIds: [PROPERTIES[0]?.id, PROPERTIES[3]?.id].filter(Boolean) as string[],
+          wishlistIds: INITIAL_WISHLIST_IDS,
+          wishlistCollections: makeDefaultWishlistCollections(INITIAL_WISHLIST_IDS),
+          savedCollectionIds: [],
+          travelDNA: null,
           compareIds: [],
           recentlyViewedIds: [],
           bookings: [],
@@ -651,14 +975,22 @@ export const useNTripStore = create<NTripStoreState>()(
     }),
     {
       name: PERSIST_KEY,
-      version: 2,
+      version: 3,
       migrate: (persistedState: unknown) => {
         const ps = (persistedState ?? {}) as Partial<NTripStoreState>;
+        const existingWishlistIds = Array.isArray(ps.wishlistIds) ? ps.wishlistIds : INITIAL_WISHLIST_IDS;
+        const existingCollections = Array.isArray(ps.wishlistCollections) && ps.wishlistCollections.length > 0
+          ? ps.wishlistCollections
+          : makeDefaultWishlistCollections(existingWishlistIds);
         return {
           ...ps,
           search: { ...DEFAULT_SEARCH, ...(ps.search ?? {}) },
           holds: Array.isArray(ps.holds) ? pruneExpiredHolds(ps.holds) : [],
           inventoryAdjustments: Array.isArray(ps.inventoryAdjustments) ? ps.inventoryAdjustments : [],
+          wishlistIds: existingWishlistIds,
+          wishlistCollections: existingCollections,
+          savedCollectionIds: Array.isArray(ps.savedCollectionIds) ? ps.savedCollectionIds : [],
+          travelDNA: ps.travelDNA ?? null,
           bookings: Array.isArray(ps.bookings)
             ? ps.bookings.map((b) => ({
                 ...b,
@@ -682,6 +1014,9 @@ export const useNTripStore = create<NTripStoreState>()(
         holds: state.holds,
         inventoryAdjustments: state.inventoryAdjustments,
         wishlistIds: state.wishlistIds,
+        wishlistCollections: state.wishlistCollections,
+        savedCollectionIds: state.savedCollectionIds,
+        travelDNA: state.travelDNA,
         compareIds: state.compareIds,
         recentlyViewedIds: state.recentlyViewedIds,
         bookings: state.bookings,

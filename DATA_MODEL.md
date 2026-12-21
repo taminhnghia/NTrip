@@ -1,10 +1,18 @@
-# DATA MODEL — NTrip v1.1.0
+# DATA MODEL — NTrip v1.2.0
 
-Key TypeScript interfaces live in `src/types/index.ts`:
+Key TypeScript interfaces are defined in `src/types/index.ts`.
 
-- **Inventory & Availability:** `OccupancyPolicy`, `InventoryDate`, `RoomInventory`, `RoomAllocation`, `BookingAllocation`, `AvailabilityRequest`, `AvailabilityReasonCode`, `AvailabilityResult`, `InventoryHold` (`ACTIVE | CONVERTED | EXPIRED | RELEASED`), `InventoryAdjustment` (`RESERVE | RELEASE`).
-- **Room Combinations:** `RoomCombinationLabel`, `RoomCombination`.
-- **Pricing:** `BudgetMode` (`PER_NIGHT | TOTAL_STAY | PER_PERSON`), `NightlyQuoteItem`, `PriceQuote` (with immutable fields + backward-compatible `totalVnd`/`depositVnd` aliases).
-- **Search:** `SortOption` (9 modes), `SearchState` (includes `childAges`, `travelStyles`, `budgetMode`, `minBathrooms`, `includeUnavailable`, `flexDays`, `page`).
-- **Bookings & Cancellation:** `BookingTimelineEvent`, `CancellationPreview`, `DemoBooking` (`idempotencyKey`, `holdId`, `allocations`, `childAges`, `cancellationPolicy`, `cancellationDeadlineIso`, `cancelledAt`, `inventoryReleased`, `timeline`, `priceSnapshot`).
-- **Checkout:** `CheckoutDraft` (`propertyId`, `roomId`, `allocations`, `checkIn`, `checkOut`, `adults`, `children`, `childAges`, `rooms`, `holdId`, `idempotencyKey`, `voucherCode`).
+## Core Entities
+- **Destination**: 30 records across 4 regions (`north`, `central`, `highlands`, `south`).
+- **Property**: 105 distinct records with `description`, `knowBeforeYouBook`, 3 `RoomType` entries each (315 rooms total), `amenities` (including `lake_view`, `city_view`, `family_friendly`, `workation_friendly`), and 3 structured `ReviewItem` records.
+- **ReviewItem**: Includes `categories` (`cleanliness`, `location`, `service`, `comfort`, `facilities`, `value`, `accuracy`), `originalLanguage`, `travellerType` (`family`, `couple`, `solo`, `group`), `sourceType` (`demo`, `partner`, `sponsored_creator`, `verified_booking`), `hasPhoto`, `hasVideo`.
+- **KnowBeforeYouBook**: `roadAccess`, `parkingRestriction`, `stairsCount`, `elevatorAvailable`, `poolType`, `quietHours`, `partyRestriction`, `checkInRequirement`, `securityDepositVnd`, `childFriendly`, `petAllowed`, `smokingAllowed`, optional `constructionNotice` & `accessibilityLimit`.
+- **InventoryHold**: Extended with `checkoutIdentity` for strict session ownership checks during confirmation.
+- **DemoBooking**: Immutable `priceSnapshot`, `checkoutIdentity`, `holdId`, `idempotencyKey`, normalized `allocations`, `childAges`, `timeline`.
+- **VoucherEvaluation**: Single authoritative evaluation shape (`eligible`, `applied`, `reason`, `eligibleSubtotalVnd`, `appliedVoucherDiscountVnd`, `stackingDecision`, `finalPayableVnd`).
+- **TravelDNA**: `companion`, `environments[]`, `budgetTier`, `customMaxBudgetVnd?`, `activities[]`, `accommodationStyles[]`, `tripDuration`, `completedAt`.
+- **RecommendationResult**: `property`, `matchScore` (0–100), `matchingFactors[]`, `unmatchedFactors[]`, `explanation`, `available`, `quote`.
+- **CuratedCollection**: Dynamic `propertyIds[]` and `featuredDestinationSlugs[]` derived from real property predicates, plus `suggestedItinerary` and `relatedCollectionSlugs`.
+- **WishlistCollection**: `id`, `name`, `isDefault`, `propertyIds[]`, `notes: Record<string, string>`, `createdAt`, `updatedAt`.
+- **DestinationGuide**: Best season, ideal durations, coffee spots, experiences, 2/3/5-day `DestinationDayPlan[]`, FAQs, related slugs.
+- **HomepageSectionConfig**: Declarative config for the 20 homepage sections.

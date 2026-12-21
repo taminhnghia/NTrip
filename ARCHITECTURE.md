@@ -1,13 +1,18 @@
-# ARCHITECTURE — NTrip v1.1.0
+# ARCHITECTURE — NTrip v1.2.0
 
-- **Frontend Stack:** React 19, Vite 8, TypeScript, Tailwind CSS v4, Zustand v5 (`persist`), React Router v7, Zod, date-fns, Lucide React.
-- **Data Flow (Authoritative Services):**
-  1. `src/data/propertiesSeed.ts` + `src/data/destinations.ts` + `src/data/contentData.ts` provide deterministic seed data.
-  2. `src/services/availabilityService.ts` generates rolling 90-day base inventory and overlays persisted `holds` and `bookings` dynamically (no double counting).
-  3. `src/services/pricingService.ts` calculates authoritative `PriceQuote` objects (no silent fallbacks).
-  4. `src/services/roomCombinationService.ts` computes up to 5 valid available multi-room allocations.
-  5. `src/repositories/demoRepository.ts` orchestrates search filtering, `budgetMode` comparisons, sorting, Smart Alternatives, and flexible date windows.
-  6. `src/stores/useNTripStore.ts` (`ntrip-demo-store-v2`) manages persisted state, hold lifecycle, atomic booking confirmation, idempotent cancellation, v1→v2 migration, and cross-tab `storage` event sync.
-- **Routing & Code Splitting:** `HomePage` loads eagerly; secondary routes use `React.lazy` + `Suspense` (`PageSkeleton`).
-- **URL Synchronization:** `src/utils/searchParams.ts` performs loop-free two-way serialization between `SearchState` and URL query parameters.
-- **Map Abstraction:** `DemoMapProvider` (`src/components/maps/MapProvider.tsx`) isolates map projection/clustering so production can swap in a live map SDK.
+## High-Level Layers
+- **Routing (`src/App.tsx`)**: React Router with locale prefix (`/:locale/...`), lazy-loaded page chunks (`TravelDNAPage`, `CollectionsPages`, `DestinationPages`, `StaysPage`, `PropertyDetailPage`, `CheckoutPage`, `AccountPages`, `HubPages`, `NaviAIPage`, `PlannerPage`, `ReelsPage`, `PartnerPage`).
+- **State & Persistence (`src/stores/useNTripStore.ts`)**: Zustand store persisted to `localStorage` (`ntrip-demo-store-v2`, schema version `3` with safe migration preserving `wishlistIds` and bookings) plus same-browser cross-tab `storage` sync.
+- **Domain Services (`src/services/`)**:
+  - `availabilityService.ts`: 90-day rolling inventory, hold lifecycle, occupancy checks, min/max stay rules, cancellation preview.
+  - `pricingService.ts`: Authoritative `calculatePriceQuote`, `evaluateVoucher`, `isPriceQuoteExpired`, `QUOTE_TTL_MS`.
+  - `roomCombinationService.ts`: Bounded multi-room allocation optimizer.
+  - `recommendationService.ts`: Deterministic 0–100 recommendation scorer grounded in real inventory & Travel DNA.
+- **Configuration (`src/config/`)**: `homepageConfig.ts` (20 sections), `designTokens.ts`, `media.ts`, `appConfig.ts`.
+- **Master Data (`src/data/`)**:
+  - `destinations.ts`: 30 destinations across North, Central, Highlands, South.
+  - `propertiesSeed.ts`: 105 distinct properties × 3 room types = 315 rooms, with `knowBeforeYouBook` and 7-category `reviews`.
+  - `collectionsData.ts`: 15 curated collections dynamically computed via attribute predicates.
+  - `destinationGuides.ts`: 30 destination guides with 2/3/5-day itineraries.
+  - `contentData.ts`: Deals/vouchers, reels previews, experiences, travel guides, FAQs.
+- **Localization (`src/locales/`)**: `vi.ts`, `en.ts`, `zh.ts`, `ja.ts` (630 parity-verified keys).

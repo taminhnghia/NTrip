@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { Award, Bell, Check, Heart, LogIn, LogOut, RotateCcw, Trash2, X } from 'lucide-react';
+import { Award, Bell, CalendarPlus, Check, FolderPlus, Heart, LogIn, LogOut, Pencil, RotateCcw, Scale, Trash2, X } from 'lucide-react';
 import type { DemoBooking, UserRole } from '@/types';
 import { PROPERTIES } from '@/data/propertiesSeed';
+import { DESTINATIONS } from '@/data/destinations';
 import { buildCancellationPreview } from '@/services/availabilityService';
 import { getDiscountedNightlyPrice } from '@/services/pricingService';
 import { useI18n } from '@/hooks/useI18n';
@@ -408,23 +409,329 @@ export function BookingDetailPage() {
 }
 
 export function WishlistPage() {
-  const { t, lp } = useI18n();
+  const { locale, t, lp } = useI18n();
   const wishlistIds = useNTripStore((s) => s.wishlistIds);
-  const items = wishlistIds.map((id) => PROPERTIES.find((p) => p.id === id)).filter(Boolean) as typeof PROPERTIES;
+  const wishlistCollections = useNTripStore((s) => s.wishlistCollections);
+  const createWishlistCollection = useNTripStore((s) => s.createWishlistCollection);
+  const renameWishlistCollection = useNTripStore((s) => s.renameWishlistCollection);
+  const deleteWishlistCollection = useNTripStore((s) => s.deleteWishlistCollection);
+  const toggleWishlist = useNTripStore((s) => s.toggleWishlist);
+  const togglePropertyInCollection = useNTripStore((s) => s.togglePropertyInCollection);
+  const movePropertyBetweenCollections = useNTripStore((s) => s.movePropertyBetweenCollections);
+  const setWishlistPropertyNote = useNTripStore((s) => s.setWishlistPropertyNote);
+  const toggleCompare = useNTripStore((s) => s.toggleCompare);
+  const compareIds = useNTripStore((s) => s.compareIds);
+  const itineraries = useNTripStore((s) => s.itineraries);
+  const upsertItinerary = useNTripStore((s) => s.upsertItinerary);
+  const showToast = useNTripStore((s) => s.showToast);
+
+  const [selectedColId, setSelectedColId] = useState<string>('all');
+  const [newColName, setNewColName] = useState('');
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameText, setRenameText] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [destFilter, setDestFilter] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<'newest' | 'price_asc' | 'price_desc' | 'rating_desc'>('newest');
+
+  const activeCollection = selectedColId === 'all'
+    ? null
+    : wishlistCollections.find((c) => c.id === selectedColId) ?? null;
+
+  const baseIds = activeCollection ? activeCollection.propertyIds : wishlistIds;
+  const savedProps = baseIds
+    .map((id) => PROPERTIES.find((p) => p.id === id))
+    .filter(Boolean) as typeof PROPERTIES;
+
+  const availableDestSlugs = Array.from(new Set(savedProps.map((p) => p.destinationSlug)));
+
+  const visibleProps = savedProps
+    .filter((p) => destFilter === 'all' || p.destinationSlug === destFilter)
+    .sort((a, b) => {
+      if (sortBy === 'price_asc') return getDiscountedNightlyPrice(a.basePriceVnd, a.discountPercent) - getDiscountedNightlyPrice(b.basePriceVnd, b.discountPercent);
+      if (sortBy === 'price_desc') return getDiscountedNightlyPrice(b.basePriceVnd, b.discountPercent) - getDiscountedNightlyPrice(a.basePriceVnd, a.discountPercent);
+      if (sortBy === 'rating_desc') return b.rating - a.rating;
+      return 0;
+    });
+
+  const handleCreate = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = newColName.trim();
+    if (!trimmed) return;
+    const id = createWishlistCollection(trimmed);
+    setNewColName('');
+    setSelectedColId(id);
+  };
+
+  const handleAddToTrip = (prop: typeof PROPERTIES[number]) => {
+    const first = itineraries[0];
+    if (!first) return;
+    const dest = DESTINATIONS.find((d) => d.slug === prop.destinationSlug);
+    const updatedDays = [...first.days];
+    if (updatedDays[0]) {
+      updatedDays[0] = {
+        ...updatedDays[0],
+        activities: [
+          ...updatedDays[0].activities,
+          {
+            id: `act-wl-${Date.now()}`,
+            time: '14:00',
+            slot: 'afternoon',
+            type: 'stay',
+            title: prop.name[locale],
+            note: dest?.name[locale] ?? '',
+            estimatedCostVnd: getDiscountedNightlyPrice(prop.basePriceVnd, prop.discountPercent),
+            propertySlug: prop.slug,
+          },
+        ],
+      };
+    }
+    upsertItinerary({ ...first, days: updatedDays });
+    showToast(t('wishlist.addToItinerary'));
+  };
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-8">
-      <h1 className="text-2xl font-bold text-[#10233F] mb-6">{t('account.wishlistTitle')} ({items.length})</h1>
-      {items.length === 0 ? (
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-[#10233F]">{t('account.wishlistTitle')}</h1>
+          <p className="text-xs text-[#64748B] mt-1 tabular-nums">
+            {t('wishlist.itemsCount', { count: visibleProps.length })}
+          </p>
+        </div>
+
+        {/* Create new collection */}
+        <form onSubmit={handleCreate} className="flex items-center gap-2">
+          <input
+            type="text"
+            value={newColName}
+            onChange={(e) => setNewColName(e.target.value)}
+            placeholder={t('wishlist.createPlaceholder')}
+            className="rounded-xl border border-[#E2E8F0] bg-white px-3 py-2 text-xs w-48 sm:w-56"
+          />
+          <button
+            type="submit"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white px-3.5 py-2 text-xs font-semibold whitespace-nowrap shrink-0"
+          >
+            <FolderPlus className="h-3.5 w-3.5" />
+            {t('wishlist.createBtn')}
+          </button>
+        </form>
+      </div>
+
+      {/* Collection tabs */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setSelectedColId('all')}
+          className={`rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors tabular-nums ${
+            selectedColId === 'all' ? 'bg-[#10233F] text-white' : 'bg-white border border-[#E2E8F0] text-[#172B4D] hover:bg-[#F6F8FC]'
+          }`}
+        >
+          {t('wishlist.allSaved')} ({wishlistIds.length})
+        </button>
+        {wishlistCollections.map((col) => (
+          <button
+            key={col.id}
+            type="button"
+            onClick={() => setSelectedColId(col.id)}
+            className={`rounded-xl px-3.5 py-2 text-xs font-semibold whitespace-nowrap transition-colors tabular-nums ${
+              selectedColId === col.id ? 'bg-[#0066FF] text-white' : 'bg-white border border-[#E2E8F0] text-[#172B4D] hover:bg-[#F6F8FC]'
+            }`}
+          >
+            {col.name} ({col.propertyIds.length})
+          </button>
+        ))}
+      </div>
+
+      {/* Active Collection Actions & Filter/Sort Toolbar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-white rounded-2xl border border-[#E2E8F0] p-3.5">
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          {activeCollection ? (
+            renamingId === activeCollection.id ? (
+              <div className="flex items-center gap-1.5">
+                <input
+                  type="text"
+                  value={renameText}
+                  onChange={(e) => setRenameText(e.target.value)}
+                  className="rounded-lg border border-[#E2E8F0] px-2.5 py-1.5 text-xs"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    renameWishlistCollection(activeCollection.id, renameText);
+                    setRenamingId(null);
+                  }}
+                  className="rounded-lg bg-[#0066FF] text-white px-2.5 py-1.5 font-semibold"
+                >
+                  {t('common.save')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setRenamingId(null)}
+                  className="rounded-lg border border-[#E2E8F0] px-2 py-1.5"
+                >
+                  {t('common.cancel')}
+                </button>
+              </div>
+            ) : (
+              <>
+                <span className="font-bold text-[#10233F]">{activeCollection.name}</span>
+                {activeCollection.isDefault && (
+                  <span className="text-[11px] text-[#64748B]">· {t('wishlist.defaultBadge')}</span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => { setRenamingId(activeCollection.id); setRenameText(activeCollection.name); }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#E2E8F0] px-2.5 py-1 text-[11px] font-semibold hover:bg-[#F6F8FC]"
+                >
+                  <Pencil className="h-3 w-3" />
+                  {t('wishlist.renameBtn')}
+                </button>
+                {!activeCollection.isDefault && (
+                  confirmDeleteId === activeCollection.id ? (
+                    <div className="inline-flex items-center gap-1.5 rounded-lg bg-[#FEF2F2] border border-[#FECACA] px-2.5 py-1 text-[11px] text-[#991B1B]">
+                      <span>{t('wishlist.confirmDelete', { name: activeCollection.name })}</span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          deleteWishlistCollection(activeCollection.id);
+                          setConfirmDeleteId(null);
+                          setSelectedColId('all');
+                        }}
+                        className="font-bold underline"
+                      >
+                        {t('wishlist.deleteBtn')}
+                      </button>
+                      <button type="button" onClick={() => setConfirmDeleteId(null)} className="underline">
+                        {t('common.cancel')}
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setConfirmDeleteId(activeCollection.id)}
+                      className="inline-flex items-center gap-1 rounded-lg border border-[#FECACA] text-[#DC2626] px-2.5 py-1 text-[11px] font-semibold hover:bg-red-50"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                      {t('wishlist.deleteBtn')}
+                    </button>
+                  )
+                )}
+              </>
+            )
+          ) : (
+            <span className="font-semibold text-[#10233F]">{t('wishlist.collectionsTitle')}</span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 text-xs">
+          <select
+            value={destFilter}
+            onChange={(e) => setDestFilter(e.target.value)}
+            className="rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-1.5 text-xs"
+          >
+            <option value="all">{t('wishlist.filterAllDest')}</option>
+            {availableDestSlugs.map((slug) => {
+              const d = DESTINATIONS.find((x) => x.slug === slug);
+              return <option key={slug} value={slug}>{d?.name[locale] ?? slug}</option>;
+            })}
+          </select>
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as typeof sortBy)}
+            className="rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-1.5 text-xs"
+          >
+            <option value="newest">{t('wishlist.sortNewest')}</option>
+            <option value="price_asc">{t('wishlist.sortPriceAsc')}</option>
+            <option value="price_desc">{t('wishlist.sortPriceDesc')}</option>
+            <option value="rating_desc">{t('wishlist.sortRatingDesc')}</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Items Grid */}
+      {visibleProps.length === 0 ? (
         <div className="bg-white rounded-2xl border border-[#E2E8F0] p-12 text-center">
-          <p className="text-sm text-[#64748B] mb-5">{t('account.emptyWishlist')}</p>
+          <p className="text-sm text-[#64748B] mb-5">
+            {activeCollection ? t('wishlist.emptyCollection') : t('account.emptyWishlist')}
+          </p>
           <Link to={lp('/stays')} className="inline-flex rounded-xl bg-[#0066FF] px-6 py-2.5 text-sm font-semibold text-white">
             {t('nav.stays')}
           </Link>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {items.map((p) => <PropertyCard key={p.id} property={p} />)}
+          {visibleProps.map((p) => {
+            const noteOwnerCol = activeCollection ?? wishlistCollections.find((c) => c.propertyIds.includes(p.id));
+            const currentNote = noteOwnerCol?.notes[p.id] ?? '';
+            const isCompared = compareIds.includes(p.id);
+
+            return (
+              <div key={p.id} className="space-y-2">
+                <PropertyCard property={p} />
+                <div className="bg-white rounded-xl border border-[#E2E8F0] p-3 space-y-2 text-xs">
+                  {activeCollection && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] text-[#64748B] shrink-0">{t('wishlist.moveToLabel')}</span>
+                      <select
+                        value={activeCollection.id}
+                        onChange={(e) => movePropertyBetweenCollections(activeCollection.id, e.target.value, p.id)}
+                        className="rounded-lg border border-[#E2E8F0] bg-[#F6F8FC] px-2 py-1 text-[11px] min-w-0 flex-1"
+                      >
+                        {wishlistCollections.map((targetCol) => (
+                          <option key={targetCol.id} value={targetCol.id}>{targetCol.name}</option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+
+                  {noteOwnerCol && (
+                    <textarea
+                      rows={2}
+                      defaultValue={currentNote}
+                      onBlur={(e) => {
+                        if (e.target.value !== currentNote) {
+                          setWishlistPropertyNote(noteOwnerCol.id, p.id, e.target.value);
+                          showToast(t('wishlist.noteSaved'));
+                        }
+                      }}
+                      placeholder={t('wishlist.notePlaceholder')}
+                      className="w-full rounded-lg border border-[#E2E8F0] bg-[#F6F8FC] px-2.5 py-1.5 text-[11px] resize-none"
+                    />
+                  )}
+
+                  <div className="flex items-center justify-between gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => handleAddToTrip(p)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-[#F6F8FC] hover:bg-[#E8EFFA] px-2 py-1 text-[11px] font-semibold text-[#172B4D]"
+                    >
+                      <CalendarPlus className="h-3 w-3 text-[#00B8A9]" />
+                      {t('wishlist.addToItinerary')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => toggleCompare(p.id)}
+                      className={`inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold ${
+                        isCompared ? 'bg-[#0066FF]/10 text-[#0066FF]' : 'bg-[#F6F8FC] text-[#172B4D] hover:bg-[#E8EFFA]'
+                      }`}
+                    >
+                      <Scale className="h-3 w-3" />
+                      {t('wishlist.compareBtn')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => activeCollection ? togglePropertyInCollection(activeCollection.id, p.id) : toggleWishlist(p.id)}
+                      aria-label={t('wishlist.removeBtn')}
+                      className="rounded-lg p-1 text-[#DC2626] hover:bg-red-50"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
         </div>
       )}
     </div>

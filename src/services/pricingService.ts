@@ -7,10 +7,11 @@ import type {
   RoomAllocation,
   RoomInventory,
   RoomType,
+  VoucherEvaluation,
 } from '@/types';
 import { formatIsoDate, getNightsList, isWeekendNight, validateDateRange } from '@/utils/date';
 
-const QUOTE_TTL_MS = 15 * 60 * 1000;
+export const QUOTE_TTL_MS = 15 * 60 * 1000;
 
 export interface CalculateQuoteInput {
   property: Property;
@@ -30,6 +31,12 @@ export interface CalculateQuoteInput {
 export function roundVnd(amount: number): number {
   if (!Number.isFinite(amount)) return 0;
   return Math.max(0, Math.round(amount));
+}
+
+export function isPriceQuoteExpired(quote: Pick<PriceQuote, 'quoteExpiresAt'> | null | undefined, nowMs: number = Date.now()): boolean {
+  if (!quote?.quoteExpiresAt) return true;
+  const expiresMs = new Date(quote.quoteExpiresAt).getTime();
+  return !Number.isFinite(expiresMs) || expiresMs <= nowMs;
 }
 
 function makeInvalidQuote(checkIn: string, checkOut: string, errorCode: string, nowMs: number): PriceQuote {
@@ -72,6 +79,226 @@ function makeInvalidQuote(checkIn: string, checkOut: string, errorCode: string, 
     extraGuestFeeVnd: 0,
     totalVnd: 0,
     depositVnd: 0,
+  };
+}
+
+/**
+ * Single authoritative voucher evaluator used by BOTH quote pricing and checkout UI.
+ * Never reports a voucher as applied when actual appliedVoucherDiscountVnd === 0.
+ */
+export function evaluateVoucher(input: {
+  codeOrDeal: string | DealItem | null | undefined;
+  deals: DealItem[];
+  property: Property;
+  nightlyBaseSumVnd: number;
+  extraChargesVnd: number;
+  cleaningFeeVnd: number;
+  serviceFeeVnd: number;
+  loyaltyDiscountVnd?: number;
+  nowMs?: number;
+}): VoucherEvaluation {
+  const {
+    codeOrDeal,
+    deals,
+    property,
+    nightlyBaseSumVnd,
+    extraChargesVnd,
+    cleaningFeeVnd,
+    serviceFeeVnd,
+    loyaltyDiscountVnd = 0,
+    nowMs = Date.now(),
+  } = input;
+
+  const propertyPromoBeforeVnd = roundVnd((nightlyBaseSumVnd * property.discountPercent) / 100);
+  // Consistent eligible subtotal used everywhere (never raw nightlyBaseSumVnd mismatch)
+  const eligibleSubtotalVnd = Math.max(
+    0,
+    nightlyBaseSumVnd + extraChargesVnd + cleaningFeeVnd - propertyPromoBeforeVnd
+  );
+  const grossBeforeDiscounts =
+    nightlyBaseSumVnd + extraChargesVnd + cleaningFeeVnd + serviceFeeVnd;
+
+  const computeFinal = (promo: number, voucherDisc: number) => {
+    const subtotal = Math.max(0, grossBeforeDiscounts - (promo + voucherDisc + loyaltyDiscountVnd));
+    const tax = roundVnd((subtotal * property.taxRatePercent) / 100);
+    return roundVnd(subtotal + tax);
+  };
+
+  const normalizedCode = typeof codeOrDeal === 'string'
+    ? codeOrDeal.trim().toUpperCase()
+    : codeOrDeal?.code?.trim().toUpperCase() ?? '';
+
+  if (!normalizedCode) {
+    return {
+      code: '',
+      eligible: false,
+      applied: false,
+      reason: 'empty',
+      eligibleSubtotalVnd,
+      minSpendVnd: 0,
+      rawDiscountVnd: 0,
+      propertyPromoBeforeVnd,
+      propertyPromoAfterVnd: propertyPromoBeforeVnd,
+      appliedVoucherDiscountVnd: 0,
+      stackingDecision: 'none',
+      finalPayableVnd: computeFinal(propertyPromoBeforeVnd, 0),
+    };
+  }
+
+  const deal = typeof codeOrDeal === 'object' && codeOrDeal !== null
+    ? codeOrDeal
+    : deals.find((d) => d.code.toUpperCase() === normalizedCode);
+
+  if (!deal) {
+    return {
+      code: normalizedCode,
+      eligible: false,
+      applied: false,
+      reason: 'not_found',
+      eligibleSubtotalVnd,
+      minSpendVnd: 0,
+      rawDiscountVnd: 0,
+      propertyPromoBeforeVnd,
+      propertyPromoAfterVnd: propertyPromoBeforeVnd,
+      appliedVoucherDiscountVnd: 0,
+      stackingDecision: 'none',
+      finalPayableVnd: computeFinal(propertyPromoBeforeVnd, 0),
+    };
+  }
+
+  if (new Date(deal.expiresAt).getTime() < nowMs) {
+    return {
+      code: deal.code,
+      eligible: false,
+      applied: false,
+      reason: 'expired',
+      deal,
+      eligibleSubtotalVnd,
+      minSpendVnd: deal.minSpendVnd,
+      rawDiscountVnd: 0,
+      propertyPromoBeforeVnd,
+      propertyPromoAfterVnd: propertyPromoBeforeVnd,
+      appliedVoucherDiscountVnd: 0,
+      stackingDecision: 'none',
+      finalPayableVnd: computeFinal(propertyPromoBeforeVnd, 0),
+    };
+  }
+
+  if (deal.remainingDemoCount <= 0) {
+    return {
+      code: deal.code,
+      eligible: false,
+      applied: false,
+      reason: 'exhausted',
+      deal,
+      eligibleSubtotalVnd,
+      minSpendVnd: deal.minSpendVnd,
+      rawDiscountVnd: 0,
+      propertyPromoBeforeVnd,
+      propertyPromoAfterVnd: propertyPromoBeforeVnd,
+      appliedVoucherDiscountVnd: 0,
+      stackingDecision: 'none',
+      finalPayableVnd: computeFinal(propertyPromoBeforeVnd, 0),
+    };
+  }
+
+  if (deal.destinationSlug && deal.destinationSlug !== property.destinationSlug) {
+    return {
+      code: deal.code,
+      eligible: false,
+      applied: false,
+      reason: 'destination_mismatch',
+      deal,
+      eligibleSubtotalVnd,
+      minSpendVnd: deal.minSpendVnd,
+      rawDiscountVnd: 0,
+      propertyPromoBeforeVnd,
+      propertyPromoAfterVnd: propertyPromoBeforeVnd,
+      appliedVoucherDiscountVnd: 0,
+      stackingDecision: 'none',
+      finalPayableVnd: computeFinal(propertyPromoBeforeVnd, 0),
+    };
+  }
+
+  if (eligibleSubtotalVnd < deal.minSpendVnd) {
+    return {
+      code: deal.code,
+      eligible: false,
+      applied: false,
+      reason: 'min_spend',
+      deal,
+      eligibleSubtotalVnd,
+      minSpendVnd: deal.minSpendVnd,
+      rawDiscountVnd: 0,
+      propertyPromoBeforeVnd,
+      propertyPromoAfterVnd: propertyPromoBeforeVnd,
+      appliedVoucherDiscountVnd: 0,
+      stackingDecision: 'none',
+      finalPayableVnd: computeFinal(propertyPromoBeforeVnd, 0),
+    };
+  }
+
+  const rawDiscountVnd =
+    deal.discountType === 'percent'
+      ? Math.min(deal.maxDiscountVnd, roundVnd((nightlyBaseSumVnd * deal.discountValue) / 100))
+      : Math.min(deal.maxDiscountVnd, deal.discountValue);
+
+  const canStack =
+    (deal.allowStackWithPropertyPromo ?? true) &&
+    (property.allowPromotionStacking ?? true);
+
+  if (canStack) {
+    const applied = rawDiscountVnd > 0;
+    return {
+      code: deal.code,
+      eligible: true,
+      applied,
+      reason: applied ? 'applied_stacked' : 'outperformed_by_property_promo',
+      deal,
+      eligibleSubtotalVnd,
+      minSpendVnd: deal.minSpendVnd,
+      rawDiscountVnd,
+      propertyPromoBeforeVnd,
+      propertyPromoAfterVnd: propertyPromoBeforeVnd,
+      appliedVoucherDiscountVnd: rawDiscountVnd,
+      stackingDecision: 'stacked_with_property_promo',
+      finalPayableVnd: computeFinal(propertyPromoBeforeVnd, rawDiscountVnd),
+    };
+  }
+
+  // Non-stackable: choose strictly whichever single discount saves the traveller more
+  if (rawDiscountVnd > propertyPromoBeforeVnd || (rawDiscountVnd === propertyPromoBeforeVnd && rawDiscountVnd > 0 && propertyPromoBeforeVnd === 0)) {
+    return {
+      code: deal.code,
+      eligible: true,
+      applied: rawDiscountVnd > 0,
+      reason: rawDiscountVnd > 0 ? 'applied_replaced_promo' : 'outperformed_by_property_promo',
+      deal,
+      eligibleSubtotalVnd,
+      minSpendVnd: deal.minSpendVnd,
+      rawDiscountVnd,
+      propertyPromoBeforeVnd,
+      propertyPromoAfterVnd: 0,
+      appliedVoucherDiscountVnd: rawDiscountVnd,
+      stackingDecision: 'voucher_replaced_property_promo',
+      finalPayableVnd: computeFinal(0, rawDiscountVnd),
+    };
+  }
+
+  return {
+    code: deal.code,
+    eligible: true,
+    applied: false,
+    reason: 'outperformed_by_property_promo',
+    deal,
+    eligibleSubtotalVnd,
+    minSpendVnd: deal.minSpendVnd,
+    rawDiscountVnd,
+    propertyPromoBeforeVnd,
+    propertyPromoAfterVnd: propertyPromoBeforeVnd,
+    appliedVoucherDiscountVnd: 0,
+    stackingDecision: 'property_promo_kept_best_discount',
+    finalPayableVnd: computeFinal(propertyPromoBeforeVnd, 0),
   };
 }
 
@@ -177,63 +404,42 @@ export function calculatePriceQuote(input: CalculateQuoteInput): PriceQuote {
   const remainingIncludedAfterAdults = Math.max(0, includedCapacity - safeAdults);
   const extraChildren = Math.max(0, chargeableChildren - remainingIncludedAfterAdults);
 
-  // If extra adults exceed capacity and extra beds exist, assign extra beds cleanly
   const extraBedsCount = Math.min(maxExtraBedsAllowed, extraAdults);
   const remainingExtraAdults = Math.max(0, extraAdults - extraBedsCount);
 
   const extraAdultChargesVnd = roundVnd(remainingExtraAdults * extraAdultUnitFee * nights);
   const extraChildChargesVnd = roundVnd(extraChildren * extraChildUnitFee * nights);
   const extraBedChargesVnd = roundVnd(extraBedsCount * extraBedUnitFee * nights);
+  const extraChargesVnd = extraAdultChargesVnd + extraChildChargesVnd + extraBedChargesVnd;
 
   const cleaningFeeVnd = roundVnd(property.cleaningFeeVnd * totalRooms);
   const serviceFeeRate = property.serviceFeeRatePercent ?? 0;
   const serviceFeeVnd = roundVnd((nightlyBaseSumVnd * serviceFeeRate) / 100);
 
-  // Promotion stacking policy: avoid accidental duplicate discounts
-  let promoDiscountVnd = roundVnd((nightlyBaseSumVnd * property.discountPercent) / 100);
-  let voucherDiscountVnd = 0;
-  let stackingPolicyNote = 'standard';
-
-  if (voucher) {
-    const preVoucher = Math.max(0, nightlyBaseSumVnd + extraAdultChargesVnd + extraChildChargesVnd + extraBedChargesVnd + cleaningFeeVnd - promoDiscountVnd);
-    const eligibleDest = !voucher.destinationSlug || voucher.destinationSlug === property.destinationSlug;
-    const eligibleSpend = preVoucher >= voucher.minSpendVnd;
-    const notExpired = new Date(voucher.expiresAt).getTime() >= nowMs;
-    const hasStock = voucher.remainingDemoCount > 0;
-
-    if (eligibleDest && eligibleSpend && notExpired && hasStock) {
-      const canStack = (voucher.allowStackWithPropertyPromo ?? true) && (property.allowPromotionStacking ?? true);
-      const rawVoucherDiscount =
-        voucher.discountType === 'percent'
-          ? Math.min(voucher.maxDiscountVnd, roundVnd((nightlyBaseSumVnd * voucher.discountValue) / 100))
-          : Math.min(voucher.maxDiscountVnd, voucher.discountValue);
-
-      if (canStack) {
-        voucherDiscountVnd = rawVoucherDiscount;
-        stackingPolicyNote = 'stacked_with_property_promo';
-      } else {
-        // Choose whichever single discount benefits the traveller more — never double-stack
-        if (rawVoucherDiscount >= promoDiscountVnd) {
-          promoDiscountVnd = 0;
-          voucherDiscountVnd = rawVoucherDiscount;
-          stackingPolicyNote = 'voucher_replaced_property_promo';
-        } else {
-          voucherDiscountVnd = 0;
-          stackingPolicyNote = 'property_promo_kept_best_discount';
-        }
-      }
-    }
-  }
-
   const loyaltyDiscountVnd = applyLoyaltyDiscount
     ? Math.min(roundVnd(nightlyBaseSumVnd * 0.05), roundVnd(loyaltyPointsAvailable * 100))
     : 0;
 
+  // Authoritative single-path voucher evaluation
+  const evalRes = evaluateVoucher({
+    codeOrDeal: voucher,
+    deals: voucher ? [voucher] : [],
+    property,
+    nightlyBaseSumVnd,
+    extraChargesVnd,
+    cleaningFeeVnd,
+    serviceFeeVnd,
+    loyaltyDiscountVnd,
+    nowMs,
+  });
+
+  const promoDiscountVnd = evalRes.propertyPromoAfterVnd;
+  const voucherDiscountVnd = evalRes.appliedVoucherDiscountVnd;
+  const stackingPolicyNote = evalRes.stackingDecision === 'none' ? 'standard' : evalRes.stackingDecision;
+
   const grossBeforeDiscounts =
     nightlyBaseSumVnd +
-    extraAdultChargesVnd +
-    extraChildChargesVnd +
-    extraBedChargesVnd +
+    extraChargesVnd +
     cleaningFeeVnd +
     serviceFeeVnd;
 
@@ -283,9 +489,8 @@ export function calculatePriceQuote(input: CalculateQuoteInput): PriceQuote {
     averagePricePerTravellerVnd,
     quoteCreatedAt: new Date(nowMs).toISOString(),
     quoteExpiresAt: new Date(nowMs + QUOTE_TTL_MS).toISOString(),
-    // Backward-compatible aliases
     extraGuests: extraAdults + extraChildren,
-    extraGuestFeeVnd: extraAdultChargesVnd + extraChildChargesVnd + extraBedChargesVnd,
+    extraGuestFeeVnd: extraChargesVnd,
     totalVnd: totalPayableVnd,
     depositVnd: depositAmountVnd,
   };
@@ -320,6 +525,9 @@ export function getDiscountedNightlyPrice(basePriceVnd: number, discountPercent:
   return roundVnd(basePriceVnd * (1 - Math.min(100, discountPercent) / 100));
 }
 
+/**
+ * Backward-compatible helper delegating validation rules consistently.
+ */
 export function validateVoucher(
   code: string,
   deals: DealItem[],
@@ -339,3 +547,4 @@ export function validateVoucher(
   if (subtotalVnd < deal.minSpendVnd) return { valid: false, reason: 'min_spend' };
   return { valid: true, deal };
 }
+

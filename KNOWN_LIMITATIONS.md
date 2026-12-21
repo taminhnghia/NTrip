@@ -1,8 +1,10 @@
-# KNOWN LIMITATIONS — NTrip Demo v1.1.0
+# KNOWN LIMITATIONS — NTrip v1.2.0
 
-1. **Client-Side Inventory Only:** Inventory, holds, bookings, and cancellations are stored in `localStorage` (`ntrip-demo-store-v2`). Same-browser tabs sync via the `storage` event (best-effort), which does **not** provide production-grade multi-user transactional locking across devices or concurrent browsers.
-2. **Simulated Payments & Refunds:** Checkout calculates totals in VND and displays converted estimates in USD/CNY/JPY using static demo rates. No real payment processor or bank card data is used.
-3. **Demo Map Provider:** `DemoMapProvider` renders a relative SVG coordinate plot of Vietnam with lightweight clustering and zoom. It does not render street-level vector tiles or routing.
-4. **Seeded Media & Reviews:** All 50 properties, reviews, creators, and demo reels are synthetic demonstration data.
-5. **Local Navi AI:** Navi runs deterministically on local seeded data without external LLM calls or paid API keys.
-6. **Test Runner Choice:** Uses `tsx` + `node:assert/strict` rather than Vitest to avoid Vite 8 peer dependency conflicts while keeping fast native TS execution.
+- **Client-Side Demo Persistence**: All bookings, holds, Travel DNA profiles, wishlist collections, and notifications persist in browser `localStorage` (`ntrip-demo-store-v2`, schema v3). There is no server-side database or multi-user lock.
+- **Same-Browser Cross-Tab Sync Only**: Inventory holds synchronize best-effort via browser `storage` events across tabs on the same device, not across separate devices or users.
+- **Simulated Payments & Reviews**: Checkout collects no real payment info; reviews are clearly labeled as Demo/Partner/Sponsored sample entries and review translation is simulated locally from pre-authored localized strings.
+- **Static Video Previews**: NTrip Reels and the property lightbox video tab render honest high-resolution preview cards and links rather than streaming external video files.
+- **Deterministic Local Navi AI**: Navi operates offline using deterministic rules grounded in seeded properties without requiring external LLM API keys.
+- **Demo Map Coordinates**: Map pins use representative coordinates rendered in a provider-agnostic SVG component (`DemoMapProvider`).
+- **Node Warning on Build**: `vite.config.ts` uses `__dirname`, which triggers a Vite 8 future-default informational warning during build without failing compilation.
+- **Bundle Size Advisory**: The main entry chunk (`dist/assets/index-*.js`) exceeds 500 kB minified (`790 kB`, gzip `243 kB`); further manual chunk splitting can be added when optimizing for production.

@@ -15,7 +15,7 @@ import { DEMO_DEALS } from '@/data/contentData';
 import { useI18n } from '@/hooks/useI18n';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { checkAvailability, isHoldValid } from '@/services/availabilityService';
-import { calculatePriceQuote, validateVoucher } from '@/services/pricingService';
+import { calculatePriceQuote, evaluateVoucher } from '@/services/pricingService';
 import { formatCurrency } from '@/services/currencyService';
 import { SmartImage } from '@/components/common/SmartImage';
 
@@ -53,10 +53,11 @@ export function CheckoutPage() {
   const [specialRequests, setSpecialRequests] = useState('');
   const [voucherCode, setVoucherCode] = useState(draft?.voucherCode ?? '');
   const [appliedVoucher, setAppliedVoucher] = useState<DealItem | null>(null);
-  const [voucherFeedback, setVoucherFeedback] = useState<string | null>(null);
+  const [voucherFeedback, setVoucherFeedback] = useState<{ text: string; tone: 'success' | 'warn' | 'error' } | null>(null);
   const [applyLoyalty, setApplyLoyalty] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('DEMO_FULL');
   const [formError, setFormError] = useState<string | null>(null);
+  const [reviewRequiredTotal, setReviewRequiredTotal] = useState<number | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [confirmed, setConfirmed] = useState<DemoBooking | null>(null);
 
@@ -207,6 +208,8 @@ export function CheckoutPage() {
     );
   }
 
+  const hasActiveValidHold = Boolean(activeHold && isHoldValid(activeHold, nowMs));
+
   const handleRecheckAndHold = () => {
     const res = createHold({
       propertyId: property.id,
@@ -218,10 +221,12 @@ export function CheckoutPage() {
       children: draft.children,
       childAges: draft.childAges ?? [],
       rooms: validatedAllocations.reduce((s, a) => s + a.quantity, 0),
+      checkoutIdentity: draft.checkoutIdentity ?? user.id,
     });
     if (res.ok) {
       setNowMs(Date.now());
       setFormError(null);
+      setReviewRequiredTotal(null);
       showToast(t('hold.holdCreated'));
     } else {
       setFormError(t('availability.soldOut'));
@@ -230,21 +235,63 @@ export function CheckoutPage() {
 
   const handleApplyVoucher = () => {
     if (!quote?.valid) return;
-    const check = validateVoucher(voucherCode, DEMO_DEALS, quote.nightlyBaseSumVnd, property.destinationSlug, new Date(nowMs));
-    if (check.valid && check.deal) {
-      setAppliedVoucher(check.deal);
-      setVoucherFeedback(t('booking.voucherApplied', { code: check.deal.code }));
+    const evaluation = evaluateVoucher({
+      codeOrDeal: voucherCode,
+      deals: DEMO_DEALS,
+      property,
+      nightlyBaseSumVnd: quote.nightlyBaseSumVnd,
+      extraChargesVnd: quote.extraGuestFeeVnd,
+      cleaningFeeVnd: quote.cleaningFeeVnd,
+      serviceFeeVnd: quote.serviceFeeVnd,
+      loyaltyDiscountVnd: quote.loyaltyDiscountVnd,
+      nowMs,
+    });
+
+    if (evaluation.applied && evaluation.appliedVoucherDiscountVnd > 0 && evaluation.deal) {
+      setAppliedVoucher(evaluation.deal);
+      setVoucherFeedback({
+        text: t('booking.voucherApplied', { code: evaluation.deal.code }),
+        tone: 'success',
+      });
+    } else if (evaluation.reason === 'outperformed_by_property_promo') {
+      // Never show voucher success when actual applied discount is 0
+      setAppliedVoucher(null);
+      setVoucherFeedback({
+        text: t('errors.stackingNoteKept'),
+        tone: 'warn',
+      });
+    } else if (evaluation.reason === 'min_spend') {
+      setAppliedVoucher(null);
+      setVoucherFeedback({
+        text: t('voucher.minSpendError', { min: fmtPrice(evaluation.minSpendVnd) }),
+        tone: 'error',
+      });
+    } else if (evaluation.reason === 'expired') {
+      setAppliedVoucher(null);
+      setVoucherFeedback({
+        text: t('voucher.expiredError'),
+        tone: 'error',
+      });
+    } else if (evaluation.reason === 'destination_mismatch') {
+      setAppliedVoucher(null);
+      setVoucherFeedback({
+        text: t('voucher.destinationError'),
+        tone: 'error',
+      });
     } else {
       setAppliedVoucher(null);
-      setVoucherFeedback(t('booking.voucherInvalid'));
+      setVoucherFeedback({
+        text: t('booking.voucherInvalid'),
+        tone: 'error',
+      });
     }
   };
 
   const handleConfirm = (e: React.FormEvent) => {
     e.preventDefault();
     if (submitting) return;
-    if (holdExpired) {
-      setFormError(t('hold.expiredTitle'));
+    if (!hasActiveValidHold || !activeHold) {
+      setFormError(holdExpired ? t('hold.expiredTitle') : t('quote.holdRequiredError'));
       return;
     }
     if (!availability?.available || !quote?.valid) {
@@ -282,13 +329,13 @@ export function CheckoutPage() {
     const deadlineDaysBefore = property.cancellationPolicy === 'flexible' ? 2 : property.cancellationPolicy === 'moderate' ? 5 : 14;
     const cancellationDeadlineIso = addDays(checkInDate, -deadlineDaysBefore).toISOString();
     const nowIso = new Date().toISOString();
-    const idempotencyKey = draft.idempotencyKey || `idem-${property.id}-${draft.checkIn}-${draft.checkOut}-${Date.now()}`;
-
+    const effectiveIdentity = draft.checkoutIdentity ?? activeHold.checkoutIdentity ?? user.id;
     const booking: DemoBooking = {
       id: `bkg-${Date.now()}`,
       reference: `NT${Date.now().toString().slice(-6)}`,
-      idempotencyKey,
-      holdId: activeHold?.status === 'ACTIVE' ? activeHold.id : undefined,
+      idempotencyKey: activeHold.idempotencyKey,
+      checkoutIdentity: effectiveIdentity,
+      holdId: activeHold.id,
       propertyId: property.id,
       propertySlug: property.slug,
       propertyName: property.name,
@@ -307,7 +354,7 @@ export function CheckoutPage() {
       travellerEmail: parsed.data.travellerEmail,
       travellerPhone: parsed.data.travellerPhone,
       specialRequests,
-      voucherCode: appliedVoucher?.code,
+      voucherCode: quote.voucherDiscountVnd > 0 ? appliedVoucher?.code : undefined,
       paymentMethod,
       bookingStatus: 'CONFIRMED',
       paymentStatus,
@@ -320,11 +367,28 @@ export function CheckoutPage() {
       isDemoTransaction: true,
     };
 
-    const result = confirmBookingFromHold(booking);
+    const result = confirmBookingFromHold(booking, {
+      nowMs: Date.now(),
+      applyLoyaltyDiscount: applyLoyalty,
+      checkoutIdentity: effectiveIdentity,
+    });
     setSubmitting(false);
 
     if (!result.ok || !result.booking) {
-      setFormError(result.reason === 'hold_expired' ? t('hold.expiredTitle') : t('availability.soldOut'));
+      if (result.reason === 'quote_changed' && result.recalculatedQuoteTotalVnd !== undefined) {
+        setReviewRequiredTotal(result.recalculatedQuoteTotalVnd);
+        setFormError(t('quote.priceChangedError', { price: fmtPrice(result.recalculatedQuoteTotalVnd) }));
+      } else if (result.reason === 'quote_expired') {
+        setFormError(t('quote.expiredError'));
+      } else if (result.reason === 'hold_expired') {
+        setFormError(t('hold.expiredTitle'));
+      } else if (result.reason === 'hold_required' || result.reason === 'hold_mismatch' || result.reason === 'hold_invalid') {
+        setFormError(t('quote.holdRequiredError'));
+      } else if (result.reason === 'idempotency_conflict') {
+        setFormError(t('quote.idempotencyConflictError'));
+      } else {
+        setFormError(t('availability.soldOut'));
+      }
       return;
     }
 
@@ -352,11 +416,11 @@ export function CheckoutPage() {
         </div>
       )}
 
-      {holdExpired && (
+      {(holdExpired || !hasActiveValidHold) && (
         <div className="rounded-2xl bg-[#FEF2F2] border border-[#FECACA] p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#991B1B]">
           <div>
-            <p className="font-bold">{t('hold.expiredTitle')}</p>
-            <p className="mt-0.5">{t('hold.expiredDesc')}</p>
+            <p className="font-bold">{holdExpired ? t('hold.expiredTitle') : t('quote.holdRequiredTitle')}</p>
+            <p className="mt-0.5">{holdExpired ? t('hold.expiredDesc') : t('quote.holdRequiredError')}</p>
           </div>
           <button
             type="button"
@@ -365,6 +429,19 @@ export function CheckoutPage() {
           >
             <RefreshCw className="h-3.5 w-3.5" />
             {t('hold.recheckAndHold')}
+          </button>
+        </div>
+      )}
+
+      {reviewRequiredTotal !== null && (
+        <div className="rounded-2xl bg-[#FFF7ED] border border-[#FED7AA] p-4 flex flex-wrap items-center justify-between gap-3 text-xs text-[#9A3412]">
+          <p className="font-semibold">{t('quote.priceChangedError', { price: fmtPrice(reviewRequiredTotal) })}</p>
+          <button
+            type="button"
+            onClick={() => { setReviewRequiredTotal(null); setFormError(null); setNowMs(Date.now()); }}
+            className="rounded-xl bg-[#10233F] text-white px-3.5 py-1.5 text-xs font-semibold"
+          >
+            {t('quote.reviewUpdatedQuote')}
           </button>
         </div>
       )}
@@ -437,8 +514,14 @@ export function CheckoutPage() {
               </button>
             </div>
             {voucherFeedback && (
-              <p className={`text-xs font-medium ${appliedVoucher ? 'text-[#16A34A]' : 'text-[#DC2626]'}`}>
-                {voucherFeedback}
+              <p className={`text-xs font-medium ${
+                voucherFeedback.tone === 'success'
+                  ? 'text-[#16A34A]'
+                  : voucherFeedback.tone === 'warn'
+                    ? 'text-[#B45309]'
+                    : 'text-[#DC2626]'
+              }`}>
+                {voucherFeedback.text}
               </p>
             )}
             {quote?.stackingPolicyNote === 'voucher_replaced_property_promo' && (
@@ -485,7 +568,7 @@ export function CheckoutPage() {
 
           <button
             type="submit"
-            disabled={submitting || holdExpired || !availability?.available || !quote?.valid}
+            disabled={submitting || !hasActiveValidHold || !availability?.available || !quote?.valid || reviewRequiredTotal !== null}
             className="w-full h-12 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] disabled:bg-[#CBD5E1] disabled:cursor-not-allowed text-white text-sm font-semibold transition-colors"
           >
             {t('booking.confirmCta')}

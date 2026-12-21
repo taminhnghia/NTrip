@@ -15,8 +15,13 @@ import {
 } from '../services/availabilityService';
 import {
   calculatePriceQuote,
+  evaluateVoucher,
   validateVoucher,
 } from '../services/pricingService';
+import { getRecommendations } from '../services/recommendationService';
+import { DESTINATIONS } from '../data/destinations';
+import { CURATED_COLLECTIONS } from '../data/collectionsData';
+import { DESTINATION_GUIDES } from '../data/destinationGuides';
 import { findRoomCombinations } from '../services/roomCombinationService';
 import { searchPropertiesWithQuotes } from '../repositories/demoRepository';
 import { deserializeParamsToSearch, serializeSearchToParams } from '../utils/searchParams';
@@ -26,24 +31,32 @@ import { vi } from '../locales/vi';
 import { en } from '../locales/en';
 import { zh } from '../locales/zh';
 import { ja } from '../locales/ja';
-import type { DealItem, DemoBooking, SearchState } from '../types';
+import type { DealItem, DemoBooking, SearchState, TravelDNA } from '../types';
 
 function iso(offsetDays: number): string {
   return format(addDays(new Date(), offsetDays), 'yyyy-MM-dd');
 }
 
-function makeDummyBooking(overrides: Partial<DemoBooking> = {}): DemoBooking {
-  const prop = PROPERTIES[0];
-  const room = prop.roomTypes[0];
-  const checkIn = iso(10);
-  const checkOut = iso(12);
-  const quote = calculatePriceQuote({
+function makeDummyBooking(overrides: Partial<DemoBooking> = {}, nowMs = Date.now()): DemoBooking {
+  const prop = PROPERTIES.find((p) => p.id === (overrides.propertyId ?? PROPERTIES[0].id)) ?? PROPERTIES[0];
+  const room = prop.roomTypes.find((r) => r.id === (overrides.roomId ?? prop.roomTypes[0].id)) ?? prop.roomTypes[0];
+  const checkIn = overrides.checkIn ?? iso(10);
+  const checkOut = overrides.checkOut ?? iso(12);
+  const adults = overrides.adults ?? 2;
+  const children = overrides.children ?? 0;
+  const childAges = overrides.childAges ?? [];
+  const rooms = overrides.rooms ?? 1;
+  const allocations = overrides.allocations ?? [{ roomId: room.id, roomName: room.name, quantity: rooms, nightlyBaseAverageVnd: room.basePriceVnd }];
+  const quote = overrides.priceSnapshot ?? calculatePriceQuote({
     property: prop,
-    allocations: [{ roomId: room.id, quantity: 1 }],
+    allocations: allocations.map((a) => ({ roomId: a.roomId, quantity: a.quantity })),
     checkIn,
     checkOut,
-    adults: 2,
-    children: 0,
+    adults,
+    children,
+    childAges,
+    inventoryMap: useNTripStore.getState().inventoryMap,
+    nowMs,
   });
   return {
     id: `test-bkg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -307,30 +320,86 @@ test('Expired hold releases inventory immediately', () => {
 // 16. Duplicate booking prevention (idempotency key)
 test('Idempotent booking confirmation prevents duplicate booking records', () => {
   useNTripStore.getState().resetAllDemoData();
-  const b = makeDummyBooking({ idempotencyKey: 'idem-unique-1', checkIn: iso(40), checkOut: iso(42) });
-  const r1 = useNTripStore.getState().confirmBookingFromHold(b);
-  const r2 = useNTripStore.getState().confirmBookingFromHold(b);
+  const now = Date.now();
+  const holdRes = useNTripStore.getState().createHold(
+    {
+      propertyId: p0.id,
+      roomId: p0r0.id,
+      allocations: [{ roomId: p0r0.id, quantity: 1 }],
+      checkIn: iso(40),
+      checkOut: iso(42),
+      adults: 2,
+      children: 0,
+      childAges: [],
+      rooms: 1,
+      idempotencyKey: 'idem-unique-1',
+      checkoutIdentity: 'user-idem-1',
+    },
+    DEFAULT_HOLD_DURATION_MS,
+    now
+  );
+  assert.equal(holdRes.ok, true);
+  const b = makeDummyBooking(
+    {
+      holdId: holdRes.hold!.id,
+      idempotencyKey: 'idem-unique-1',
+      checkoutIdentity: 'user-idem-1',
+      checkIn: iso(40),
+      checkOut: iso(42),
+    },
+    now
+  );
+  const r1 = useNTripStore.getState().confirmBookingFromHold(b, { nowMs: now, checkoutIdentity: 'user-idem-1' });
+  const r2 = useNTripStore.getState().confirmBookingFromHold(b, { nowMs: now, checkoutIdentity: 'user-idem-1' });
   assert.equal(r1.ok, true);
   assert.equal(r2.ok, true);
+  assert.equal(r2.idempotentReplay, true);
   assert.equal(useNTripStore.getState().bookings.filter((x) => x.idempotencyKey === 'idem-unique-1').length, 1);
 });
 
 // 17. Hold conversion avoids double counting
 test('Converting active hold to confirmed booking does not double-count inventory', () => {
   useNTripStore.getState().resetAllDemoData();
+  const now = Date.now();
   const store = useNTripStore.getState();
-  const before = computeDateAvailability(store.inventoryMap[makeInventoryKey(p0.id, p0r0.id)], p0r0, iso(44), store.holds, store.bookings).availableCount;
-  const holdRes = store.createHold({ propertyId: p0.id, roomId: p0r0.id, allocations: [{ roomId: p0r0.id, quantity: 1 }], checkIn: iso(44), checkOut: iso(46), adults: 2, children: 0, childAges: [], rooms: 1 });
+  const before = computeDateAvailability(store.inventoryMap[makeInventoryKey(p0.id, p0r0.id)], p0r0, iso(44), store.holds, store.bookings, undefined, now).availableCount;
+  const holdRes = store.createHold(
+    {
+      propertyId: p0.id,
+      roomId: p0r0.id,
+      allocations: [{ roomId: p0r0.id, quantity: 1 }],
+      checkIn: iso(44),
+      checkOut: iso(46),
+      adults: 2,
+      children: 0,
+      childAges: [],
+      rooms: 1,
+      checkoutIdentity: 'user-conv-1',
+    },
+    DEFAULT_HOLD_DURATION_MS,
+    now
+  );
   assert.equal(holdRes.ok, true);
-  const b = makeDummyBooking({ holdId: holdRes.hold!.id, idempotencyKey: holdRes.hold!.idempotencyKey, checkIn: iso(44), checkOut: iso(46) });
-  const confRes = useNTripStore.getState().confirmBookingFromHold(b);
+  const b = makeDummyBooking(
+    {
+      holdId: holdRes.hold!.id,
+      idempotencyKey: holdRes.hold!.idempotencyKey,
+      checkoutIdentity: 'user-conv-1',
+      checkIn: iso(44),
+      checkOut: iso(46),
+    },
+    now
+  );
+  const confRes = useNTripStore.getState().confirmBookingFromHold(b, { nowMs: now, checkoutIdentity: 'user-conv-1' });
   assert.equal(confRes.ok, true);
   const after = computeDateAvailability(
     useNTripStore.getState().inventoryMap[makeInventoryKey(p0.id, p0r0.id)],
     p0r0,
     iso(44),
     useNTripStore.getState().holds,
-    useNTripStore.getState().bookings
+    useNTripStore.getState().bookings,
+    undefined,
+    now
   ).availableCount;
   assert.equal(after, before - 1);
 });
@@ -338,8 +407,36 @@ test('Converting active hold to confirmed booking does not double-count inventor
 // 18. Inventory restoration on cancellation
 test('Cancelling confirmed booking restores inventory exactly once', () => {
   useNTripStore.getState().resetAllDemoData();
-  const b = makeDummyBooking({ checkIn: iso(50), checkOut: iso(52) });
-  useNTripStore.getState().confirmBookingFromHold(b);
+  const now = Date.now();
+  const holdRes = useNTripStore.getState().createHold(
+    {
+      propertyId: p0.id,
+      roomId: p0r0.id,
+      allocations: [{ roomId: p0r0.id, quantity: 1 }],
+      checkIn: iso(50),
+      checkOut: iso(52),
+      adults: 2,
+      children: 0,
+      childAges: [],
+      rooms: 1,
+      checkoutIdentity: 'user-cancel-1',
+    },
+    DEFAULT_HOLD_DURATION_MS,
+    now
+  );
+  assert.equal(holdRes.ok, true);
+  const b = makeDummyBooking(
+    {
+      holdId: holdRes.hold!.id,
+      idempotencyKey: holdRes.hold!.idempotencyKey,
+      checkoutIdentity: 'user-cancel-1',
+      checkIn: iso(50),
+      checkOut: iso(52),
+    },
+    now
+  );
+  const conf = useNTripStore.getState().confirmBookingFromHold(b, { nowMs: now, checkoutIdentity: 'user-cancel-1' });
+  assert.equal(conf.ok, true);
   const c1 = useNTripStore.getState().cancelBooking(b.id);
   const c2 = useNTripStore.getState().cancelBooking(b.id);
   assert.equal(c1.ok, true);
@@ -538,4 +635,375 @@ test('Search result quote matches direct calculatePriceQuote and booking snapsho
   assert.equal(first.quote.totalPayableVnd, direct.totalPayableVnd);
 });
 
-console.log(`\nALL ${passed}/30 BOOKING INTEGRITY TESTS PASSED`);
+// === v1.2.0 REGRESSION TESTS (31-52) ===
+
+// Helper to create an active hold + matching booking for strict v1.2.0 tests
+function setupValidHoldAndBooking(nowMs = Date.now(), offsetDays = 60, identity = 'user-v12') {
+  useNTripStore.getState().resetAllDemoData();
+  const famProp = PROPERTIES.find((p) =>
+    p.roomTypes.some(
+      (r) =>
+        r.maxGuests >= 3 &&
+        (r.occupancyPolicy?.maxChildren ?? 1) >= 1 &&
+        (r.occupancyPolicy?.maxTotalGuests ?? r.maxGuests) >= 3 &&
+        r.inventoryCount >= 2
+    )
+  ) ?? p0;
+  const famRoom = famProp.roomTypes.find(
+    (r) =>
+      r.maxGuests >= 3 &&
+      (r.occupancyPolicy?.maxChildren ?? 1) >= 1 &&
+      (r.occupancyPolicy?.maxTotalGuests ?? r.maxGuests) >= 3 &&
+      r.inventoryCount >= 2
+  ) ?? famProp.roomTypes[0];
+
+  const checkIn = iso(offsetDays);
+  const checkOut = iso(offsetDays + 2);
+  const holdRes = useNTripStore.getState().createHold(
+    {
+      propertyId: famProp.id,
+      roomId: famRoom.id,
+      allocations: [{ roomId: famRoom.id, quantity: 1 }],
+      checkIn,
+      checkOut,
+      adults: 2,
+      children: 1,
+      childAges: [5],
+      rooms: 1,
+      checkoutIdentity: identity,
+    },
+    DEFAULT_HOLD_DURATION_MS,
+    nowMs
+  );
+  assert.equal(holdRes.ok, true);
+  const hold = holdRes.hold!;
+  const booking = makeDummyBooking(
+    {
+      holdId: hold.id,
+      idempotencyKey: hold.idempotencyKey,
+      checkoutIdentity: identity,
+      propertyId: famProp.id,
+      propertySlug: famProp.slug,
+      propertyName: famProp.name,
+      propertyImage: famProp.images[0],
+      destinationSlug: famProp.destinationSlug,
+      roomId: famRoom.id,
+      roomName: famRoom.name,
+      allocations: [{ roomId: famRoom.id, roomName: famRoom.name, quantity: 1, nightlyBaseAverageVnd: famRoom.basePriceVnd }],
+      checkIn,
+      checkOut,
+      adults: 2,
+      children: 1,
+      childAges: [5],
+      rooms: 1,
+    },
+    nowMs
+  );
+  return { hold, booking, nowMs };
+}
+
+// 31. Rejects confirmation without hold
+test('v1.2: Rejects booking confirmation with no holdId (hold_required)', () => {
+  useNTripStore.getState().resetAllDemoData();
+  const b = makeDummyBooking({ holdId: undefined, checkIn: iso(60), checkOut: iso(62) });
+  const res = useNTripStore.getState().confirmBookingFromHold(b);
+  assert.equal(res.ok, false);
+  assert.equal(res.reason, 'hold_required');
+});
+
+// 32. Rejects confirmation with unknown hold ID
+test('v1.2: Rejects booking confirmation with unknown holdId (hold_invalid)', () => {
+  useNTripStore.getState().resetAllDemoData();
+  const b = makeDummyBooking({ holdId: 'non-existent-hold', checkIn: iso(60), checkOut: iso(62) });
+  const res = useNTripStore.getState().confirmBookingFromHold(b);
+  assert.equal(res.ok, false);
+  assert.equal(res.reason, 'hold_invalid');
+});
+
+// 33. Rejects mismatched propertyId
+test('v1.2: Rejects confirmation when propertyId differs from hold', () => {
+  const { booking, nowMs } = setupValidHoldAndBooking();
+  const other = PROPERTIES[1];
+  const bad = { ...booking, propertyId: other.id, roomId: other.roomTypes[0].id };
+  const res = useNTripStore.getState().confirmBookingFromHold(bad, { nowMs, checkoutIdentity: booking.checkoutIdentity });
+  assert.equal(res.ok, false);
+  assert.equal(res.reason, 'hold_mismatch');
+});
+
+// 34. Rejects mismatched checkIn
+test('v1.2: Rejects confirmation when checkIn differs from hold', () => {
+  const { booking, nowMs } = setupValidHoldAndBooking();
+  const bad = { ...booking, checkIn: iso(61) };
+  const res = useNTripStore.getState().confirmBookingFromHold(bad, { nowMs, checkoutIdentity: booking.checkoutIdentity });
+  assert.equal(res.ok, false);
+  assert.equal(res.reason, 'hold_mismatch');
+});
+
+// 35. Rejects mismatched checkOut
+test('v1.2: Rejects confirmation when checkOut differs from hold', () => {
+  const { booking, nowMs } = setupValidHoldAndBooking();
+  const bad = { ...booking, checkOut: iso(63) };
+  const res = useNTripStore.getState().confirmBookingFromHold(bad, { nowMs, checkoutIdentity: booking.checkoutIdentity });
+  assert.equal(res.ok, false);
+  assert.equal(res.reason, 'hold_mismatch');
+});
+
+// 36. Rejects mismatched room allocations/quantities
+test('v1.2: Rejects confirmation when room quantities differ from hold', () => {
+  const { booking, nowMs } = setupValidHoldAndBooking();
+  const bad = {
+    ...booking,
+    rooms: 2,
+    allocations: [{ ...booking.allocations[0], quantity: 2 }],
+  };
+  const res = useNTripStore.getState().confirmBookingFromHold(bad, { nowMs, checkoutIdentity: booking.checkoutIdentity });
+  assert.equal(res.ok, false);
+  assert.equal(res.reason, 'hold_mismatch');
+});
+
+// 37. Rejects mismatched adults/children
+test('v1.2: Rejects confirmation when guest count differs from hold', () => {
+  const { booking, nowMs } = setupValidHoldAndBooking();
+  const bad = { ...booking, adults: 3 };
+  const res = useNTripStore.getState().confirmBookingFromHold(bad, { nowMs, checkoutIdentity: booking.checkoutIdentity });
+  assert.equal(res.ok, false);
+  assert.equal(res.reason, 'hold_mismatch');
+});
+
+// 38. Rejects mismatched childAges
+test('v1.2: Rejects confirmation when childAges differ from hold', () => {
+  const { booking, nowMs } = setupValidHoldAndBooking();
+  const bad = { ...booking, childAges: [12] };
+  const res = useNTripStore.getState().confirmBookingFromHold(bad, { nowMs, checkoutIdentity: booking.checkoutIdentity });
+  assert.equal(res.ok, false);
+  assert.equal(res.reason, 'hold_mismatch');
+});
+
+// 39. Rejects mismatched checkoutIdentity
+test('v1.2: Rejects confirmation when checkoutIdentity differs from hold', () => {
+  const { booking, nowMs } = setupValidHoldAndBooking();
+  const bad = { ...booking, checkoutIdentity: 'different-user' };
+  const res = useNTripStore.getState().confirmBookingFromHold(bad, { nowMs, checkoutIdentity: 'different-user' });
+  assert.equal(res.ok, false);
+  assert.equal(res.reason, 'hold_mismatch');
+});
+
+// 40. Rejects RELEASED hold reuse
+test('v1.2: Rejects confirmation with RELEASED hold', () => {
+  const { hold, booking, nowMs } = setupValidHoldAndBooking();
+  useNTripStore.getState().releaseHold(hold.id);
+  const res = useNTripStore.getState().confirmBookingFromHold(booking, { nowMs, checkoutIdentity: booking.checkoutIdentity });
+  assert.equal(res.ok, false);
+  assert.equal(res.reason, 'hold_invalid');
+});
+
+// 41. Rejects CONVERTED hold reuse with new idempotencyKey
+test('v1.2: Rejects reusing a CONVERTED hold with a new idempotencyKey', () => {
+  const { booking, nowMs } = setupValidHoldAndBooking();
+  const first = useNTripStore.getState().confirmBookingFromHold(booking, { nowMs, checkoutIdentity: booking.checkoutIdentity });
+  assert.equal(first.ok, true);
+  const retryNewKey = { ...booking, id: 'bkg-reuse', idempotencyKey: 'idem-new-attempt' };
+  const second = useNTripStore.getState().confirmBookingFromHold(retryNewKey, { nowMs, checkoutIdentity: booking.checkoutIdentity });
+  assert.equal(second.ok, false);
+  assert.equal(second.reason, 'hold_invalid');
+});
+
+// 42. Exact idempotent retry returns ok + idempotentReplay
+test('v1.2: Allows exact idempotent retry without creating duplicate bookings', () => {
+  const { booking, nowMs } = setupValidHoldAndBooking();
+  const r1 = useNTripStore.getState().confirmBookingFromHold(booking, { nowMs, checkoutIdentity: booking.checkoutIdentity });
+  const r2 = useNTripStore.getState().confirmBookingFromHold(booking, { nowMs, checkoutIdentity: booking.checkoutIdentity });
+  assert.equal(r1.ok, true);
+  assert.equal(r2.ok, true);
+  assert.equal(r2.idempotentReplay, true);
+  assert.equal(useNTripStore.getState().bookings.length, 1);
+});
+
+// 43. Rejects conflicting payload reusing idempotencyKey
+test('v1.2: Rejects conflicting booking payload reusing same idempotencyKey', () => {
+  const { booking, nowMs } = setupValidHoldAndBooking();
+  const r1 = useNTripStore.getState().confirmBookingFromHold(booking, { nowMs, checkoutIdentity: booking.checkoutIdentity });
+  assert.equal(r1.ok, true);
+  const tampered = { ...booking, adults: 4 };
+  const r2 = useNTripStore.getState().confirmBookingFromHold(tampered, { nowMs, checkoutIdentity: booking.checkoutIdentity });
+  assert.equal(r2.ok, false);
+  assert.equal(r2.reason, 'idempotency_conflict');
+});
+
+// 44. Rejects expired quote
+test('v1.2: Rejects confirmation when priceSnapshot quote has expired', () => {
+  const { booking, nowMs } = setupValidHoldAndBooking();
+  const expiredSnapshot = {
+    ...booking.priceSnapshot,
+    quoteExpiresAt: new Date(nowMs - 1000).toISOString(),
+  };
+  const res = useNTripStore.getState().confirmBookingFromHold(
+    { ...booking, priceSnapshot: expiredSnapshot },
+    { nowMs, checkoutIdentity: booking.checkoutIdentity }
+  );
+  assert.equal(res.ok, false);
+  assert.equal(res.reason, 'quote_expired');
+});
+
+// 45. Rejects tampered/changed quote total
+test('v1.2: Rejects confirmation when priceSnapshot total differs from recalculated quote', () => {
+  const { booking, nowMs } = setupValidHoldAndBooking();
+  const tamperedSnapshot = {
+    ...booking.priceSnapshot,
+    totalPayableVnd: booking.priceSnapshot.totalPayableVnd - 100_000,
+  };
+  const res = useNTripStore.getState().confirmBookingFromHold(
+    { ...booking, priceSnapshot: tamperedSnapshot },
+    { nowMs, checkoutIdentity: booking.checkoutIdentity }
+  );
+  assert.equal(res.ok, false);
+  assert.equal(res.reason, 'quote_changed');
+  assert.equal(res.recalculatedQuoteTotalVnd, booking.priceSnapshot.totalPayableVnd);
+});
+
+// 46. evaluateVoucher consistency with calculatePriceQuote
+test('v1.2: evaluateVoucher returns identical discount and payable values as calculatePriceQuote', () => {
+  const deal = DEMO_DEALS.find((d) => d.code === 'NTRIP10')!;
+  const q = calculatePriceQuote({
+    property: p0,
+    allocations: [{ roomId: p0r0.id, quantity: 1 }],
+    checkIn: iso(30),
+    checkOut: iso(32),
+    adults: 2,
+    children: 0,
+    voucher: deal,
+    inventoryMap: invMap,
+  });
+  const evalRes = evaluateVoucher({
+    codeOrDeal: 'NTRIP10',
+    deals: DEMO_DEALS,
+    property: p0,
+    nightlyBaseSumVnd: q.nightlyBaseSumVnd,
+    extraChargesVnd: q.extraAdultChargesVnd + q.extraChildChargesVnd + q.extraBedChargesVnd,
+    cleaningFeeVnd: q.cleaningFeeVnd,
+    serviceFeeVnd: q.serviceFeeVnd,
+    loyaltyDiscountVnd: q.loyaltyDiscountVnd,
+  });
+  assert.equal(evalRes.applied, true);
+  assert.equal(evalRes.appliedVoucherDiscountVnd, q.voucherDiscountVnd);
+  assert.equal(evalRes.finalPayableVnd, q.totalPayableVnd);
+});
+
+// 47. Non-stackable voucher outperformed by property promo returns applied: false & discount 0
+test('v1.2: Non-stackable voucher beaten by property discount yields applied=false and discount=0', () => {
+  const dalatProp = { ...PROPERTIES.find((p) => p.destinationSlug === 'da-lat')!, discountPercent: 40 };
+  const baseQ = calculatePriceQuote({
+    property: dalatProp,
+    allocations: [{ roomId: dalatProp.roomTypes[0].id, quantity: 1 }],
+    checkIn: iso(30),
+    checkOut: iso(32),
+    adults: 2,
+    children: 0,
+    inventoryMap: invMap,
+  });
+  const evalRes = evaluateVoucher({
+    codeOrDeal: 'DALAT15',
+    deals: DEMO_DEALS,
+    property: dalatProp,
+    nightlyBaseSumVnd: baseQ.nightlyBaseSumVnd,
+    extraChargesVnd: baseQ.extraAdultChargesVnd + baseQ.extraChildChargesVnd + baseQ.extraBedChargesVnd,
+    cleaningFeeVnd: baseQ.cleaningFeeVnd,
+    serviceFeeVnd: baseQ.serviceFeeVnd,
+    loyaltyDiscountVnd: baseQ.loyaltyDiscountVnd,
+  });
+  assert.equal(evalRes.applied, false);
+  assert.equal(evalRes.appliedVoucherDiscountVnd, 0);
+  assert.equal(evalRes.reason, 'outperformed_by_property_promo');
+});
+
+// 48. Master data counts verified
+test('v1.2: Master data includes 30 destinations, 105 properties, 315 room types, 15 collections, 30 guides', () => {
+  assert.equal(DESTINATIONS.length, 30);
+  assert.equal(PROPERTIES.length, 105);
+  assert.equal(PROPERTIES.reduce((s, p) => s + p.roomTypes.length, 0), 315);
+  assert.equal(CURATED_COLLECTIONS.length, 15);
+  assert.equal(DESTINATION_GUIDES.length, 30);
+});
+
+// 49. Deterministic recommendation scoring
+test('v1.2: getRecommendations returns deterministic order and scores for identical inputs', () => {
+  const dna: TravelDNA = {
+    companion: 'couple',
+    environments: ['beach'],
+    budgetTier: 'mid',
+    activities: ['relax', 'coffee'],
+    accommodationStyles: ['villa', 'resort'],
+    tripDuration: 'weekend',
+    completedAt: new Date().toISOString(),
+  };
+  const nowMs = Date.now();
+  const r1 = getRecommendations({ properties: PROPERTIES, travelDNA: dna, inventoryMap: invMap, holds: [], bookings: [], checkIn: iso(25), checkOut: iso(27), limit: 6, nowMs });
+  const r2 = getRecommendations({ properties: PROPERTIES, travelDNA: dna, inventoryMap: invMap, holds: [], bookings: [], checkIn: iso(25), checkOut: iso(27), limit: 6, nowMs });
+  assert.deepEqual(r1.map((x) => `${x.property.id}:${x.matchScore}`), r2.map((x) => `${x.property.id}:${x.matchScore}`));
+  assert.ok(r1.every((x) => x.matchScore >= 0 && x.matchScore <= 100));
+});
+
+// 50. Unavailable properties excluded when requireAvailable: true
+test('v1.2: getRecommendations excludes unavailable property on sold-out dates when requireAvailable=true', () => {
+  const p2 = PROPERTIES.find((p) => p.id === 'prop-2')!;
+  const recs = getRecommendations({
+    properties: [p2],
+    travelDNA: null,
+    checkIn: iso(4),
+    checkOut: iso(7),
+    adults: 2,
+    children: 0,
+    inventoryMap: invMap,
+    holds: [],
+    bookings: [],
+    requireAvailable: true,
+  });
+  assert.equal(recs.length, 0);
+});
+
+// 51. Curated collection attribute accuracy
+test('v1.2: Curated collections contain strictly matching real property attributes', () => {
+  const poolVillas = CURATED_COLLECTIONS.find((c) => c.slug === 'private-pool-villas')!;
+  assert.ok(poolVillas.propertyIds.length > 0);
+  for (const id of poolVillas.propertyIds) {
+    const prop = PROPERTIES.find((p) => p.id === id)!;
+    assert.equal(prop.category, 'villa');
+    assert.ok(prop.amenities.includes('private_pool'));
+  }
+
+  const petStays = CURATED_COLLECTIONS.find((c) => c.slug === 'pet-friendly-stays')!;
+  assert.ok(petStays.propertyIds.length > 0);
+  for (const id of petStays.propertyIds) {
+    const prop = PROPERTIES.find((p) => p.id === id)!;
+    assert.ok(prop.amenities.includes('pet_friendly'));
+  }
+});
+
+// 52. Wishlist collection CRUD & safe default protection
+test('v1.2: Wishlist collections support create, rename, move, notes, and protect defaults from deletion', () => {
+  useNTripStore.getState().resetAllDemoData();
+  const s = useNTripStore.getState();
+  assert.equal(s.wishlistCollections.length, 5);
+  const defaultId = s.wishlistCollections[0].id;
+  s.deleteWishlistCollection(defaultId);
+  assert.equal(useNTripStore.getState().wishlistCollections.length, 5);
+
+  const customId = s.createWishlistCollection('Ha Long Trip');
+  s.renameWishlistCollection(customId, 'Ha Long 2027');
+  assert.equal(useNTripStore.getState().wishlistCollections.find((c) => c.id === customId)?.name, 'Ha Long 2027');
+
+  s.togglePropertyInCollection(customId, p0.id);
+  s.setWishlistPropertyNote(customId, p0.id, 'Corner room with balcony');
+  const updated = useNTripStore.getState().wishlistCollections.find((c) => c.id === customId)!;
+  assert.ok(updated.propertyIds.includes(p0.id));
+  assert.equal(updated.notes[p0.id], 'Corner room with balcony');
+
+  s.movePropertyBetweenCollections(customId, defaultId, p0.id);
+  assert.ok(!useNTripStore.getState().wishlistCollections.find((c) => c.id === customId)!.propertyIds.includes(p0.id));
+  assert.ok(useNTripStore.getState().wishlistCollections.find((c) => c.id === defaultId)!.propertyIds.includes(p0.id));
+
+  s.deleteWishlistCollection(customId);
+  assert.equal(useNTripStore.getState().wishlistCollections.find((c) => c.id === customId), undefined);
+});
+
+console.log(`\nALL ${passed}/52 BOOKING INTEGRITY & V1.2 REGRESSION TESTS PASSED`);

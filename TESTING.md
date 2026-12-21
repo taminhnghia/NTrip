@@ -1,15 +1,26 @@
-# TESTING — NTrip v1.1.0
+# TESTING — NTrip v1.2.0
 
-## Automated Commands
-- `npm run test:run` — executes all 30 business-logic tests in `src/tests/bookingIntegrity.test.ts` using `tsx` and `node:assert/strict`.
-- `npm run check:i18n` — verifies exact nested key parity across `vi`, `en`, `zh`, and `ja` dictionaries.
-- `npm run lint` — runs TypeScript/syntax checking.
-- `npm run build` — compiles the production bundle.
+## Automated Commands & Verified Outputs
+- `npm install --no-audit --no-fund` — clean install with zero `ERESOLVE` conflicts (`package-lock.json` generated without `--force` / `--legacy-peer-deps`).
+- `npm ci --dry-run --no-audit --no-fund` — exit 0.
+- `npm run lint` — `tsc --noEmit` (0 errors).
+- `npm run test:run` — **52/52 passing** in `src/tests/bookingIntegrity.test.ts` (30 original v1.1 tests + 22 v1.2 regression tests).
+- `npm run check:i18n` — **630 keys verified** across `vi`, `en`, `zh`, and `ja` (0 missing, 0 extra, 0 empty, `{placeholder}` parity verified).
+- `npm run build` — production Vite build succeeds cleanly (`dist/`).
+
+## Regression Coverage (Tests 31–52)
+- Booking hold enforcement: missing hold (`hold_required`), unknown hold (`hold_invalid`), `RELEASED` hold reuse, `CONVERTED` hold reuse.
+- Field matching (`hold_mismatch`): `propertyId`, `checkIn`, `checkOut`, room quantities, guest counts, `childAges`, `checkoutIdentity`.
+- Idempotency: exact replay (`idempotentReplay: true`) and conflicting payload rejection (`idempotency_conflict`).
+- Quote freshness & integrity: expired quote (`quote_expired`) and tampered total (`quote_changed`).
+- Voucher consistency: `evaluateVoucher` parity with `calculatePriceQuote` and non-stackable property promo beating voucher (`applied: false`, `appliedVoucherDiscountVnd: 0`).
+- Master data counts: 30 destinations, 105 properties, 315 room types, 15 collections, 30 destination guides.
+- Recommendations: deterministic scoring/ordering and unavailable exclusion when `requireAvailable: true`.
+- Curated collections: strict attribute verification (`private-pool-villas`, `pet-friendly-stays`).
+- Wishlist collections: 5 defaults protected from deletion, create/rename/note/move/delete lifecycle.
 
 ## Demo Scenarios Quick Guide
-- **Scenario B (Sold-out middle night):** Inspect `prop-2` room 1 covering day `+5` from today; availability rejects the stay and suggests nearby available dates.
-- **Scenario H (Expired voucher):** Enter `EXPIRED50` at checkout to verify rejection.
-- **Scenario I (Non-stackable promo):** Apply `DALAT15` on a Đà Lạt stay to verify best-single-discount-wins without double discounting.
-- **Scenario J (Last available room):** Inspect `prop-3` room 1 on days `+2..+6` showing `1` room remaining.
-- **Hold Expiry:** Reserve a room, verify the 10-minute countdown timer, let it expire (or test via unit test) to confirm automatic release and recheck button.
-- **Invalid Room/Draft Guard:** Open `/checkout` with no draft or `/stays/<slug>?roomId=bad-id` to confirm explicit error messages with zero silent fallback.
+- **Scenario B (`prop-2` day `+5`)**: Sold-out middle night blocks overlapping stays.
+- **Scenario H (`EXPIRED50`)**: Expired voucher rejected.
+- **Scenario I (`DALAT15`)**: Non-stackable promo selects best single discount.
+- **Scenario J (`prop-3` days `+2..+6`)**: Last room remaining.

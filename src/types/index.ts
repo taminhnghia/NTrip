@@ -219,6 +219,7 @@ export interface AvailabilityResult {
 export interface InventoryHold {
   id: string;
   idempotencyKey: string;
+  checkoutIdentity?: string;
   propertyId: string;
   checkIn: string;
   checkOut: string;
@@ -317,6 +318,37 @@ export interface PriceQuote {
 /** Alias kept for compatibility with v1.0 consumers */
 export type PriceBreakdown = PriceQuote;
 
+export type VoucherReasonCode =
+  | 'empty'
+  | 'not_found'
+  | 'expired'
+  | 'exhausted'
+  | 'destination_mismatch'
+  | 'min_spend'
+  | 'outperformed_by_property_promo'
+  | 'applied'
+  | 'applied_replaced_promo'
+  | 'applied_stacked';
+
+export interface VoucherEvaluation {
+  code: string;
+  eligible: boolean;
+  applied: boolean;
+  reason: VoucherReasonCode;
+  deal?: DealItem;
+  eligibleSubtotalVnd: number;
+  minSpendVnd: number;
+  rawDiscountVnd: number;
+  propertyPromoBeforeVnd: number;
+  propertyPromoAfterVnd: number;
+  appliedVoucherDiscountVnd: number;
+  stackingDecision: 'none' | 'stacked_with_property_promo' | 'voucher_replaced_property_promo' | 'property_promo_kept_best_discount';
+  finalPayableVnd: number;
+}
+
+export type ReviewSourceType = 'demo' | 'partner' | 'sponsored_creator' | 'verified_booking';
+export type ReviewTravellerType = 'family' | 'couple' | 'solo' | 'group';
+
 export interface ReviewItem {
   id: string;
   propertyId: string;
@@ -325,13 +357,38 @@ export interface ReviewItem {
   rating: number;
   date: string;
   comment: LocalizedText;
+  originalLanguage: Locale;
+  travellerType: ReviewTravellerType;
+  sourceType: ReviewSourceType;
+  hasPhoto?: boolean;
+  hasVideo?: boolean;
   categories: {
     cleanliness: number;
     location: number;
-    value: number;
     service: number;
+    comfort: number;
+    facilities: number;
+    value: number;
+    accuracy: number;
   };
   isDemo: true;
+}
+
+export interface KnowBeforeYouBook {
+  roadAccess: 'easy_car' | 'narrow_alley' | 'steep_hill' | 'boat_access';
+  parkingRestriction: 'free_onsite' | 'street_only' | 'motorbike_only' | 'limited_paid';
+  stairsCount: 'none' | 'few' | 'many';
+  elevatorAvailable: boolean;
+  poolType: 'none' | 'private' | 'shared';
+  quietHours: string;
+  partyRestriction: boolean;
+  checkInRequirement: LocalizedText;
+  securityDepositVnd: number;
+  childFriendly: boolean;
+  petAllowed: boolean;
+  smokingAllowed: boolean;
+  constructionNotice?: LocalizedText;
+  accessibilityLimit?: LocalizedText;
 }
 
 export interface Property {
@@ -388,6 +445,8 @@ export interface Property {
   reviewCount: number;
   reviews: ReviewItem[];
   verificationStatus: 'demo_verified' | 'sample_pending';
+  description?: LocalizedText;
+  knowBeforeYouBook?: KnowBeforeYouBook;
   isFeatured: boolean;
   isUnique: boolean;
   isWeekendPick: boolean;
@@ -507,6 +566,7 @@ export interface DemoBooking {
   id: string;
   reference: string;
   idempotencyKey: string;
+  checkoutIdentity?: string;
   holdId?: string;
   propertyId: string;
   propertySlug: string;
@@ -637,5 +697,100 @@ export interface CheckoutDraft {
   rooms: number;
   holdId?: string;
   idempotencyKey?: string;
+  checkoutIdentity?: string;
+  expectedTotalVnd?: number;
+  quoteExpiresAt?: string;
   voucherCode?: string;
 }
+
+export type DnaCompanion = 'solo' | 'couple' | 'family' | 'friends' | 'workation';
+export type DnaEnvironment = 'beach' | 'mountain' | 'city' | 'nature' | 'lake' | 'heritage';
+export type DnaBudgetTier = 'value' | 'mid' | 'upscale' | 'luxury';
+export type DnaActivity = 'relax' | 'food' | 'coffee' | 'culture' | 'adventure' | 'photography' | 'wellness';
+export type DnaTripDuration = 'weekend' | 'short_3_4' | 'week' | 'flexible';
+
+export interface TravelDNA {
+  companion: DnaCompanion;
+  environments: DnaEnvironment[];
+  budgetTier: DnaBudgetTier;
+  customMaxBudgetVnd?: number;
+  activities: DnaActivity[];
+  accommodationStyles: PropertyCategory[];
+  tripDuration: DnaTripDuration;
+  completedAt: string;
+}
+
+export interface RecommendationFactor {
+  key: string;
+  label: string;
+  weight: number;
+}
+
+export interface RecommendationResult {
+  property: Property;
+  matchScore: number; // 0-100 deterministic
+  matchingFactors: RecommendationFactor[];
+  unmatchedFactors: string[];
+  explanation: string;
+  available: boolean;
+  quote: PriceQuote | null;
+}
+
+export interface CuratedCollection {
+  id: string;
+  slug: string;
+  title: LocalizedText;
+  description: LocalizedText;
+  coverImage: string;
+  criteriaSummary: LocalizedText;
+  propertyIds: string[];
+  featuredDestinationSlugs: string[];
+  suggestedItinerary: Array<{ day: number; title: LocalizedText; note: LocalizedText }>;
+  relatedCollectionSlugs: string[];
+}
+
+export interface WishlistCollection {
+  id: string;
+  name: string;
+  isDefault: boolean;
+  propertyIds: string[];
+  notes: Record<string, string>;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface HomepageSectionConfig {
+  id: string;
+  titleKey: string;
+  subtitleKey?: string;
+  visible: boolean;
+  order: number;
+  limit: number;
+  background: 'default' | 'white' | 'navy' | 'soft';
+  ctaTo?: string;
+  ctaKey?: string;
+  lazy?: boolean;
+}
+
+export interface DestinationDayPlan {
+  durationDays: 2 | 3 | 5;
+  title: LocalizedText;
+  days: Array<{
+    day: number;
+    morning: LocalizedText;
+    afternoon: LocalizedText;
+    evening: LocalizedText;
+  }>;
+}
+
+export interface DestinationGuide {
+  destinationSlug: string;
+  bestSeason: LocalizedText;
+  idealDurations: Array<2 | 3 | 5>;
+  coffeeSpots: LocalizedText[];
+  experiences: LocalizedText[];
+  itineraries: DestinationDayPlan[];
+  faqs: Array<{ q: LocalizedText; a: LocalizedText }>;
+  relatedSlugs: string[];
+}
+

@@ -33,6 +33,10 @@ const GuidesPage = lazy(() => import('@/pages/HubPages').then((m) => ({ default:
 const InfoPage = lazy(() => import('@/pages/HubPages').then((m) => ({ default: m.InfoPage })));
 const NotFoundPage = lazy(() => import('@/pages/HubPages').then((m) => ({ default: m.NotFoundPage })));
 
+const TravelDNAPage = lazy(() => import('@/pages/TravelDNAPage').then((m) => ({ default: m.TravelDNAPage })));
+const CollectionsListPage = lazy(() => import('@/pages/CollectionsPages').then((m) => ({ default: m.CollectionsListPage })));
+const CollectionDetailPage = lazy(() => import('@/pages/CollectionsPages').then((m) => ({ default: m.CollectionDetailPage })));
+
 function LocaleShell() {
   const { locale } = useParams<{ locale: string }>();
   const setLocale = useNTripStore((s) => s.setLocale);
@@ -56,6 +60,9 @@ function LocaleShell() {
           <Route path="stays" element={<StaysPage />} />
           <Route path="stays/:slug" element={<PropertyDetailPage />} />
           <Route path="explore" element={<ExplorePage />} />
+          <Route path="travel-dna" element={<TravelDNAPage />} />
+          <Route path="collections" element={<CollectionsListPage />} />
+          <Route path="collections/:slug" element={<CollectionDetailPage />} />
           <Route path="destinations" element={<DestinationsListPage />} />
           <Route path="destinations/:slug" element={<DestinationDetailPage />} />
           <Route path="reels" element={<ReelsPage />} />

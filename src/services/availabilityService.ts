@@ -394,6 +394,7 @@ export function createInventoryHoldRecord(
     childAges: number[];
     allocations: RoomAllocation[];
     idempotencyKey?: string;
+    checkoutIdentity?: string;
   },
   durationMs: number = DEFAULT_HOLD_DURATION_MS,
   nowMs: number = Date.now()
@@ -403,13 +404,14 @@ export function createInventoryHoldRecord(
   return {
     id: `hold-${nowMs}-${Math.random().toString(36).slice(2, 7)}`,
     idempotencyKey,
+    checkoutIdentity: request.checkoutIdentity,
     propertyId: request.propertyId,
     checkIn: request.checkIn,
     checkOut: request.checkOut,
     adults: request.adults,
     children: request.children,
-    childAges: request.childAges,
-    allocations: request.allocations,
+    childAges: [...request.childAges],
+    allocations: request.allocations.map((a) => ({ ...a })),
     createdAt: new Date(nowMs).toISOString(),
     expiresAt: new Date(nowMs + durationMs).toISOString(),
     status: 'ACTIVE',

@@ -153,44 +153,147 @@ function createRooms(
   });
 }
 
-function createReviews(propertyId: string, rating: number, rng: () => number): ReviewItem[] {
-  const authors = ['Lan Phương', 'Minh Trí', 'Kenji T.', 'Mei L.'];
-  const comments: LocalizedText[] = [
+function createReviews(propertyId: string, rating: number, rng: () => number, idxBase: number): ReviewItem[] {
+  const authors = ['Lan Phương', 'Minh Trí', 'Kenji T.', 'Mei L.', 'Quang Huy', 'Thu Trang'];
+  const roles = ['Demo Traveller', 'Demo Couple', 'Demo Family', 'Demo Creator'];
+  const travellerTypes: ReviewItem['travellerType'][] = ['couple', 'family', 'solo', 'group'];
+  const sourceTypes: ReviewItem['sourceType'][] = ['demo', 'demo', 'partner', 'sponsored_creator'];
+  const comments: Array<{ text: LocalizedText; orig: ReviewItem['originalLanguage'] }> = [
     {
-      vi: 'Không gian thực tế sáng và thoáng hơn ảnh xem trước, nhận phòng nhanh và rất yên tĩnh.',
-      en: 'Brighter and calmer in person than expected, with smooth check-in and great natural light.',
-      zh: '实景比预览图更明亮安静，入住非常顺利。',
-      ja: '写真以上に明るく静かで、チェックインもスムーズでした。',
+      orig: 'vi',
+      text: {
+        vi: 'Không gian thực tế sáng và thoáng hơn ảnh xem trước, nhận phòng nhanh và rất yên tĩnh.',
+        en: 'Brighter and calmer in person than expected, with smooth check-in and great natural light.',
+        zh: '实景比预览图更明亮安静，入住非常顺利。',
+        ja: '写真以上に明るく静かで、チェックインもスムーズでした。',
+      },
     },
     {
-      vi: 'Vị trí thuận tiện đi ăn sáng và cà phê, chủ nhà hỗ trợ nhiệt tình. (Dữ liệu mô phỏng)',
-      en: 'Easy access to morning coffee and local food spots. Warm host support. (Demo review)',
-      zh: '步行可达早餐与咖啡馆，房东非常友善。（模拟评价）',
-      ja: '朝食やカフェ巡りに便利な立地で、ホストの対応も丁寧でした。（デモ評価）',
+      orig: 'en',
+      text: {
+        vi: 'Vị trí thuận tiện đi ăn sáng và cà phê, chủ nhà hỗ trợ nhiệt tình. (Dữ liệu mô phỏng)',
+        en: 'Easy access to morning coffee and local food spots. Warm host support. (Demo review)',
+        zh: '步行可达早餐与咖啡馆，房东非常友善。（模拟评价）',
+        ja: '朝食やカフェ巡りに便利な立地で、ホストの対応も丁寧でした。（デモ評価）',
+      },
+    },
+    {
+      orig: 'ja',
+      text: {
+        vi: 'Phòng gọn gàng, sạch sẽ và có góc ngồi ngắm cảnh rất thư giãn. (Dữ liệu mô phỏng)',
+        en: 'Spotless rooms with a calm corner to enjoy the view. (Demo review)',
+        zh: '房间整洁舒适，窗边景观非常治愈。（模拟评价）',
+        ja: '清潔で心地よく、景色を楽しめる落ち着いた空間でした。（デモ評価）',
+      },
     },
   ];
-  return [0, 1].map((idx) => ({
-    id: `${propertyId}-rev-${idx + 1}`,
-    propertyId,
-    authorName: authors[(Math.floor(rng() * authors.length) + idx) % authors.length],
-    authorRole: 'Demo Traveller',
-    rating: Math.min(5, Math.max(4.1, Number((rating + (idx === 0 ? 0.1 : -0.1)).toFixed(1)))),
-    date: `2026-11-${String(12 + idx * 7).padStart(2, '0')}`,
-    comment: comments[idx],
-    categories: {
-      cleanliness: Number((rating - 0.05).toFixed(1)),
-      location: Number((rating + 0.05).toFixed(1)),
-      value: Number((rating - 0.1).toFixed(1)),
-      service: Number(Math.min(5, rating + 0.1).toFixed(1)),
-    },
-    isDemo: true,
-  }));
+
+  return [0, 1, 2].map((idx) => {
+    const score = (delta: number) => Number(Math.min(5, Math.max(3.9, rating + delta)).toFixed(1));
+    const entry = comments[(idxBase + idx) % comments.length];
+    return {
+      id: `${propertyId}-rev-${idx + 1}`,
+      propertyId,
+      authorName: authors[(Math.floor(rng() * authors.length) + idx) % authors.length],
+      authorRole: roles[(idxBase + idx) % roles.length],
+      rating: score(idx === 0 ? 0.1 : idx === 1 ? -0.1 : 0),
+      date: `2026-11-${String(8 + idx * 7).padStart(2, '0')}`,
+      comment: entry.text,
+      originalLanguage: entry.orig,
+      travellerType: travellerTypes[(idxBase + idx) % travellerTypes.length],
+      sourceType: sourceTypes[(idxBase + idx) % sourceTypes.length],
+      hasPhoto: idx !== 2,
+      hasVideo: idx === 0 && idxBase % 3 === 0,
+      categories: {
+        cleanliness: score(0.05),
+        location: score(0.1),
+        service: score(0.1),
+        comfort: score(0),
+        facilities: score(-0.1),
+        value: score(-0.05),
+        accuracy: score(0.05),
+      },
+      isDemo: true,
+    };
+  });
 }
 
+function buildKnowBeforeYouBook(
+  category: PropertyCategory,
+  dest: Destination,
+  amenities: Set<AmenityKey>,
+  i: number,
+  securityDepositVnd: number
+) {
+  const isHill = dest.categories.includes('mountain');
+  const roadAccess: 'easy_car' | 'narrow_alley' | 'steep_hill' | 'boat_access' =
+    isHill && i % 3 === 0
+      ? 'steep_hill'
+      : dest.slug === 'hoi-an' && i % 4 === 0
+        ? 'narrow_alley'
+        : dest.slug === 'con-dao' && i % 5 === 0
+          ? 'boat_access'
+          : 'easy_car';
+  const parkingRestriction: 'free_onsite' | 'street_only' | 'motorbike_only' | 'limited_paid' =
+    roadAccess === 'narrow_alley'
+      ? 'motorbike_only'
+      : category === 'hostel' || category === 'apartment'
+        ? 'limited_paid'
+        : i % 5 === 0
+          ? 'street_only'
+          : 'free_onsite';
+  const stairsCount: 'none' | 'few' | 'many' =
+    amenities.has('accessible') ? 'none' : isHill && i % 2 === 0 ? 'many' : 'few';
+  const elevatorAvailable = (category === 'hotel' || category === 'apartment' || category === 'resort') && i % 4 !== 0;
+  const poolType: 'none' | 'private' | 'shared' = amenities.has('private_pool')
+    ? 'private'
+    : amenities.has('pool')
+      ? 'shared'
+      : 'none';
+
+  return {
+    roadAccess,
+    parkingRestriction,
+    stairsCount,
+    elevatorAvailable,
+    poolType,
+    quietHours: category === 'villa' ? '22:30 – 07:00' : '22:00 – 07:00',
+    partyRestriction: category !== 'villa' || i % 2 === 0,
+    checkInRequirement: {
+      vi: 'Mang CCCD/Hộ chiếu hợp lệ khi nhận phòng (quy trình mô phỏng Demo).',
+      en: 'Valid ID or passport required at check-in (simulated Demo policy).',
+      zh: '办理入住需出示有效身份证件或护照（演示规则）。',
+      ja: 'チェックイン時に有効な身分証明書またはパスポートが必要です（デモ規定）。',
+    },
+    securityDepositVnd,
+    childFriendly: category !== 'hostel',
+    petAllowed: amenities.has('pet_friendly'),
+    smokingAllowed: false,
+    constructionNotice: i % 19 === 0
+      ? {
+          vi: 'Lưu ý: Khu vực lân cận có bảo trì nhẹ vào khung giờ 09:00–16:00 (thông báo mẫu Demo).',
+          en: 'Notice: Minor nearby maintenance between 09:00–16:00 (sample Demo notice).',
+          zh: '提示：周边 09:00–16:00 可能有轻微维护作业（演示提示）。',
+          ja: 'お知らせ：近隣で 09:00〜16:00 に軽微なメンテナンスがあります（デモ通知）。',
+        }
+      : undefined,
+    accessibilityLimit: !amenities.has('accessible') && stairsCount === 'many'
+      ? {
+          vi: 'Chỗ nghỉ có nhiều bậc thang và chưa hỗ trợ lối đi xe lăn đầy đủ.',
+          en: 'Multiple stairs on site; not fully wheelchair accessible.',
+          zh: '房源台阶较多，暂未完全配备无障碍通道。',
+          ja: '階段が多く、車椅子での完全なアクセスには対応していません。',
+        }
+      : undefined,
+  };
+}
+
+const FICTIONAL_SUFFIXES = ['', 'Garden', 'Retreat', 'House', 'Hideaway', 'Terrace'];
+
 /**
- * Deterministic generator supporting scalable counts (default 60 properties / 180 room types).
+ * Deterministic generator supporting scalable counts (default 105 properties / 315 room types).
  */
-export function generateSeedProperties(count = 60, seed = 20261220): Property[] {
+export function generateSeedProperties(count = 105, seed = 20261220): Property[] {
   const rng = mulberry32(seed);
   const properties: Property[] = [];
 
@@ -202,12 +305,11 @@ export function generateSeedProperties(count = 60, seed = 20261220): Property[] 
         ? 'homestay'
         : CATEGORY_CYCLE[i % CATEGORY_CYCLE.length];
     const prefix = FICTIONAL_PREFIXES[i % FICTIONAL_PREFIXES.length];
+    const suffix = i >= 24 ? ` ${FICTIONAL_SUFFIXES[Math.floor(i / 24) % FICTIONAL_SUFFIXES.length]}` : '';
     const id = `prop-${i + 1}`;
     const catLabel = CATEGORY_LABEL[category];
-    const nameVi = `${prefix} ${catLabel.vi} ${dest.name.vi}`;
-    const nameEn = `${prefix} ${catLabel.en} ${dest.name.en}`;
-    const nameZh = `${prefix} ${dest.name.zh} · ${dest.name.zh}`;
-    const nameJa = `${prefix} ${dest.name.ja}・${dest.name.ja}`;
+    const nameVi = `${prefix}${suffix} ${catLabel.vi} ${dest.name.vi}`.replace(/\s+/g, ' ').trim();
+    const nameEn = `${prefix}${suffix} ${catLabel.en} ${dest.name.en}`.replace(/\s+/g, ' ').trim();
     const slug = `${slugify(`${prefix} ${category} ${dest.slug}`)}-${i + 1}`;
 
     const rawPrice = i === 6
@@ -226,6 +328,8 @@ export function generateSeedProperties(count = 60, seed = 20261220): Property[] 
     if (dest.categories.includes('beach') || i === 6) amenities.add('beachfront');
     if (dest.categories.includes('mountain')) amenities.add('mountain_view');
     if (dest.categories.includes('beach')) amenities.add('sea_view');
+    if (['da-lat', 'ha-noi', 'ninh-binh', 'bao-loc', 'ba-be'].includes(dest.slug) || i % 9 === 0) amenities.add('lake_view');
+    if (['tp-hcm', 'ha-noi', 'da-nang', 'nha-trang', 'hai-phong', 'can-tho'].includes(dest.slug)) amenities.add('city_view');
     if (i % 2 === 0) amenities.add('breakfast');
     if (i % 3 === 0) amenities.add('self_check_in');
     if (i % 4 === 0) amenities.add('kitchen');
@@ -234,14 +338,18 @@ export function generateSeedProperties(count = 60, seed = 20261220): Property[] 
     if (i % 7 === 0) amenities.add('ev_charging');
     if (i % 8 === 0) amenities.add('accessible');
     if (dest.slug === 'da-lat' || dest.slug === 'sa-pa') amenities.add('fireplace');
-    if (i % 3 === 1) amenities.add('workspace');
-    // Keep TS happy with ALL_AMENITIES reference
+    if (i % 3 === 1 || category === 'apartment' || category === 'hotel') amenities.add('workspace');
+    if (category === 'villa' || category === 'resort' || (roomTypes[2]?.maxGuests ?? 0) >= 6) amenities.add('family_friendly');
+    if (amenities.has('workspace') && amenities.has('wifi')) amenities.add('workation_friendly');
     void ALL_AMENITIES;
 
     const travelStyles = Array.from(
       new Set<TravelStyle>([
         ...dest.categories.slice(0, 2),
         ALL_STYLES[i % ALL_STYLES.length],
+        ...(amenities.has('family_friendly') ? (['family'] as TravelStyle[]) : []),
+        ...(amenities.has('workation_friendly') ? (['workation'] as TravelStyle[]) : []),
+        ...(amenities.has('pet_friendly') ? (['pet_friendly'] as TravelStyle[]) : []),
       ])
     );
 
@@ -250,11 +358,17 @@ export function generateSeedProperties(count = 60, seed = 20261220): Property[] 
     const reviewCount = 28 + Math.floor(rng() * 340);
     const baseLat = dest.coordinates?.lat ?? 14.05;
     const baseLng = dest.coordinates?.lng ?? 108.27;
+    const securityDepositVnd = category === 'villa' ? 2000000 : category === 'resort' ? 1000000 : 0;
 
     properties.push({
       id,
       slug,
-      name: { vi: nameVi, en: nameEn, zh: `${prefix} ${dest.name.zh}${catLabel.zh}`, ja: `${prefix} ${dest.name.ja}${catLabel.ja}` },
+      name: {
+        vi: nameVi,
+        en: nameEn,
+        zh: `${prefix}${suffix} ${dest.name.zh}${catLabel.zh}`.replace(/\s+/g, ' ').trim(),
+        ja: `${prefix}${suffix} ${dest.name.ja}${catLabel.ja}`.replace(/\s+/g, ' ').trim(),
+      },
       category,
       destinationId: dest.id,
       destinationSlug: dest.slug,
@@ -263,6 +377,12 @@ export function generateSeedProperties(count = 60, seed = 20261220): Property[] 
         en: `Quiet central pocket in ${dest.name.en}, approx. ${(0.8 + (i % 5) * 0.9).toFixed(1)} km from key sights (Demo address).`,
         zh: `位于${dest.name.zh}便利片区，距主要景点约 ${(0.8 + (i % 5) * 0.9).toFixed(1)} 公里（演示地址）。`,
         ja: `${dest.name.ja}中心エリア付近、主要スポットまで約 ${(0.8 + (i % 5) * 0.9).toFixed(1)} km（デモ住所）。`,
+      },
+      description: {
+        vi: `${nameVi} mang đến không gian lưu trú ngắn hạn yên tĩnh tại ${dest.name.vi}, thiết kế mở đón ánh sáng tự nhiên và tiện nghi thực tế cho chuyến nghỉ ngơi trọn vẹn (mô tả Demo).`,
+        en: `${nameEn} offers a serene short-term stay in ${dest.name.en} featuring sunlit interiors and thoughtful essentials tailored for restorative trips (Demo description).`,
+        zh: `${prefix}${suffix} 位于${dest.name.zh}，采光通透、设施完善，适合短期休闲度假（演示说明）。`,
+        ja: `${prefix}${suffix} は${dest.name.ja}の落ち着いた短期滞在向け宿泊先です。自然光と快適な設備を備えています（デモ説明）。`,
       },
       images,
       hasVideo: i % 2 === 0,
@@ -280,6 +400,7 @@ export function generateSeedProperties(count = 60, seed = 20261220): Property[] 
       weekendPriceVnd: Math.round((rawPrice * 1.18) / 10000) * 10000,
       seasonalMultiplier: 1,
       discountPercent,
+      securityDepositVnd,
       cancellationPolicy: i % 3 === 0 ? 'flexible' : i % 3 === 1 ? 'moderate' : 'strict',
       freeCancellation: i % 3 !== 2,
       instantBooking: i % 4 !== 3,
@@ -316,7 +437,8 @@ export function generateSeedProperties(count = 60, seed = 20261220): Property[] 
       nearbyAttractions: dest.attractions,
       rating,
       reviewCount,
-      reviews: createReviews(id, rating, rng),
+      reviews: createReviews(id, rating, rng, i),
+      knowBeforeYouBook: buildKnowBeforeYouBook(category, dest, amenities, i, securityDepositVnd),
       verificationStatus: 'demo_verified',
       isFeatured: i < 12,
       isUnique: category === 'glamping' || category === 'farmstay' || category === 'bungalow' || i % 7 === 0,
@@ -334,16 +456,16 @@ export function generateSeedProperties(count = 60, seed = 20261220): Property[] 
   return properties;
 }
 
-export const PROPERTIES: Property[] = generateSeedProperties(60);
+export const PROPERTIES: Property[] = generateSeedProperties(105);
 
 /**
- * Scalable seed generator helpers matching project spec (300 stays / 900 rooms / etc.).
- * Available for load testing or extended catalog demos without inflating initial bundle payload.
+ * Scalable seed generator helpers matching project spec.
  */
 export function generateExtendedCatalogStats() {
   return {
     loadedProperties: PROPERTIES.length,
     loadedRoomTypes: PROPERTIES.reduce((acc, p) => acc + p.roomTypes.length, 0),
+    loadedDestinations: DESTINATIONS.length,
     scalableTargets: {
       properties: 300,
       roomTypes: 900,
@@ -356,3 +478,4 @@ export function generateExtendedCatalogStats() {
     },
   };
 }
+

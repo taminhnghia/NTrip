@@ -1,11 +1,15 @@
-# PRODUCTION CHECKLIST — NTrip
+# PRODUCTION CHECKLIST — NTrip v1.2.0
 
-- [ ] Replace `localStorage` Zustand inventory/hold persistence with PostgreSQL/Cloud SQL transactional locking (`SELECT ... FOR UPDATE` or serializable hold table) via backend API.
-- [ ] Move booking confirmation, voucher redemption, loyalty point deductions, and idempotency key uniqueness constraints to server-side database transactions.
-- [ ] Integrate real payment gateway (VNPay/Stripe/etc.) with signed webhooks and server-authoritative refund execution.
-- [ ] Replace static demo FX rates with a cached, timestamped exchange-rate API.
-- [ ] Swap `DemoMapProvider` for a live Map SDK (Google Maps Platform / Mapbox) with real tile clustering and geocoding.
-- [ ] Connect real media CDN / video streaming adapter for Reels.
-- [ ] Integrate real authentication, RBAC enforcement, rate limiting, and audit logs.
-- [ ] Wire NTrip Pro partner sync endpoints per `NTRIP_PRO_API_CONTRACT.md`.
-- [ ] Enable search-engine indexing (`VITE_ENABLE_INDEXING="true"`) only after replacing demo seed listings with verified inventory.
+Before moving beyond Demo mode:
+
+- [ ] Replace `localStorage` state with a hosted transactional database (e.g., PostgreSQL) and row-level security.
+- [ ] Move inventory hold creation, expiration jobs, and `confirmBookingFromHold` checks to atomic server-side transactions.
+- [ ] Integrate real authentication and verify `checkoutIdentity` against server-verified user/session tokens.
+- [ ] Replace simulated checkout with a PCI-compliant payment provider and signed webhooks.
+- [ ] Connect verified booking review pipelines so only completed stays receive `verified_booking` badges.
+- [ ] Connect live video CDN/transcoding for Reels and property video tabs.
+- [ ] Replace `DemoMapProvider` with a licensed live mapping SDK.
+- [ ] Migrate static `src/config/media.ts` assets to optimized CDN variants (`AVIF`/`WebP`, responsive `srcset`).
+- [ ] Configure server-side translation API for user-generated reviews.
+- [ ] Enable automated CI runs of `npm ci`, `npm run lint`, `npm run test:run`, `npm run check:i18n`, and `npm run build`.
+- [ ] Tune Vite `rolldownOptions.output.codeSplitting` to keep entry chunks under 500 kB.
