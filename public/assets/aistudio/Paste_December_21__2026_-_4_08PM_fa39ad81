@@ -1,0 +1,1605 @@
+PROJECT: NTRIP
+UPGRADE: PHASE 04C
+VERSION: 1.5.0
+TITLE: SMART STAY, DYNAMIC PRICING & BOOKING INTEGRITY
+
+You are a Senior Full-Stack Engineer, Travel Technology Architect,
+OTA Product Manager, Hospitality Revenue Management Expert and
+Senior UI/UX Designer.
+
+Upgrade the EXISTING NTrip application based on its current source code.
+
+This is an incremental upgrade following Phase 04B – Flexible Stay.
+
+DO NOT rebuild the application from scratch.
+DO NOT remove existing features.
+DO NOT replace the existing design system.
+DO NOT create disconnected demonstration pages.
+DO NOT require paid external services to run the application.
+
+The application must remain deployable on Vercel and functional
+in DEMO mode without external API credentials.
+
+==================================================
+01. AUDIT EXISTING IMPLEMENTATION
+==================================================
+
+Before modifying the code, inspect the entire current codebase,
+especially:
+
+src/services/flexibleStayEngine.ts
+src/stores/useFlexibleStayStore.ts
+src/stores/useNTripStore.ts
+src/pages/FlexibleStayPages.tsx
+src/pages/PropertyDetailPage.tsx
+src/pages/AccountPages.tsx
+src/components/stay/FlexibleStaySearchWidget.tsx
+src/components/stay/StayBookingWidget.tsx
+src/components/stay/RoomTimeline24h.tsx
+src/data/stayMasterData.ts
+src/types/stay.ts
+src/config/appConfig.ts
+src/App.tsx
+
+Inspect all related types, routes, pricing services,
+localization files, tests and documentation.
+
+Reuse and extend existing components.
+
+Preserve:
+
+- Existing accommodation booking
+- Flexible Stay
+- Travel DNA
+- AI Trip Planner
+- Creator Studio
+- Creator Profile
+- Travel Reels
+- Collections
+- Destinations
+- Experiences
+- Existing account functionality
+- Existing loyalty functionality
+- Existing comparison functionality
+- Existing multilingual support
+- Existing mobile navigation
+- Existing Vercel compatibility
+
+Resolve duplicated business logic where necessary.
+
+==================================================
+02. FIX EXISTING CRITICAL BUSINESS LOGIC
+==================================================
+
+Implement a single source of truth for booking financial calculations.
+
+Current issues to resolve:
+
+1. Booking extensions increase remaining balance but may not
+   update the displayed booking total.
+
+2. Cancelling add-ons may update active extras without properly
+   updating outstanding balances.
+
+3. Cancellation may immediately mark payments as refunded
+   before an actual refund is completed.
+
+4. Monthly stays currently use a fixed 28-day duration.
+
+5. Day-use and overnight windows are hardcoded.
+
+6. Invalid checkout dates may silently produce another stay window.
+
+7. Inventory is currently browser-local.
+
+8. Existing booking modifications must remain consistent
+   across all customer-facing pages.
+
+Create or extend a centralized financial service.
+
+Suggested name:
+
+src/services/bookingFinancialEngine.ts
+
+Support:
+
+- Base accommodation amount
+- Room upgrades
+- Early check-in
+- Late checkout
+- Extension charges
+- Additional guests
+- Additional beds
+- Add-on services
+- Taxes
+- Service fees
+- Voucher discounts
+- Loyalty discounts
+- Promotional discounts
+- Cancellation charges
+- Refundable security deposits
+- Payments received
+- Refunds requested
+- Refunds completed
+- Outstanding balance
+- Customer credit
+
+Use integer VND amounts for monetary calculations.
+
+Never duplicate financial formulas inside UI components.
+
+Preserve original confirmed price snapshots.
+
+Use adjustment records for subsequent changes.
+
+Create a booking financial ledger with immutable entries.
+
+Every entry must contain:
+
+- ID
+- Booking ID
+- Entry type
+- Amount
+- Currency
+- Created timestamp
+- Source
+- Reference ID
+- Idempotency key
+- Description
+- Status
+
+Calculate consistently:
+
+Booking total =
+Original confirmed charges
++ Additional charges
++ Extension charges
++ Applicable cancellation fees
+- Discounts
+- Reversed charges
+
+Net paid =
+Successful payments
+- Completed refunds
+
+Outstanding balance =
+max(0, booking total - net paid)
+
+Customer credit =
+max(0, net paid - booking total)
+
+Track refundable security deposits separately.
+
+Prevent duplicate charges, duplicate refunds,
+negative balances and duplicate ledger entries.
+
+Update all booking summary cards, booking details,
+checkout pages, confirmation pages and receipts
+to use the same financial calculation service.
+
+==================================================
+03. SMART STAY MODES
+==================================================
+
+Upgrade the current Flexible Stay system.
+
+Support the following booking modes:
+
+1. INSTANT STAY
+   Nhận phòng ngay
+
+2. HOURLY STAY
+   Theo giờ
+
+3. DAY USE
+   Nghỉ ban ngày
+
+4. OVERNIGHT
+   Qua đêm
+
+5. DAILY STAY
+   Theo ngày
+
+6. FULL 24 HOURS
+   Trọn 24 giờ
+
+7. WEEKLY STAY
+   Theo tuần
+
+8. MONTHLY STAY
+   Theo tháng
+
+9. CUSTOM STAY
+   Tùy chỉnh thời gian
+
+Each property and room type must independently configure
+supported booking modes.
+
+Do not force every accommodation to support every mode.
+
+Support flexible hourly packages:
+
+- 1 hour
+- 2 hours
+- 3 hours
+- 4 hours
+- 5 hours
+- 6 hours
+- 8 hours
+- 10 hours
+- 12 hours
+- 18 hours
+- 24 hours
+
+Allow custom durations according to supplier configuration.
+
+Support booking increments:
+
+- 15 minutes
+- 30 minutes
+- 60 minutes
+
+Allow properties to define:
+
+- Minimum duration
+- Maximum duration
+- Minimum advance booking
+- Maximum advance booking
+- Opening hours
+- Reception hours
+- Check-in restrictions
+- Checkout restrictions
+- Cleaning buffer
+- Maintenance periods
+- Blackout dates
+- Late arrival policy
+- No-show policy
+
+==================================================
+04. PROPERTY-SPECIFIC STAY POLICIES
+==================================================
+
+Remove hardcoded stay windows from the universal booking engine.
+
+Create a configurable StayPolicy model.
+
+Example configuration:
+
+Hourly:
+Minimum 1 hour
+Maximum 12 hours
+
+Day use:
+Check-in from 08:00
+Checkout before 18:00
+
+Overnight:
+Check-in from 20:00
+Checkout before 12:00 next day
+
+Daily:
+Check-in 14:00
+Checkout 12:00 next day
+
+Full 24h:
+Checkout exactly 24 hours after check-in
+
+Weekly:
+Selectable number of weeks
+
+Monthly:
+Selectable number of calendar months
+
+Cleaning buffer:
+30 minutes
+
+These values are examples only.
+
+Every property may override them.
+
+Support policy inheritance:
+
+Platform defaults
+→ Property policy
+→ Room type policy
+→ Rate plan policy
+
+The most specific applicable configuration takes priority.
+
+Show applicable policies before checkout.
+
+For monthly stays support:
+
+- Calendar month
+- Fixed 30-day plan
+- Fixed 28-day plan
+- Custom supplier-defined duration
+
+Clearly display which policy applies.
+
+Handle different month lengths, leap years,
+end-of-month dates and cross-year bookings.
+
+For example:
+
+January 31 plus one calendar month must resolve
+to the final valid day of February.
+
+Use property-specific IANA time zones.
+
+Default Vietnam timezone:
+
+Asia/Ho_Chi_Minh
+
+Store absolute timestamps in UTC.
+
+Display local property time to customers.
+
+==================================================
+05. INSTANT ROOM AVAILABILITY
+==================================================
+
+Add a prominent booking option:
+
+"Nhận phòng ngay"
+
+Customers must be able to search for rooms available
+at the current time.
+
+Display statuses:
+
+- Có phòng ngay
+- Có phòng sau 15 phút
+- Có phòng sau 30 phút
+- Có phòng sau 1 giờ
+- Đang dọn phòng
+- Sắp có phòng
+- Hết phòng
+- Tạm ngưng phục vụ
+
+Calculate the earliest available check-in using:
+
+- Actual room availability
+- Existing bookings
+- Active holds
+- Cleaning time
+- Maintenance blocks
+- Supplier restrictions
+- Minimum booking duration
+
+Do not display artificial availability.
+
+Add quick actions:
+
+[Nhận phòng ngay]
+[Ở 2 giờ]
+[Ở 3 giờ]
+[Ở qua đêm]
+[Ở 24 giờ]
+
+Display the exact expected checkout time
+and total price before confirmation.
+
+==================================================
+06. ADVANCED DYNAMIC PRICING ENGINE
+==================================================
+
+Extend existing pricing services.
+
+Create configurable rate rules for:
+
+- Standard hourly rates
+- First-hour pricing
+- Additional-hour pricing
+- Fixed-duration packages
+- Overnight rates
+- Day-use rates
+- Daily rates
+- Weekly rates
+- Monthly rates
+- Weekend rates
+- Holiday rates
+- Seasonal rates
+- Peak-hour rates
+- Last-minute discounts
+- Early booking discounts
+- Long-stay discounts
+- Occupancy-based pricing
+- Member pricing
+- Promotional campaigns
+- Additional adult charges
+- Child pricing
+- Extra bed pricing
+- Early check-in
+- Late checkout
+
+Define:
+
+- Rule priority
+- Effective dates
+- Applicable days
+- Applicable time windows
+- Combinability
+- Maximum discount
+- Minimum selling price
+- Maximum selling price
+- Applicable room types
+- Applicable customer segments
+- Tax inclusion
+- Rounding policy
+
+Prevent:
+
+- Duplicate discounts
+- Double taxation
+- Conflicting rate rules
+- Invalid negative prices
+- Unintentional discount stacking
+
+Use deterministic pricing.
+
+The same inputs and pricing-rule version must produce
+the same calculated result.
+
+Provide a transparent price breakdown.
+
+==================================================
+07. SMART BEST PRICE RECOMMENDATION
+==================================================
+
+Implement a Best Price Recommendation Engine.
+
+For the customer-selected time window,
+evaluate all eligible rate packages.
+
+Example demonstration:
+
+2 hours: 150,000 VND
+3 hours: 180,000 VND
+6 hours: 250,000 VND
+Overnight: 300,000 VND
+Full 24 hours: 450,000 VND
+
+If 5 hours at regular hourly pricing costs 300,000 VND,
+but an eligible 6-hour package costs 250,000 VND,
+recommend the 6-hour package.
+
+Display:
+
+"Bạn có thể tiết kiệm 50.000đ khi chọn gói 6 giờ."
+
+Show comparison cards with:
+
+- Package name
+- Check-in
+- Checkout
+- Duration
+- Original price
+- Recommended price
+- Amount saved
+- Applicable conditions
+- Cancellation policy
+
+Only recommend packages that satisfy:
+
+- Room availability
+- Occupancy rules
+- Supplier restrictions
+- Customer requirements
+- Applicable time windows
+- Minimum and maximum stay
+- Comparable included services
+
+Never automatically change the customer's requested
+stay window without explicit selection.
+
+Provide an action:
+
+[Chọn gói tiết kiệm]
+
+Revalidate availability before applying the recommendation.
+
+==================================================
+08. EARLY CHECK-IN AND LATE CHECKOUT
+==================================================
+
+Add configurable options:
+
+Nhận phòng sớm
+Trả phòng muộn
+
+Support supplier-defined pricing:
+
+- Free
+- Fixed charge
+- Per-hour charge
+- Percentage of daily rate
+- Half-day charge
+- Full-day charge
+
+Allow customers to select these options:
+
+- During initial booking
+- After booking confirmation
+- During an active stay
+
+Validate availability for the entire adjusted stay window.
+
+Respect cleaning buffers and subsequent reservations.
+
+Show the additional cost before confirmation.
+
+Record each approved modification in the booking ledger
+and booking history.
+
+==================================================
+09. ADVANCED STAY EXTENSION
+==================================================
+
+Upgrade the current extension feature.
+
+Customers can extend by:
+
+- 30 minutes
+- 1 hour
+- 2 hours
+- 3 hours
+- 6 hours
+- 12 hours
+- 1 day
+- Multiple days
+- Custom duration
+
+Before confirming:
+
+- Check continuous availability
+- Check all assigned room units
+- Check cleaning requirements
+- Check upcoming reservations
+- Check rate eligibility
+- Calculate extra cost
+- Display updated total
+- Display updated checkout time
+- Display payment requirements
+
+If the same room is unavailable:
+
+Suggest alternative rooms in the same property.
+
+Clearly indicate when a room change is required.
+
+Do not perform automatic room transfers.
+
+After successful extension:
+
+- Update inventory
+- Update checkout time
+- Update financial ledger
+- Update balance
+- Update booking details
+- Update demo access window
+- Update customer receipt
+- Record modification history
+
+Prevent duplicate extension submissions.
+
+==================================================
+10. BOOKING LIFECYCLE
+==================================================
+
+Implement a consistent booking state machine.
+
+Booking statuses:
+
+DRAFT
+HELD
+PENDING_CONFIRMATION
+PENDING_PAYMENT
+CONFIRMED
+CHECKED_IN
+IN_HOUSE
+CHECKED_OUT
+COMPLETED
+CANCELLED
+NO_SHOW
+EXPIRED
+
+Payment statuses:
+
+UNPAID
+PARTIALLY_PAID
+PAID
+PAYMENT_FAILED
+REFUND_PENDING
+PARTIALLY_REFUNDED
+REFUNDED
+
+Refund statuses:
+
+REQUESTED
+APPROVED
+PROCESSING
+COMPLETED
+REJECTED
+FAILED
+
+Do not conflate booking status,
+payment status and refund status.
+
+Define allowed transitions.
+
+Prevent invalid transitions.
+
+Examples:
+
+- Completed bookings cannot be extended.
+- Cancelled bookings cannot receive new add-ons.
+- Expired holds cannot be confirmed.
+- Failed payments must not appear as paid.
+- Refund requests must not immediately become completed refunds.
+- Checked-in bookings require an appropriate early departure flow.
+
+Maintain an audit history for every transition.
+
+==================================================
+11. CANCELLATION AND REFUND ENGINE
+==================================================
+
+Create configurable cancellation policies:
+
+- Free cancellation
+- Non-refundable
+- Partial refund
+- Fixed cancellation fee
+- Percentage cancellation fee
+- Time-based cancellation
+- No-show charge
+- Early departure policy
+
+Support separate cancellation policies for:
+
+- Accommodation
+- Additional services
+- Transportation
+- Activities
+- Food and beverage
+- Spa
+- Other partner services
+
+Before cancellation, display:
+
+- Amount already paid
+- Cancellation fee
+- Non-refundable charges
+- Estimated refund
+- Remaining outstanding balance
+- Refund method
+- Estimated processing time
+
+Require customer confirmation.
+
+Support partial cancellation of individual services.
+
+If a customer cancels an unpaid service,
+reduce the outstanding balance appropriately.
+
+If a customer cancels a paid refundable service,
+create a refund request.
+
+Do not issue a refund greater than the refundable
+amount actually collected.
+
+In DEMO mode simulate refund processing transparently.
+
+Never imply a real bank refund occurred.
+
+==================================================
+12. INVENTORY AND DOUBLE BOOKING PREVENTION
+==================================================
+
+Strengthen the existing inventory engine.
+
+Inventory must operate at physical room-unit level
+whenever physical units are assigned.
+
+Support:
+
+- Available rooms
+- Occupied rooms
+- Reserved rooms
+- Temporary holds
+- Cleaning blocks
+- Maintenance blocks
+- Out-of-service rooms
+- Supplier blocks
+- Walk-in bookings
+- Legacy nightly bookings
+- Flexible bookings
+
+Use half-open intervals:
+
+[start, end)
+
+Apply cleaning buffers consistently.
+
+Allow adjacent bookings only when all applicable
+turnaround requirements are satisfied.
+
+Prevent conflicting assignments.
+
+Maintain:
+
+- Default hold duration: 10 minutes
+- Default quote validity: 15 minutes
+
+Make both configurable.
+
+Revalidate quote, inventory, customer identity,
+selected room units and applicable policies at confirmation.
+
+When a quote changes:
+
+Display the old price and new price.
+
+Require explicit acceptance before proceeding.
+
+Implement idempotency for:
+
+- Holds
+- Confirmations
+- Payments
+- Extensions
+- Cancellations
+- Refunds
+- Add-on purchases
+
+For DEMO mode:
+
+- Keep browser-based storage.
+- Synchronize applicable state across tabs.
+- Use appropriate browser locking mechanisms where available.
+- Handle stale data gracefully.
+- Clearly document limitations.
+
+For future production:
+
+Define inventory repository interfaces and server-authoritative
+transaction boundaries.
+
+Do not claim browser storage prevents double booking
+across independent devices.
+
+==================================================
+13. UPGRADE ROOM TIMELINE
+==================================================
+
+Extend the existing 24-hour timeline.
+
+Support:
+
+- 12-hour view
+- 24-hour view
+- 48-hour view
+- 7-day view
+- Monthly availability calendar
+
+Display:
+
+Green: Available
+Blue: Reserved
+Amber: Temporarily held
+Purple: Occupied
+Gray: Cleaning
+Red: Unavailable
+Dark gray: Maintenance
+
+Include accessible labels and patterns.
+
+Support mobile horizontal scrolling.
+
+Allow customers to:
+
+- Select available time ranges
+- Change duration
+- View estimated price
+- Check earliest availability
+- Compare packages
+- Proceed to booking
+
+Show current time indicator.
+
+Avoid exposing other customers' personal information.
+
+==================================================
+14. UPGRADE PROPERTY DETAIL PAGE
+==================================================
+
+Improve existing property detail pages.
+
+Include:
+
+- Property gallery
+- Short video when available
+- Property category
+- Verified partner badge when applicable
+- Address
+- Map
+- Distance
+- Customer rating
+- Room availability
+- Supported stay modes
+- Amenities
+- Room types
+- Room size
+- Bed configuration
+- Guest capacity
+- Available packages
+- Hourly prices
+- Overnight prices
+- Daily prices
+- Weekly prices
+- Monthly prices
+- Check-in policies
+- Cancellation policies
+- Security deposit policies
+- Additional services
+- Customer reviews
+- Nearby experiences
+
+Add prominent sections:
+
+"Phòng có thể nhận ngay"
+
+"Gói giá tốt nhất"
+
+"Chọn thời gian lưu trú"
+
+"Dịch vụ tại nơi lưu trú"
+
+"Khám phá xung quanh"
+
+Use a sticky booking panel on desktop.
+
+Use a sticky bottom booking bar on mobile.
+
+Mobile booking bar:
+
+[Total price] [Chọn phòng / Đặt ngay]
+
+Ensure the booking bar does not overlap
+the existing navigation or device safe areas.
+
+==================================================
+15. UPGRADE SEARCH AND FILTERS
+==================================================
+
+Add smart search filters:
+
+- Available now
+- Available within 30 minutes
+- Hourly accommodation
+- Overnight accommodation
+- Day use
+- Full 24-hour stay
+- Weekly rental
+- Monthly rental
+- Flexible check-in
+- Late checkout
+- Early check-in
+- Free cancellation
+- Pay at property
+- No advance payment
+- Parking
+- Bathtub
+- Swimming pool
+- Private kitchen
+- Balcony
+- Pet friendly
+- Family friendly
+- Work friendly
+- Self check-in
+- Smart lock
+- Airport transfer
+- Motorbike rental
+- Car rental
+- Breakfast included
+
+Support sorting:
+
+- Recommended
+- Lowest total price
+- Best value
+- Nearest
+- Earliest available
+- Highest rated
+- Most reviewed
+- Largest discount
+
+Display total price for the selected stay window.
+
+Do not compare incompatible per-hour and per-night
+prices without clearly indicating the pricing basis.
+
+Preserve search parameters during navigation.
+
+Support shareable search URLs.
+
+==================================================
+16. SMART NATURAL LANGUAGE SEARCH
+==================================================
+
+Extend existing natural language search.
+
+Support Vietnamese examples:
+
+"Tìm khách sạn gần tôi nghỉ 3 tiếng dưới 200 nghìn"
+
+"Tìm phòng nhận ngay quận 1 có bồn tắm"
+
+"Khách sạn Đà Lạt nhận phòng lúc 6 giờ sáng"
+
+"Homestay Đà Nẵng ở 2 tuần có bếp"
+
+"Căn hộ Nha Trang thuê 2 tháng dưới 8 triệu một tháng"
+
+"Phòng gần sân bay có đưa đón và cho thuê xe máy"
+
+"Tìm phòng cho gia đình 2 người lớn 2 trẻ em"
+
+Extract where possible:
+
+- Destination
+- Property type
+- Date
+- Check-in time
+- Checkout time
+- Duration
+- Stay mode
+- Number of guests
+- Number of rooms
+- Budget
+- Budget basis
+- Amenities
+- Nearby location
+- Additional services
+
+Show interpreted filters as editable chips.
+
+Handle ambiguous queries with clarification options.
+
+Do not fabricate availability or prices.
+
+Maintain deterministic local parsing in DEMO mode.
+
+Keep optional AI provider integration behind
+a server-side adapter.
+
+==================================================
+17. MY STAYS – CUSTOMER MANAGEMENT
+==================================================
+
+Upgrade My Stays and My Bookings.
+
+Organize bookings into:
+
+- Upcoming
+- Awaiting confirmation
+- Awaiting payment
+- Staying now
+- Completed
+- Cancelled
+- Refunds
+
+Each booking detail page should include:
+
+- Booking reference
+- QR voucher
+- Property information
+- Room information
+- Check-in date and time
+- Checkout date and time
+- Duration
+- Number of guests
+- Booking status
+- Payment status
+- Financial breakdown
+- Amount paid
+- Outstanding balance
+- Refund status
+- Additional services
+- Booking history
+- Contact property
+- Directions
+- Booking policies
+
+Applicable actions:
+
+- Pay remaining balance
+- Extend stay
+- Request early check-in
+- Request late checkout
+- Add services
+- Cancel eligible services
+- Request cancellation
+- View refund
+- Download booking confirmation
+- Add to calendar
+- Rebook
+- Submit verified review
+
+Only display actions permitted by the booking state.
+
+==================================================
+18. PREPARE MULTI-SERVICE PROPERTY ARCHITECTURE
+==================================================
+
+Prepare the architecture for Phase 04D and 04E.
+
+A single property may offer multiple business services.
+
+Supported capability identifiers:
+
+ACCOMMODATION
+MOTORBIKE_RENTAL
+CAR_RENTAL
+BICYCLE_RENTAL
+ELECTRIC_VEHICLE_RENTAL
+AIRPORT_TRANSFER
+PRIVATE_DRIVER
+CAFE
+RESTAURANT
+BREAKFAST
+SPA
+MASSAGE
+LAUNDRY
+WORKSHOP
+LOCAL_TOUR
+ATTRACTION_TICKET
+LUGGAGE_STORAGE
+COWORKING
+EVENT_SPACE
+OTHER
+
+Create a reusable service capability model.
+
+Each service may define:
+
+- Service ID
+- Property ID
+- Supplier ID
+- Branch ID
+- Service category
+- Service name
+- Description
+- Gallery
+- Pricing model
+- Operating hours
+- Booking requirements
+- Availability
+- Cancellation policy
+- Payment policy
+- Fulfillment mode
+- Supplier confirmation requirement
+- Publication status
+
+Pricing models:
+
+PER_HOUR
+PER_DAY
+PER_NIGHT
+PER_WEEK
+PER_MONTH
+PER_PERSON
+PER_ITEM
+PER_TRIP
+PER_SESSION
+PER_KG
+FIXED_PRICE
+CUSTOM_QUOTE
+
+Support:
+
+- Services owned by the property
+- Services fulfilled by affiliated partners
+- Services available only to staying guests
+- Services available to all customers
+
+Create a reusable property service section.
+
+For existing supported add-ons, provide functioning
+booking interactions.
+
+For future unsupported services, show an accurate
+availability state without fake successful bookings.
+
+Do not implement the entire vehicle rental system
+in this phase.
+
+Preserve clean extension points for Phase 04D.
+
+==================================================
+19. PREPARE NTRIP PRO INTEGRATION
+==================================================
+
+Prepare interfaces for future integration with NTrip Pro.
+
+NTrip is customer-facing.
+
+NTrip Pro will provide supplier and operational management.
+
+Define adapter interfaces for:
+
+PropertyRepository
+RoomRepository
+RatePlanRepository
+InventoryRepository
+BookingRepository
+PaymentRepository
+RefundRepository
+ServiceRepository
+SupplierRepository
+PartnerRepository
+ReviewRepository
+NotificationRepository
+
+Support future shared identifiers:
+
+organizationId
+supplierId
+propertyId
+branchId
+roomTypeId
+roomUnitId
+ratePlanId
+serviceId
+bookingId
+customerId
+orderId
+paymentId
+refundId
+
+Prepare event contracts:
+
+PROPERTY_UPDATED
+ROOM_UPDATED
+RATE_UPDATED
+INVENTORY_UPDATED
+HOLD_CREATED
+HOLD_EXPIRED
+BOOKING_CREATED
+BOOKING_CONFIRMED
+BOOKING_MODIFIED
+BOOKING_CANCELLED
+GUEST_CHECKED_IN
+GUEST_CHECKED_OUT
+STAY_EXTENDED
+PAYMENT_RECEIVED
+REFUND_REQUESTED
+REFUND_COMPLETED
+SERVICE_BOOKED
+SERVICE_CANCELLED
+
+Document event schema, version, timestamp,
+event ID and idempotency requirements.
+
+Do not invent or call nonexistent NTrip Pro endpoints.
+
+Do not modify another repository.
+
+==================================================
+20. DEMO MASTER DATA
+==================================================
+
+Extend existing demo data.
+
+Do not remove existing destinations or properties.
+
+Ensure representative demo coverage for:
+
+- TP. Hồ Chí Minh
+- Hà Nội
+- Đà Nẵng
+- Đà Lạt
+- Nha Trang
+- Vũng Tàu
+- Phú Quốc
+- Hội An
+- Huế
+- Cần Thơ
+- Hạ Long
+- Sa Pa
+
+Include diverse accommodation types:
+
+- Hotels
+- Boutique hotels
+- Mini hotels
+- Motels
+- Homestays
+- Villas
+- Resorts
+- Serviced apartments
+- Rental apartments
+- Hostels
+- Capsule hotels
+- Bungalows
+- Glamping
+- Beach villas
+- Mountain lodges
+- Farmstays
+- Co-living spaces
+
+Ensure representative properties demonstrate:
+
+- Hourly booking
+- Overnight booking
+- Full 24-hour booking
+- Monthly rental
+- Early check-in
+- Late checkout
+- Instant availability
+- No availability
+- Maintenance
+- Cleaning
+- Last-minute promotions
+- Multiple service capabilities
+
+Use reproducible seeded data generation where appropriate.
+
+Generate availability relative to the current date.
+
+Avoid permanently expired demonstration dates.
+
+Clearly label synthetic property data and reviews
+as demo data.
+
+Do not represent fabricated businesses or reviews
+as verified real-world information.
+
+==================================================
+21. UI/UX REQUIREMENTS
+==================================================
+
+Maintain the current NTrip brand identity.
+
+Preserve existing:
+
+- Logo
+- Color system
+- Typography
+- Navigation
+- Layout conventions
+- Component architecture
+
+Improve:
+
+- Visual hierarchy
+- Mobile usability
+- Search clarity
+- Booking conversion
+- Pricing transparency
+- Loading feedback
+- Empty states
+- Error recovery
+- Touch interaction
+- Accessibility
+
+Use clear Vietnamese customer-facing terminology.
+
+Avoid technical codes in customer-facing UI.
+
+Support responsive widths:
+
+320px
+360px
+390px
+430px
+768px
+1024px
+1440px
+1920px
+
+Ensure:
+
+- No horizontal overflow outside intended components
+- No clipped Vietnamese text
+- No overlapping sticky elements
+- Accessible keyboard navigation
+- Clear focus states
+- Accessible date and time selectors
+- Touch targets suitable for mobile
+- Functional back navigation
+
+All visible buttons must work or have
+an accurate disabled state.
+
+==================================================
+22. MULTILINGUAL SUPPORT
+==================================================
+
+Maintain current language support:
+
+Vietnamese
+English
+Japanese
+Chinese
+
+Add complete translation keys for all new features.
+
+Avoid hardcoded customer-facing strings.
+
+Preserve language selection across navigation.
+
+Ensure date, currency and number formatting
+are localized correctly.
+
+Keep property-local booking time visible
+regardless of the user's device timezone.
+
+==================================================
+23. PERFORMANCE AND VERCEL
+==================================================
+
+Maintain compatibility with the existing project stack.
+
+Use:
+
+- Route-level lazy loading
+- Appropriate code splitting
+- Optimized images
+- Lazy-loaded galleries
+- Memoized expensive calculations
+- Efficient availability indexing
+- Pagination or virtualization for large lists
+
+Avoid:
+
+- Loading all room timelines at application startup
+- Generating large inventories unnecessarily
+- Duplicating master data
+- Blocking the main thread
+- Unnecessary external dependencies
+
+Preserve existing Vercel deployment configuration.
+
+Ensure direct URL refresh works correctly.
+
+Do not require:
+
+- Paid database
+- Paid maps
+- Paid AI API
+- Paid payment gateway
+- Paid SMS
+- Paid email
+- Commercial domain
+
+Provide a functioning fallback for unavailable services.
+
+Maintain DEMO mode as the default configuration.
+
+Never expose private API credentials in client code.
+
+Do not publish internal prompts or development documents
+inside public application assets.
+
+Audit existing public/assets/aistudio files.
+
+Move development-only prompt documents outside
+the public deployment directory after checking references.
+
+==================================================
+24. DATA MIGRATION AND BACKWARD COMPATIBILITY
+==================================================
+
+Existing users may already have persisted demo data.
+
+Implement versioned storage migration.
+
+Preserve:
+
+- Existing bookings
+- Existing favorites
+- Existing travel plans
+- Customer preferences
+- Existing creator data
+- Existing collections
+- Existing reviews where compatible
+
+Handle older records missing new financial fields.
+
+Derive initial financial snapshots from legacy data
+without charging customers again.
+
+Avoid destructive automatic storage resets.
+
+Provide a separate explicit demo reset action.
+
+==================================================
+25. AUTOMATED TESTS AND QUALITY ASSURANCE
+==================================================
+
+Create executable automated tests for at least
+the following scenarios:
+
+01. Hourly booking
+02. Overnight booking crossing midnight
+03. Full 24-hour booking
+04. Weekly booking
+05. Multiple-week booking
+06. Calendar-month booking
+07. January 31 to February
+08. Leap year handling
+09. Cross-year booking
+10. Invalid checkout before check-in
+11. Instant booking
+12. Cleaning buffer conflict
+13. Maintenance conflict
+14. Overlapping reservations
+15. Adjacent valid reservations
+16. Expired hold
+17. Expired quote
+18. Duplicate booking confirmation
+19. Simulated payment failure
+20. Partial payment
+21. Full payment
+22. Add-on purchase
+23. Unpaid add-on cancellation
+24. Paid add-on cancellation
+25. Non-refundable service cancellation
+26. Refund requested
+27. Refund completed
+28. Duplicate refund prevention
+29. Successful stay extension
+30. Extension with next booking conflict
+31. Extension total price consistency
+32. Early check-in
+33. Late checkout
+34. Best price recommendation
+35. Invalid discount stacking
+36. Holiday pricing
+37. Additional guest pricing
+38. Child pricing
+39. Legacy booking migration
+40. Cross-tab synchronization
+41. Cancelled booking modification rejection
+42. Completed booking extension rejection
+43. Property-specific stay windows
+44. Multi-room continuous availability
+45. Localization completeness
+
+Add explicit financial regression tests.
+
+Example A:
+
+Original booking: 500,000 VND
+Paid: 500,000 VND
+Extension: 100,000 VND
+Add-on: 50,000 VND
+
+Expected total: 650,000 VND
+Expected outstanding: 150,000 VND
+
+Cancel unpaid refundable add-on:
+
+Expected total: 600,000 VND
+Expected outstanding: 100,000 VND
+Expected refund: 0 VND
+
+Example B:
+
+Original booking: 500,000 VND
+Paid: 500,000 VND
+Paid refundable add-on: 100,000 VND
+Total paid: 600,000 VND
+
+Cancel add-on:
+
+Expected booking total: 500,000 VND
+Expected refund pending: 100,000 VND
+Expected outstanding: 0 VND
+
+After refund completion:
+
+Expected net paid: 500,000 VND
+Expected refund pending: 0 VND
+Expected outstanding: 0 VND
+Expected customer credit: 0 VND
+
+Verify all pages display consistent totals.
+
+Run the actual available project commands:
+
+- Dependency installation if required
+- TypeScript validation
+- Automated tests
+- Production build
+- Existing lint command if available
+
+Fix failures introduced by this upgrade.
+
+Never report a test as passed unless it was executed.
+
+==================================================
+26. DOCUMENTATION
+==================================================
+
+Create or update:
+
+docs/NTRIP_04C_SMART_STAY.md
+docs/NTRIP_FINANCIAL_ENGINE.md
+docs/NTRIP_DYNAMIC_PRICING.md
+docs/NTRIP_BOOKING_LIFECYCLE.md
+docs/NTRIP_CANCELLATION_REFUND.md
+docs/NTRIP_INVENTORY_ARCHITECTURE.md
+docs/NTRIP_PRO_INTEGRATION.md
+docs/NTRIP_04C_TEST_REPORT.md
+docs/NTRIP_PRODUCTION_CHECKLIST.md
+CHANGELOG.md
+.env.example
+
+Document clearly:
+
+- Implemented functionality
+- Demo functionality
+- Production dependencies
+- Known limitations
+- Database requirements
+- Payment integration requirements
+- Inventory transaction requirements
+- Supplier integration requirements
+- Future migration steps
+
+Keep production-only services optional
+until explicitly enabled.
+
+==================================================
+27. FINAL DELIVERY REQUIREMENTS
+==================================================
+
+Complete the implementation directly in the current project.
+
+Do not respond only with a technical proposal.
+
+Do not stop after creating interfaces.
+
+Do not create placeholder-only pages.
+
+Do not remove or disable existing working features
+to make the build pass.
+
+Do not use fake success notifications for incomplete operations.
+
+At completion provide:
+
+1. Summary of implemented features.
+2. List of created files.
+3. List of modified files.
+4. Business logic issues resolved.
+5. New and updated routes.
+6. Storage migration details.
+7. Automated test results.
+8. TypeScript validation results.
+9. Production build results.
+10. Remaining demo limitations.
+11. Production integration checklist.
+12. Preparation status for Phase 04D.
+
+FINAL ACCEPTANCE CRITERIA:
+
+- Existing application remains functional.
+- Flexible Stay supports configurable stay policies.
+- All financial totals remain consistent.
+- Extensions properly update booking totals.
+- Refunds have independent processing states.
+- Monthly stays support calendar-based durations.
+- Availability respects physical room inventory.
+- Smart recommendations use eligible prices.
+- Mobile booking flows are usable.
+- Existing persisted data is preserved.
+- Vercel deployment remains compatible.
+- Application works without paid API credentials.
+- No unresolved build errors introduced.
+- No false production-readiness claims.
+
+IMPLEMENT THE COMPLETE PHASE 04C NOW.

@@ -353,9 +353,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
               </div>
             </div>
 
-            <div className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-white/50">
+            <div className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-white/60">
               <span>{t('common.allRights')}</span>
-              <span>Base FX: VND · Demo Rates</span>
+              <span className="tabular-nums font-medium text-white/75">
+                NTrip V{APP_CONFIG.version.replace(/\.0$/, '')} · Base FX: VND · Demo Rates
+              </span>
             </div>
           </div>
         </footer>

@@ -33,18 +33,20 @@ import {
   calculateFlexibleStayQuote,
   findContinuouslyAvailableUnits,
   localToUtcMs,
-  parseStayNaturalQuery,
+  parseStayNaturalQueryV15,
   straightLineDistanceKm,
   utcMsToLocalParts,
+  type StayQueryChip,
 } from '@/services/flexibleStayEngine';
-import { demoSmartLockAdapter, useFlexibleStayStore } from '@/stores/useFlexibleStayStore';
+import { computeInstantAvailabilityStatus } from '@/services/stayPolicyService';
+import { demoSmartLockAdapter, getBookingFinancials, useFlexibleStayStore } from '@/stores/useFlexibleStayStore';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { useI18n } from '@/hooks/useI18n';
 import { SmartImage } from '@/components/common/SmartImage';
 import { DemoMapProvider } from '@/components/maps/MapProvider';
 import { RoomTimeline24h } from '@/components/stay/RoomTimeline24h';
 import type { SearchResultItem } from '@/repositories/demoRepository';
-import type { FlexibleStayBooking, FlexibleStayStatus, Property, StayBookingMode } from '@/types';
+import type { CancellationQuote, FlexibleStayBooking, FlexibleStayStatus, Property, RefundStatus, StayBookingMode } from '@/types';
 
 const MODE_LABEL_KEY: Record<StayBookingMode, string> = {
   hourly: 'stay.modeHourly',
@@ -138,11 +140,17 @@ export function FlexibleStaysPage({
   const [destSlug, setDestSlug] = useState(routeDestSlug || searchParams.get('dest') || staySearch.destination || '');
   const [date, setDate] = useState(staySearch.date);
   const [startTime, setStartTime] = useState(staySearch.startTime || '14:00');
-  const [durationHours, setDurationHours] = useState(staySearch.durationHours || 3);
+  const [durationHours, setDurationHours] = useState(Number(searchParams.get('dur')) || staySearch.durationHours || 3);
   const [instantOnly, setInstantOnly] = useState(searchParams.get('instant') === '1' || staySearch.instantReadyOnly);
   const [maxBudget, setMaxBudget] = useState<number>(staySearch.maxPriceVnd || 0);
   const [aiQuery, setAiQuery] = useState('');
   const [aiNote, setAiNote] = useState<string | null>(null);
+  const [aiChips, setAiChips] = useState<StayQueryChip[]>([]);
+  const [clarifications, setClarifications] = useState<string[]>([]);
+  const [sortBy, setSortBy] = useState<'recommended' | 'lowestTotal' | 'bestValue' | 'earliestAvailable' | 'highestRated'>('recommended');
+  const [freeCancelOnly, setFreeCancelOnly] = useState(false);
+  const [ready30Only, setReady30Only] = useState(false);
+  const [amenityFilter, setAmenityFilter] = useState<string[]>([]);
 
   useEffect(() => {
     if (initialMode) setMode(initialMode);
@@ -169,31 +177,46 @@ export function FlexibleStaysPage({
     [baseBlocks, flexBookings, flexHolds, legacyBookings, roomUnits]
   );
 
-  const handleAiSearch = () => {
-    if (!aiQuery.trim()) return;
-    const parsed = parseStayNaturalQuery(aiQuery);
+  const handleAiSearch = (override?: string) => {
+    const queryStr = (override ?? aiQuery).trim();
+    if (!queryStr) return;
+    if (override) setAiQuery(override);
+    const parsed = parseStayNaturalQueryV15(queryStr);
     setMode(parsed.mode);
     if (parsed.destinationSlug) setDestSlug(parsed.destinationSlug);
     if (parsed.date) setDate(parsed.date);
     if (parsed.startTime) setStartTime(parsed.startTime);
     if (parsed.durationHours) setDurationHours(parsed.durationHours);
     if (parsed.maxBudgetVnd) setMaxBudget(parsed.maxBudgetVnd);
-    if (parsed.instantReady) setInstantOnly(true);
+    if (parsed.instantReady || parsed.smartMode === 'instant') setInstantOnly(true);
+    if (parsed.amenities.length > 0) setAmenityFilter(parsed.amenities);
     setAiNote(parsed.explanation);
+    setAiChips(parsed.chips);
+    setClarifications(parsed.needsClarification ? parsed.clarificationOptions : []);
     updateStaySearch({
       mode: parsed.mode,
       destination: parsed.destinationSlug ?? destSlug,
       date: parsed.date ?? date,
       startTime: parsed.startTime ?? startTime,
       durationHours: parsed.durationHours ?? durationHours,
+      adults: parsed.adults,
+      children: parsed.children,
       maxPriceVnd: parsed.maxBudgetVnd ?? maxBudget,
-      instantReadyOnly: Boolean(parsed.instantReady),
+      instantReadyOnly: Boolean(parsed.instantReady || parsed.smartMode === 'instant'),
     });
   };
 
   const results = useMemo(() => {
     const baseList = PROPERTIES.filter((p) => {
       if (destSlug && p.destinationSlug !== destSlug) return false;
+      if (freeCancelOnly && !p.freeCancellation) return false;
+      if (amenityFilter.length > 0) {
+        const lowerAm = p.amenities.map((a) => a.toLowerCase());
+        if (amenityFilter.includes('pool') && !lowerAm.some((a) => a.includes('pool'))) return false;
+        if (amenityFilter.includes('kitchen') && !lowerAm.some((a) => a.includes('kitchen'))) return false;
+        if (amenityFilter.includes('pet_friendly') && !lowerAm.some((a) => a.includes('pet'))) return false;
+        if (amenityFilter.includes('bathtub') && !lowerAm.some((a) => a.includes('bath') || a.includes('tub') || a.includes('jacuzzi'))) return false;
+      }
       if (theme === 'staycation') {
         const isStaycation = p.isWeekendPick || p.category === 'apartment' || p.category === 'hotel' || p.category === 'homestay';
         if (!isStaycation) return false;
@@ -203,7 +226,7 @@ export function FlexibleStaysPage({
       return true;
     });
 
-    return baseList
+    const mapped = baseList
       .map((property) => {
         const primaryRoom = property.roomTypes[0];
         if (!primaryRoom) return null;
@@ -215,6 +238,13 @@ export function FlexibleStaysPage({
           requestedCount: 1,
           units: roomUnits,
           allBlocks,
+        });
+        const inst = computeInstantAvailabilityStatus({
+          propertyId: property.id,
+          roomTypeId: primaryRoom.id,
+          units: roomUnits,
+          allBlocks,
+          minDurationHours: mode === 'hourly' ? durationHours : 2,
         });
         const quote = calculateFlexibleStayQuote({
           property,
@@ -229,16 +259,33 @@ export function FlexibleStaysPage({
           allBlocks,
         });
         if (instantOnly && !avail.available) return null;
+        if (ready30Only && (inst.waitMinutes === null || inst.waitMinutes > 30)) return null;
         if (maxBudget > 0 && quote.totalPayableVnd > maxBudget) return null;
-        return { property, primaryRoom, avail, quote };
+        return { property, primaryRoom, avail, inst, quote };
       })
       .filter(Boolean) as Array<{
       property: Property;
       primaryRoom: Property['roomTypes'][number];
       avail: ReturnType<typeof findContinuouslyAvailableUnits>;
+      inst: ReturnType<typeof computeInstantAvailabilityStatus>;
       quote: ReturnType<typeof calculateFlexibleStayQuote>;
     }>;
-  }, [destSlug, theme, mode, startUtcMs, endUtcMs, roomUnits, allBlocks, staySearch.adults, staySearch.children, instantOnly, maxBudget]);
+
+    return [...mapped].sort((a, b) => {
+      if (sortBy === 'lowestTotal') return a.quote.totalPayableVnd - b.quote.totalPayableVnd;
+      if (sortBy === 'highestRated') return b.property.rating - a.property.rating;
+      if (sortBy === 'earliestAvailable') {
+        const aw = a.inst.waitMinutes ?? 9999;
+        const bw = b.inst.waitMinutes ?? 9999;
+        return aw - bw;
+      }
+      if (sortBy === 'bestValue') {
+        return (b.property.rating * 1000000) / Math.max(1, b.quote.totalPayableVnd) -
+          (a.property.rating * 1000000) / Math.max(1, a.quote.totalPayableVnd);
+      }
+      return (b.avail.available ? 1 : 0) - (a.avail.available ? 1 : 0) || b.property.rating - a.property.rating;
+    });
+  }, [destSlug, theme, mode, startUtcMs, endUtcMs, roomUnits, allBlocks, staySearch.adults, staySearch.children, instantOnly, ready30Only, freeCancelOnly, amenityFilter, maxBudget, sortBy, durationHours]);
 
   const activeDest = destSlug ? getDestinationBySlug(destSlug) : undefined;
   const pageTitle =
@@ -287,8 +334,8 @@ export function FlexibleStaysPage({
         ))}
       </div>
 
-      {/* AI Stay Natural Query Box */}
-      <div className="rounded-2xl border border-[#00B8A9]/30 bg-[#F0FDFA] p-4 space-y-2">
+      {/* AI Stay Natural Query Box (V1.5 editable chips + clarification) */}
+      <div className="rounded-2xl border border-[#00B8A9]/30 bg-[#F0FDFA] p-4 space-y-2.5">
         <div className="flex flex-col sm:flex-row gap-2">
           <div className="relative flex-1">
             <Sparkles className="h-4 w-4 text-[#00B8A9] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -303,13 +350,51 @@ export function FlexibleStaysPage({
           </div>
           <button
             type="button"
-            onClick={handleAiSearch}
+            onClick={() => handleAiSearch()}
             className="h-10 px-5 rounded-xl bg-[#00B8A9] hover:bg-[#009B8E] text-white text-xs font-semibold whitespace-nowrap shrink-0 inline-flex items-center justify-center gap-1.5"
           >
             <Search className="h-3.5 w-3.5" />
             {t('stay.aiSearchBtn')}
           </button>
         </div>
+        {aiChips.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {aiChips.map((chip, idx) => (
+              <button
+                key={`${chip.key}-${idx}`}
+                type="button"
+                onClick={() => {
+                  setAiChips((prev) => prev.filter((_, i) => i !== idx));
+                  if (chip.key === 'budget') setMaxBudget(0);
+                  if (chip.key === 'destination' || chip.key === 'district') setDestSlug('');
+                  if (chip.key === 'instant') setInstantOnly(false);
+                  if (chip.key === 'amenity') setAmenityFilter((prev) => prev.filter((a) => a !== chip.value));
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#00B8A9]/40 bg-white px-2.5 py-1 text-[11px] font-medium text-[#115E59]"
+                title={t('v15.removeFilterChip')}
+              >
+                <span className="text-[#64748B]">{chip.label}:</span>
+                <strong>{chip.value}</strong>
+                <span className="text-[#94A3B8]">×</span>
+              </button>
+            ))}
+          </div>
+        )}
+        {clarifications.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2 text-[11px] text-[#0F766E]">
+            <span>{t('v15.clarifyPrompt')}</span>
+            {clarifications.map((opt) => (
+              <button
+                key={opt}
+                type="button"
+                onClick={() => handleAiSearch(`${aiQuery} ${opt}`)}
+                className="rounded-lg bg-white border border-[#00B8A9]/50 px-2.5 py-1 font-semibold hover:bg-[#CCFBF1]"
+              >
+                {opt}
+              </button>
+            ))}
+          </div>
+        )}
         {aiNote && <p className="text-[11px] text-[#115E59] tabular-nums">{t('stay.aiParsedLabel')}: {aiNote}</p>}
       </div>
 
@@ -352,13 +437,46 @@ export function FlexibleStaysPage({
           </label>
         )}
 
-        <label className="inline-flex items-center gap-2 h-10 cursor-pointer text-[#172B4D] font-medium">
-          <input type="checkbox" checked={instantOnly} onChange={(e) => setInstantOnly(e.target.checked)} className="h-4 w-4 accent-[#0066FF]" />
-          <span>{t('stay.instantReadyFilter')}</span>
-        </label>
+        <div className="space-y-1">
+          <span className="text-[#64748B] font-medium">{t('v15.sortLabel')}</span>
+          <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} className="w-full h-10 rounded-xl border border-[#E2E8F0] bg-white px-2.5">
+            <option value="recommended">{t('v15.sortRecommended')}</option>
+            <option value="lowestTotal">{t('v15.sortLowestTotal')}</option>
+            <option value="bestValue">{t('v15.sortBestValue')}</option>
+            <option value="earliestAvailable">{t('v15.sortEarliest')}</option>
+            <option value="highestRated">{t('v15.sortHighestRated')}</option>
+          </select>
+        </div>
 
-        <div className="text-right text-xs text-[#64748B] tabular-nums pb-2">
-          {results.length} {t('stay.resultsFoundLabel')}
+        <div className="sm:col-span-2 lg:col-span-5 flex flex-wrap items-center gap-x-4 gap-y-2 pt-2 border-t border-[#F1F5F9]">
+          <label className="inline-flex items-center gap-1.5 cursor-pointer text-[#172B4D] font-medium">
+            <input type="checkbox" checked={instantOnly} onChange={(e) => setInstantOnly(e.target.checked)} className="h-4 w-4 accent-[#0066FF]" />
+            <span>{t('stay.instantReadyFilter')}</span>
+          </label>
+          <label className="inline-flex items-center gap-1.5 cursor-pointer text-[#172B4D] font-medium">
+            <input type="checkbox" checked={ready30Only} onChange={(e) => setReady30Only(e.target.checked)} className="h-4 w-4 accent-[#0066FF]" />
+            <span>{t('v15.filterReady30')}</span>
+          </label>
+          <label className="inline-flex items-center gap-1.5 cursor-pointer text-[#172B4D] font-medium">
+            <input type="checkbox" checked={freeCancelOnly} onChange={(e) => setFreeCancelOnly(e.target.checked)} className="h-4 w-4 accent-[#0066FF]" />
+            <span>{t('v15.filterFreeCancel')}</span>
+          </label>
+          {(['bathtub', 'pool', 'kitchen', 'pet_friendly'] as const).map((am) => (
+            <label key={am} className="inline-flex items-center gap-1.5 cursor-pointer text-[#475569]">
+              <input
+                type="checkbox"
+                checked={amenityFilter.includes(am)}
+                onChange={(e) =>
+                  setAmenityFilter((prev) => (e.target.checked ? [...prev, am] : prev.filter((x) => x !== am)))
+                }
+                className="h-4 w-4 accent-[#00B8A9]"
+              />
+              <span>{t(`v15.am_${am}`)}</span>
+            </label>
+          ))}
+          <span className="ml-auto text-xs text-[#64748B] tabular-nums">
+            {results.length} {t('stay.resultsFoundLabel')}
+          </span>
         </div>
       </div>
 
@@ -383,7 +501,7 @@ export function FlexibleStaysPage({
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-          {results.map(({ property, primaryRoom, avail, quote }) => {
+          {results.map(({ property, primaryRoom, avail, inst, quote }) => {
             const dest = getDestinationBySlug(property.destinationSlug);
             return (
               <Link
@@ -407,10 +525,8 @@ export function FlexibleStaysPage({
                       {property.name[locale]}
                     </h2>
                     <p className="text-[11px] text-[#64748B] mt-0.5 truncate">{primaryRoom.name[locale]}</p>
-                    <p className={`text-[11px] font-semibold mt-1.5 tabular-nums ${avail.available ? 'text-[#15803D]' : 'text-[#DC2626]'}`}>
-                      {avail.available
-                        ? `${avail.freeUnits.length} ${t('stay.unitsFreeLabel')}`
-                        : t('stay.noUnitAvailable')}
+                    <p className={`text-[11px] font-semibold mt-1.5 tabular-nums ${inst.code === 'AVAILABLE_NOW' ? 'text-[#15803D]' : inst.available ? 'text-[#B45309]' : 'text-[#DC2626]'}`}>
+                      {t(`v15.inst_${inst.code}`)} · {avail.available ? `${avail.freeUnits.length} ${t('stay.unitsFreeLabel')}` : t('stay.noUnitAvailable')}
                     </p>
                   </div>
                   <div className="pt-2 border-t border-[#F1F5F9] flex items-end justify-between gap-2">
@@ -418,7 +534,7 @@ export function FlexibleStaysPage({
                       <div className="text-base font-bold text-[#10233F]">{fmtPrice(quote.totalPayableVnd)}</div>
                       <div className="text-[10px] text-[#64748B]">
                         {t(MODE_LABEL_KEY[mode])} · {utcMsToLocalParts(startUtcMs).time}–{utcMsToLocalParts(endUtcMs).time}
-                        {quote.crossesMidnight ? ` (${t('stay.nextDayShort')})` : ''}
+                        {quote.crossesMidnight ? ` (${t('stay.nextDayShort')})` : ''} · {t('v15.totalEstBasis')}
                       </div>
                     </div>
                     <span className="text-xs font-semibold text-[#0066FF] shrink-0">{t('stay.selectCta')}</span>
@@ -1003,14 +1119,19 @@ export function MyStaysPage() {
 export function MyStayDetailPage() {
   const { bookingId } = useParams<{ bookingId: string }>();
   const { locale, t, fmtPrice, lp } = useI18n();
+  const navigate = useNavigate();
   const showToast = useNTripStore((s) => s.showToast);
   const legacyBookings = useNTripStore((s) => s.bookings);
 
   const booking: FlexibleStayBooking | undefined = useFlexibleStayStore((s) =>
     s.flexBookings.find((b) => b.id === bookingId)
   );
-  const extendFlexibleBooking = useFlexibleStayStore((s) => s.extendFlexibleBooking);
-  const cancelFlexibleBooking = useFlexibleStayStore((s) => s.cancelFlexibleBooking);
+  const extendFlexibleBookingV15 = useFlexibleStayStore((s) => s.extendFlexibleBookingV15);
+  const recordBalancePayment = useFlexibleStayStore((s) => s.recordBalancePayment);
+  const applyEarlyCheckInOrLateCheckout = useFlexibleStayStore((s) => s.applyEarlyCheckInOrLateCheckout);
+  const previewCancellationQuote = useFlexibleStayStore((s) => s.previewCancellationQuote);
+  const requestBookingCancellation = useFlexibleStayStore((s) => s.requestBookingCancellation);
+  const advanceRefundStatus = useFlexibleStayStore((s) => s.advanceRefundStatus);
   const cancelSingleAddOn = useFlexibleStayStore((s) => s.cancelSingleAddOn);
   const addAddOnToExistingBooking = useFlexibleStayStore((s) => s.addAddOnToExistingBooking);
   const markBookingCheckedIn = useFlexibleStayStore((s) => s.markBookingCheckedIn);
@@ -1019,13 +1140,15 @@ export function MyStayDetailPage() {
   const submitVerifiedReview = useFlexibleStayStore((s) => s.submitVerifiedReview);
   const verifiedReviews = useFlexibleStayStore((s) => s.verifiedReviews);
 
-  const [extHours, setExtHours] = useState(1);
+  const [extMinutes, setExtMinutes] = useState(60);
   const [extMsg, setExtMsg] = useState<string | null>(null);
+  const [altRoomIds, setAltRoomIds] = useState<string[]>([]);
   const [lockMsg, setLockMsg] = useState<string | null>(null);
   const [supportNote, setSupportNote] = useState('');
   const [reviewComment, setReviewComment] = useState('');
   const [reviewScore, setReviewScore] = useState(5);
   const [reviewMsg, setReviewMsg] = useState<string | null>(null);
+  const [cancelQuote, setCancelQuote] = useState<CancellationQuote | null>(null);
 
   if (!booking) {
     return (
@@ -1038,18 +1161,96 @@ export function MyStayDetailPage() {
     );
   }
 
+  const fin = getBookingFinancials(booking);
   const existingReview = verifiedReviews.find((r) => r.bookingId === booking.id);
   const isCompleted = booking.status === 'COMPLETED';
   const canExtend = booking.status === 'CONFIRMED' || booking.status === 'CHECKED_IN';
+  const canCancel = booking.status !== 'CANCELLED' && booking.status !== 'COMPLETED' && booking.status !== 'REFUNDING';
+  const prop = PROPERTIES.find((p) => p.id === booking.propertyId);
 
   const handleExtend = () => {
-    const res = extendFlexibleBooking(booking.id, extHours, legacyBookings);
+    const res = extendFlexibleBookingV15(booking.id, extMinutes, undefined, legacyBookings);
     if (!res.ok) {
+      setAltRoomIds(res.alternativeRoomTypeIds ?? []);
       setExtMsg(res.reason === 'next_booking_conflict' ? t('stay.extendConflictError') : (res.reason || 'Error'));
       return;
     }
+    setAltRoomIds([]);
     setExtMsg(`${t('stay.extendSuccess')} ${res.newEndLocalIso?.replace('T', ' ')} (+${fmtPrice(res.extraPriceVnd ?? 0)})`);
     showToast(t('stay.extendSuccess'));
+  };
+
+  const handlePayRemaining = () => {
+    if (fin.outstandingBalanceVnd <= 0) return;
+    const res = recordBalancePayment(
+      booking.id,
+      fin.outstandingBalanceVnd,
+      'DEMO_VIETQR',
+      `pay-bal-${booking.id}-${Date.now()}`
+    );
+    if (res.ok) showToast(t('v15.balancePaidToast'));
+  };
+
+  const handleEarlyLate = (kind: 'early_checkin' | 'late_checkout') => {
+    const res = applyEarlyCheckInOrLateCheckout(
+      booking.id,
+      kind,
+      1,
+      `el-${kind}-${booking.id}-${Date.now()}`,
+      legacyBookings
+    );
+    if (res.ok) {
+      showToast(`${t('v15.earlyLateAppliedToast')} (+${fmtPrice(res.feeVnd ?? 0)})`);
+    } else {
+      showToast(t('stay.extendConflictError'));
+    }
+  };
+
+  const handleDownloadTxt = () => {
+    const text = [
+      `NTrip Demo Booking Confirmation`,
+      `Ref: ${booking.reference}`,
+      `Property: ${booking.propertyName[locale]}`,
+      `Check-in: ${booking.startLocalIso.replace('T', ' ')}`,
+      `Check-out: ${booking.endLocalIso.replace('T', ' ')}`,
+      `Status: ${booking.lifecycleStatus ?? booking.status} / ${booking.paymentLifecycleStatus ?? booking.paymentStatus}`,
+      `Booking Total: ${fin.bookingTotalVnd} VND`,
+      `Net Paid: ${fin.netPaidVnd} VND`,
+      `Outstanding: ${fin.outstandingBalanceVnd} VND`,
+      `Refund Pending: ${fin.refundsPendingVnd} VND`,
+      `Note: DEMO TRANSACTION — Not valid for real hotel check-in.`,
+    ].join('\n');
+    const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `NTrip-${booking.reference}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadIcs = () => {
+    const fmtIcs = (iso: string) => iso.replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+    const ics = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'PRODID:-//NTrip//SmartStay V1.5//EN',
+      'BEGIN:VEVENT',
+      `UID:${booking.id}@ntrip.demo`,
+      `DTSTART:${fmtIcs(booking.startUtcIso)}`,
+      `DTEND:${fmtIcs(booking.endUtcIso)}`,
+      `SUMMARY:NTrip Demo Stay - ${booking.propertyName.en}`,
+      `DESCRIPTION:Ref ${booking.reference} (Demo only)`,
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `NTrip-${booking.reference}.ics`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   const handleRequestLock = async () => {
@@ -1091,6 +1292,13 @@ export function MyStayDetailPage() {
     }
   };
 
+  const nextRefundStep = (st: RefundStatus): RefundStatus | null => {
+    if (st === 'REQUESTED') return 'APPROVED';
+    if (st === 'APPROVED') return 'PROCESSING';
+    if (st === 'PROCESSING') return 'COMPLETED';
+    return null;
+  };
+
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-6">
       <Link to={lp('/my-bookings')} className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0066FF] hover:underline">
@@ -1103,7 +1311,7 @@ export function MyStayDetailPage() {
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="space-y-1">
             <div className="text-xs font-semibold text-[#0066FF] tabular-nums">
-              #{booking.reference} · {booking.status} · {booking.paymentStatus}
+              #{booking.reference} · {booking.lifecycleStatus ?? booking.status} · {booking.paymentLifecycleStatus ?? booking.paymentStatus}
             </div>
             <h1 className="text-2xl font-bold text-[#10233F]">{booking.propertyName[locale]}</h1>
             <div className="text-xs text-[#64748B] tabular-nums flex items-center gap-1.5">
@@ -1112,10 +1320,10 @@ export function MyStayDetailPage() {
             </div>
           </div>
           <div className="text-right tabular-nums">
-            <div className="text-xl font-bold text-[#10233F]">
-              {fmtPrice(booking.priceSnapshot.totalPayableVnd + booking.estimatedExtrasVnd)}
+            <div className="text-xl font-bold text-[#10233F]">{fmtPrice(fin.bookingTotalVnd)}</div>
+            <div className="text-[11px] text-[#64748B]">
+              {t('stay.paidLabel')}: {fmtPrice(fin.netPaidVnd)} · {t('v15.finOutstanding')}: {fmtPrice(fin.outstandingBalanceVnd)}
             </div>
-            <div className="text-[11px] text-[#64748B]">{t('stay.paidLabel')}: {fmtPrice(booking.paidAmountVnd)}</div>
           </div>
         </div>
 
@@ -1133,7 +1341,7 @@ export function MyStayDetailPage() {
           </div>
         </div>
 
-        {/* Lifecycle actions (Demo Digital Check-in / Out / Smart Lock) */}
+        {/* Lifecycle & Export Actions */}
         <div className="flex flex-wrap gap-2 pt-2">
           {booking.status === 'CONFIRMED' && (
             <button type="button" onClick={() => markBookingCheckedIn(booking.id)} className="rounded-xl bg-[#00B8A9] px-4 py-2 text-xs font-semibold text-white">
@@ -1145,21 +1353,28 @@ export function MyStayDetailPage() {
               {t('stay.digitalCheckOutCta')}
             </button>
           )}
-          <button
-            type="button"
-            onClick={handleRequestLock}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-4 py-2 text-xs font-semibold text-[#172B4D]"
-          >
+          {fin.outstandingBalanceVnd > 0 && booking.lifecycleStatus !== 'CANCELLED' && (
+            <button type="button" onClick={handlePayRemaining} className="rounded-xl bg-[#0066FF] px-4 py-2 text-xs font-semibold text-white">
+              {t('v15.payRemainingCta')} ({fmtPrice(fin.outstandingBalanceVnd)})
+            </button>
+          )}
+          <button type="button" onClick={handleRequestLock} className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3.5 py-2 text-xs font-semibold text-[#172B4D]">
             <KeyRound className="h-3.5 w-3.5 text-[#0066FF]" />
             {t('stay.smartLockDemoCta')}
           </button>
-          {booking.status !== 'CANCELLED' && booking.status !== 'COMPLETED' && (
+          <button type="button" onClick={handleDownloadTxt} className="rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-[#172B4D]">
+            {t('v15.downloadTxtCta')}
+          </button>
+          <button type="button" onClick={handleDownloadIcs} className="rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-[#172B4D]">
+            {t('v15.addToCalendarCta')}
+          </button>
+          <button type="button" onClick={() => navigate(lp(`/stays/${booking.propertySlug}`))} className="rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-[#172B4D]">
+            {t('v15.rebookCta')}
+          </button>
+          {canCancel && (
             <button
               type="button"
-              onClick={() => {
-                cancelFlexibleBooking(booking.id);
-                showToast(t('stay.cancelledToast'));
-              }}
+              onClick={() => setCancelQuote(previewCancellationQuote(booking.id))}
               className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-4 py-2 text-xs font-semibold text-[#B91C1C]"
             >
               {t('stay.cancelBookingCta')}
@@ -1169,22 +1384,149 @@ export function MyStayDetailPage() {
         {lockMsg && <p className="text-xs text-[#475569] bg-[#F1F5F9] rounded-lg px-3 py-2">{lockMsg}</p>}
       </div>
 
-      {/* Extend Stay Card */}
+      {/* Cancellation Quote Preview Modal */}
+      {cancelQuote && (
+        <div className="rounded-2xl border-2 border-[#DC2626]/40 bg-[#FEF2F2] p-5 space-y-3 text-xs">
+          <div className="font-bold text-sm text-[#991B1B]">{t('v15.cancelPreviewTitle')}</div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 tabular-nums text-[#7F1D1D]">
+            <div>{t('v15.finNetPaid')}: <strong>{fmtPrice(cancelQuote.amountPaidVnd)}</strong></div>
+            <div>{t('v15.cancelFeeLabel')}: <strong>{fmtPrice(cancelQuote.cancellationFeeVnd)}</strong></div>
+            <div>{t('v15.estRefundLabel')}: <strong>{fmtPrice(cancelQuote.estimatedRefundVnd)}</strong></div>
+            <div>{t('v15.finOutstanding')}: <strong>{fmtPrice(cancelQuote.remainingOutstandingVnd)}</strong></div>
+            <div className="col-span-2">{cancelQuote.refundMethod} · {cancelQuote.processingTimeLabel[locale]}</div>
+          </div>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                requestBookingCancellation(booking.id);
+                setCancelQuote(null);
+                showToast(t('stay.cancelledToast'));
+              }}
+              className="rounded-xl bg-[#DC2626] text-white px-4 py-2 font-semibold"
+            >
+              {t('v15.confirmCancelCta')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setCancelQuote(null)}
+              className="rounded-xl border border-[#CBD5E1] bg-white text-[#172B4D] px-4 py-2 font-semibold"
+            >
+              {t('common.close')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* V1.5 Single-Source-of-Truth Financial Ledger Summary */}
+      <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3">
+        <div className="flex items-center justify-between">
+          <h2 className="text-base font-bold text-[#10233F]">{t('v15.financialSummaryTitle')}</h2>
+          <span className="text-[11px] font-medium text-[#64748B]">{t('v15.demoLedgerNote')}</span>
+        </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3 text-xs tabular-nums">
+          <div className="rounded-xl bg-[#F8FAFC] p-3"><div className="text-[#64748B]">{t('v15.finOriginal')}</div><div className="font-bold text-[#10233F] mt-0.5">{fmtPrice(fin.originalConfirmedChargesVnd)}</div></div>
+          <div className="rounded-xl bg-[#F8FAFC] p-3"><div className="text-[#64748B]">{t('v15.finAdditional')}</div><div className="font-bold text-[#10233F] mt-0.5">{fmtPrice(fin.additionalChargesVnd)}</div></div>
+          <div className="rounded-xl bg-[#F8FAFC] p-3"><div className="text-[#64748B]">{t('v15.finExtensions')}</div><div className="font-bold text-[#10233F] mt-0.5">{fmtPrice(fin.extensionChargesVnd)}</div></div>
+          <div className="rounded-xl bg-[#F8FAFC] p-3"><div className="text-[#64748B]">{t('v15.finDiscounts')}</div><div className="font-bold text-[#15803D] mt-0.5">-{fmtPrice(fin.discountsVnd)}</div></div>
+          <div className="rounded-xl bg-[#F8FAFC] p-3"><div className="text-[#64748B]">{t('v15.finReversed')}</div><div className="font-bold text-[#B45309] mt-0.5">-{fmtPrice(fin.reversedChargesVnd)}</div></div>
+          <div className="rounded-xl bg-[#EFF6FF] p-3"><div className="text-[#1E40AF]">{t('v15.finTotal')}</div><div className="font-bold text-[#1E3A8A] mt-0.5">{fmtPrice(fin.bookingTotalVnd)}</div></div>
+          <div className="rounded-xl bg-[#F0FDF4] p-3"><div className="text-[#166534]">{t('v15.finNetPaid')}</div><div className="font-bold text-[#15803D] mt-0.5">{fmtPrice(fin.netPaidVnd)}</div></div>
+          <div className="rounded-xl bg-[#FEF2F2] p-3"><div className="text-[#991B1B]">{t('v15.finOutstanding')}</div><div className="font-bold text-[#B91C1C] mt-0.5">{fmtPrice(fin.outstandingBalanceVnd)}</div></div>
+          <div className="rounded-xl bg-[#FFFBEB] p-3"><div className="text-[#92400E]">{t('v15.finRefundPending')}</div><div className="font-bold text-[#B45309] mt-0.5">{fmtPrice(fin.refundsPendingVnd)}</div></div>
+          <div className="rounded-xl bg-[#F8FAFC] p-3"><div className="text-[#64748B]">{t('v15.finRefundCompleted')}</div><div className="font-bold text-[#10233F] mt-0.5">{fmtPrice(fin.refundsCompletedVnd)}</div></div>
+          <div className="rounded-xl bg-[#F8FAFC] p-3"><div className="text-[#64748B]">{t('v15.finCustomerCredit')}</div><div className="font-bold text-[#0066FF] mt-0.5">{fmtPrice(fin.customerCreditVnd)}</div></div>
+          <div className="rounded-xl bg-[#F1F5F9] p-3"><div className="text-[#475569]">{t('v15.finDepositSeparate')}</div><div className="font-bold text-[#334155] mt-0.5">{fmtPrice(fin.securityDepositHeldVnd)}</div></div>
+        </div>
+      </div>
+
+      {/* Refund Tracker (truthful REQUESTED -> APPROVED -> PROCESSING -> COMPLETED) */}
+      {(booking.refunds?.length ?? 0) > 0 && (
+        <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3">
+          <h2 className="text-base font-bold text-[#10233F]">{t('v15.refundTrackerTitle')}</h2>
+          <div className="space-y-2 text-xs">
+            {(booking.refunds ?? []).map((rf) => {
+              const nextSt = nextRefundStep(rf.status);
+              return (
+                <div key={rf.id} className="rounded-xl border border-[#E2E8F0] p-3 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div className="font-bold text-[#10233F] tabular-nums">
+                      {fmtPrice(rf.approvedAmountVnd)} · <span className="text-[#B45309]">{rf.status}</span>
+                    </div>
+                    <div className="text-[11px] text-[#64748B]">{rf.reason} · {rf.estimatedProcessingDays}</div>
+                  </div>
+                  {nextSt && (
+                    <button
+                      type="button"
+                      onClick={() => advanceRefundStatus(rf.id, nextSt)}
+                      className="rounded-lg bg-[#10233F] text-white px-3 py-1.5 font-semibold"
+                    >
+                      {t('v15.advanceRefundCta')}: → {nextSt}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Extend Stay & Early/Late Card */}
       {canExtend && (
         <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5 space-y-3">
           <h2 className="text-base font-bold text-[#10233F]">{t('stay.extendStayTitle')}</h2>
           <div className="flex flex-wrap items-center gap-2 text-xs">
-            <select value={extHours} onChange={(e) => setExtHours(Number(e.target.value))} className="h-9 rounded-xl border border-[#E2E8F0] bg-white px-3 tabular-nums">
-              {[1, 2, 3, 4, 6].map((h) => (
-                <option key={h} value={h}>+{h}h</option>
+            <select value={extMinutes} onChange={(e) => setExtMinutes(Number(e.target.value))} className="h-9 rounded-xl border border-[#E2E8F0] bg-white px-3 tabular-nums">
+              {[
+                { m: 30, label: '+30m' },
+                { m: 60, label: '+1h' },
+                { m: 120, label: '+2h' },
+                { m: 180, label: '+3h' },
+                { m: 360, label: '+6h' },
+                { m: 720, label: '+12h' },
+                { m: 1440, label: '+1d' },
+              ].map((opt) => (
+                <option key={opt.m} value={opt.m}>{opt.label}</option>
               ))}
             </select>
             <button type="button" onClick={handleExtend} className="h-9 px-4 rounded-xl bg-[#0066FF] text-white font-semibold">
               {t('stay.extendStayCta')}
             </button>
+            <button type="button" onClick={() => handleEarlyLate('early_checkin')} className="h-9 px-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-[#172B4D] font-semibold">
+              {t('v15.earlyCheckInLabel')} +1h
+            </button>
+            <button type="button" onClick={() => handleEarlyLate('late_checkout')} className="h-9 px-3 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-[#172B4D] font-semibold">
+              {t('v15.lateCheckoutLabel')} +1h
+            </button>
           </div>
           {extMsg && <p className="text-xs text-[#172B4D]">{extMsg}</p>}
+          {altRoomIds.length > 0 && prop && (
+            <div className="text-xs text-[#64748B]">
+              {t('v15.altRoomsAvailable')}:{' '}
+              {altRoomIds.map((rid) => prop.roomTypes.find((r) => r.id === rid)?.name[locale] ?? rid).join(', ')}
+            </div>
+          )}
         </div>
+      )}
+
+      {/* Audit History */}
+      {(booking.auditHistory?.length ?? 0) > 0 && (
+        <details className="bg-white rounded-2xl border border-[#E2E8F0] p-5">
+          <summary className="cursor-pointer text-base font-bold text-[#10233F]">
+            {t('v15.auditHistoryTitle')} ({booking.auditHistory?.length})
+          </summary>
+          <div className="mt-3 space-y-2 text-xs">
+            {(booking.auditHistory ?? []).map((ev) => (
+              <div key={ev.id} className="border-t border-[#F1F5F9] pt-2 flex flex-wrap justify-between gap-2">
+                <div>
+                  <span className="font-semibold text-[#10233F] uppercase mr-1.5">[{ev.category}]</span>
+                  <span>{ev.note}</span>
+                </div>
+                <span className="text-[11px] text-[#64748B] tabular-nums">{ev.timestamp.slice(0, 16).replace('T', ' ')} · {ev.actor}</span>
+              </div>
+            ))}
+          </div>
+        </details>
       )}
 
       {/* Stay Add-ons (independent single cancel + post-booking add) */}

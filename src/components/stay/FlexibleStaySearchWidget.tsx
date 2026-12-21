@@ -29,16 +29,20 @@ export function FlexibleStaySearchWidget() {
   const { t, lp } = useI18n();
 
   const quickActions = [
+    { to: '/stays/hourly?instant=1&dur=2', label: t('v15.qaCheckInNow'), icon: Zap },
+    { to: '/stays/hourly?dur=2', label: t('v15.qaStay2h'), icon: Clock },
+    { to: '/stays/hourly?dur=3', label: t('v15.qaStay3h'), icon: Clock },
+    { to: '/stays/overnight', label: t('v15.qaOvernight'), icon: Moon },
+    { to: '/stays/hourly?dur=24&mode=full_24h', label: t('v15.qaStay24h'), icon: Calendar },
+    { to: '/stays/long-stay?unit=weekly', label: t('v15.qaWeekly'), icon: CalendarDays },
+    { to: '/stays/long-stay?unit=monthly', label: t('v15.qaMonthly'), icon: Building2 },
     { to: '/stays/near-me', label: t('stay.qaNearMe'), icon: LocateFixed },
-    { to: '/stays/hourly?instant=1', label: t('stay.qaInstant'), icon: Zap },
     { to: '/stays/day-use', label: t('stay.qaMidday'), icon: Sun },
-    { to: '/stays/overnight', label: t('stay.qaTonight'), icon: Moon },
     { to: '/stays/staycation', label: t('stay.qaStaycation'), icon: Sparkles },
     { to: '/stays/deals', label: t('stay.qaDeals'), icon: Flame },
     { to: '/stays/collections/jacuzzi', label: t('stay.qaBathtub'), icon: Bath },
     { to: '/stays/collections/cinema', label: t('stay.qaCinema'), icon: Tv },
     { to: '/stays/collections/family', label: t('stay.qaEntireHome'), icon: Home },
-    { to: '/stays/long-stay', label: t('stay.qaLongStay'), icon: Building2 },
   ];
 
   return (

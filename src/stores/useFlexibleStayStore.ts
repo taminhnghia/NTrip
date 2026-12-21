@@ -19,12 +19,36 @@ import {
   validateFlexibleHoldForConfirm,
   type FlexConfirmErrorReason,
 } from '@/services/flexibleStayEngine';
+import {
+  appendLedgerEntry,
+  buildInitialLedgerForBooking,
+  computeBookingFinancialSummary,
+  derivePaymentStatus,
+  evaluateCancellationRefund,
+  settleRefundInLedger,
+  toIntVnd,
+} from '@/services/bookingFinancialEngine';
+import {
+  canCancelBooking,
+  canExtendBooking,
+  canSubmitVerifiedReview,
+  canTransitionBooking,
+  canTransitionRefund,
+  makeAuditEvent,
+  mapLegacyStatusToLifecycle,
+} from '@/services/bookingLifecycleService';
+import { calculateEarlyLateFee, resolveStayPolicy } from '@/services/stayPolicyService';
 import type {
   AvailabilityBlock,
+  BookingLifecycleStatus,
+  CancellationQuote,
   DemoBooking,
+  FinancialSummary,
   FlexibleStayBooking,
   FlexibleStayHold,
   PriceAlertRecord,
+  RefundRecord,
+  RefundStatus,
   RoomUnit,
   SmartLockAdapter,
   StayAddOnItem,
@@ -129,6 +153,47 @@ export interface FlexibleStayStoreState {
     additionalHours: number,
     legacyBookings?: DemoBooking[]
   ) => { ok: boolean; extraPriceVnd?: number; newEndLocalIso?: string; reason?: string };
+  extendFlexibleBookingV15: (
+    bookingId: string,
+    additionalMinutes: number,
+    idempotencyKey?: string,
+    legacyBookings?: DemoBooking[]
+  ) => {
+    ok: boolean;
+    extraPriceVnd?: number;
+    newEndLocalIso?: string;
+    reason?: string;
+    alternativeRoomTypeIds?: string[];
+  };
+  recordBalancePayment: (
+    bookingId: string,
+    amountVnd: number,
+    method: FlexibleStayBooking['paymentMethod'],
+    idempotencyKey: string
+  ) => { ok: boolean; reason?: string; summary?: FinancialSummary };
+  applyEarlyCheckInOrLateCheckout: (
+    bookingId: string,
+    kind: 'early_checkin' | 'late_checkout',
+    hours: number,
+    idempotencyKey: string,
+    legacyBookings?: DemoBooking[]
+  ) => { ok: boolean; feeVnd?: number; reason?: string };
+  previewCancellationQuote: (bookingId: string, nowMs?: number) => CancellationQuote | null;
+  requestBookingCancellation: (
+    bookingId: string,
+    idempotencyKey?: string,
+    nowMs?: number
+  ) => { ok: boolean; reason?: string; quote?: CancellationQuote; refundRecord?: RefundRecord };
+  advanceRefundStatus: (
+    refundId: string,
+    nextStatus: RefundStatus
+  ) => { ok: boolean; reason?: string };
+  transitionLifecycleStatus: (
+    bookingId: string,
+    nextStatus: BookingLifecycleStatus,
+    actor: string,
+    note: string
+  ) => { ok: boolean; reason?: string };
   cancelFlexibleBooking: (bookingId: string) => boolean;
   cancelSingleAddOn: (bookingId: string, addOnLineId: string) => boolean;
   addAddOnToExistingBooking: (bookingId: string, item: StayAddOnItem, quantity?: number) => boolean;
@@ -399,10 +464,14 @@ export const useFlexibleStayStore = create<FlexibleStayStoreState>()(
               ? 'DEPOSIT_PAID'
               : 'PAID';
 
+        const policySnapshot = resolveStayPolicy(prop, roomType.id, plan);
         const nowIso = new Date(nowMs).toISOString();
-        const booking: FlexibleStayBooking = {
-          id: `fbook-${nowMs}-${Math.random().toString(36).slice(2, 6)}`,
-          reference: makeRef('NTS'),
+        const bookingId = `fbook-${nowMs}-${Math.random().toString(36).slice(2, 6)}`;
+        const bookingRef = makeRef('NTS');
+
+        const baseBooking: FlexibleStayBooking = {
+          id: bookingId,
+          reference: bookingRef,
           idempotencyKey: input.idempotencyKey,
           checkoutIdentity: input.checkoutIdentity,
           holdId: hold.id,
@@ -432,7 +501,7 @@ export const useFlexibleStayStore = create<FlexibleStayStoreState>()(
           bookingForOther: input.bookingForOther,
           paymentMethod: input.paymentMethod,
           paymentStatus,
-          status: input.paymentMethod === 'DEMO_PAY_AT_PROPERTY' ? 'CONFIRMED' : 'CONFIRMED',
+          status: 'CONFIRMED',
           priceSnapshot: quote,
           addOns: addOnLines,
           paidAmountVnd,
@@ -453,6 +522,31 @@ export const useFlexibleStayStore = create<FlexibleStayStoreState>()(
           isDemoTransaction: true,
         };
 
+        const ledger = buildInitialLedgerForBooking(baseBooking);
+        const fin = computeBookingFinancialSummary(ledger);
+        const booking: FlexibleStayBooking = {
+          ...baseBooking,
+          ledger,
+          lifecycleStatus: 'CONFIRMED',
+          paymentLifecycleStatus: derivePaymentStatus(fin),
+          refunds: [],
+          auditHistory: [
+            makeAuditEvent({
+              bookingId,
+              category: 'booking',
+              fromStatus: 'HELD',
+              toStatus: 'CONFIRMED',
+              actor: 'customer',
+              note: `Confirmed via ${input.paymentMethod} (Demo)`,
+              timestamp: nowIso,
+            }),
+          ],
+          stayPolicySnapshot: policySnapshot,
+          monthlyPolicy: policySnapshot.monthlyPolicy,
+          remainingDueVnd: fin.outstandingBalanceVnd,
+          paidAmountVnd: fin.netPaidVnd,
+        };
+
         // Atomically convert hold so it can NEVER be reused!
         set((s) => ({
           flexHolds: s.flexHolds.map((h) => (h.id === hold.id ? { ...h, status: 'CONVERTED' } : h)),
@@ -463,12 +557,25 @@ export const useFlexibleStayStore = create<FlexibleStayStoreState>()(
       },
 
       extendFlexibleBooking: (bookingId, additionalHours, legacyBookings = []) => {
+        const res = get().extendFlexibleBookingV15(
+          bookingId,
+          Math.max(30, Math.round(additionalHours * 60)),
+          undefined,
+          legacyBookings
+        );
+        return { ok: res.ok, extraPriceVnd: res.extraPriceVnd, newEndLocalIso: res.newEndLocalIso, reason: res.reason };
+      },
+
+      extendFlexibleBookingV15: (bookingId, additionalMinutes, idempotencyKey, legacyBookings = []) => {
         const state = get();
         const booking = state.flexBookings.find((b) => b.id === bookingId);
         if (!booking) return { ok: false, reason: 'booking_not_found' };
-        if (booking.status === 'CANCELLED' || booking.status === 'COMPLETED') {
+        const life = booking.lifecycleStatus ?? mapLegacyStatusToLifecycle(booking.status);
+        if (!canExtendBooking(life)) {
           return { ok: false, reason: 'booking_not_active' };
         }
+        const safeMins = Math.max(30, Math.round(additionalMinutes));
+        const additionalHours = safeMins / 60;
         const allBlocks = buildAllActiveBlocks({
           baseBlocks: state.baseBlocks,
           flexBookings: state.flexBookings,
@@ -478,40 +585,456 @@ export const useFlexibleStayStore = create<FlexibleStayStoreState>()(
         });
         const check = checkStayExtension({ booking, additionalHours, units: state.roomUnits, allBlocks });
         if (!check.available) {
-          return { ok: false, reason: check.reason };
+          // Suggest alternative room types in the same property without auto-transferring
+          const prop = PROPERTIES.find((p) => p.id === booking.propertyId);
+          const currentEndMs = new Date(booking.endUtcIso).getTime();
+          const targetEndMs = currentEndMs + safeMins * 60000;
+          const altIds = (prop?.roomTypes ?? [])
+            .filter((r) => r.id !== booking.roomTypeId)
+            .filter((r) =>
+              findContinuouslyAvailableUnits({
+                propertyId: booking.propertyId,
+                roomTypeId: r.id,
+                startUtcMs: currentEndMs,
+                endUtcMs: targetEndMs,
+                requestedCount: booking.rooms,
+                units: state.roomUnits,
+                allBlocks,
+              }).available
+            )
+            .map((r) => r.id);
+          return { ok: false, reason: check.reason, alternativeRoomTypeIds: altIds };
         }
+
+        const nowIso = new Date().toISOString();
+        const extKey = idempotencyKey || `ext-${booking.id}-${check.newEndUtcMs}`;
+        set((s) => ({
+          flexBookings: s.flexBookings.map((b) => {
+            if (b.id !== bookingId) return b;
+            const currentLedger = b.ledger ?? buildInitialLedgerForBooking(b);
+            const app = appendLedgerEntry(currentLedger, {
+              bookingId: b.id,
+              entryType: 'EXTENSION_CHARGE',
+              amountVnd: toIntVnd(check.extraPriceVnd),
+              source: 'extension',
+              referenceId: extKey,
+              idempotencyKey: extKey,
+              description: `Stay extension (+${safeMins}m until ${check.newEndLocalIso})`,
+              createdAt: nowIso,
+            });
+            const fin = computeBookingFinancialSummary(app.ledger);
+            return {
+              ...b,
+              endUtcIso: new Date(check.newEndUtcMs).toISOString(),
+              endLocalIso: check.newEndLocalIso,
+              ledger: app.ledger,
+              remainingDueVnd: fin.outstandingBalanceVnd,
+              paidAmountVnd: fin.netPaidVnd,
+              paymentLifecycleStatus: derivePaymentStatus(fin, b.paymentLifecycleStatus),
+              auditHistory: [
+                makeAuditEvent({
+                  bookingId: b.id,
+                  category: 'modification',
+                  fromStatus: b.endLocalIso,
+                  toStatus: check.newEndLocalIso,
+                  actor: 'customer',
+                  note: `Extended stay by ${safeMins} minutes (+${toIntVnd(check.extraPriceVnd).toLocaleString('en-US')}₫)`,
+                  timestamp: nowIso,
+                }),
+                ...(b.auditHistory ?? []),
+              ],
+              updatedAt: nowIso,
+            };
+          }),
+        }));
+        return { ok: true, extraPriceVnd: toIntVnd(check.extraPriceVnd), newEndLocalIso: check.newEndLocalIso };
+      },
+
+      recordBalancePayment: (bookingId, amountVnd, method, idempotencyKey) => {
+        const booking = get().flexBookings.find((b) => b.id === bookingId);
+        if (!booking) return { ok: false, reason: 'booking_not_found' };
+        const amt = toIntVnd(amountVnd);
+        if (amt <= 0) return { ok: false, reason: 'invalid_amount' };
+
+        const currentLedger = booking.ledger ?? buildInitialLedgerForBooking(booking);
+        if (currentLedger.some((e) => e.idempotencyKey === idempotencyKey)) {
+          return { ok: false, reason: 'duplicate_payment', summary: computeBookingFinancialSummary(currentLedger) };
+        }
+
+        const nowIso = new Date().toISOString();
+        const app = appendLedgerEntry(currentLedger, {
+          bookingId,
+          entryType: 'PAYMENT',
+          amountVnd: amt,
+          source: 'payment',
+          referenceId: method,
+          idempotencyKey,
+          description: `Demo balance payment (${method})`,
+          createdAt: nowIso,
+        });
+        const fin = computeBookingFinancialSummary(app.ledger);
+        const payLife = derivePaymentStatus(fin);
+
         set((s) => ({
           flexBookings: s.flexBookings.map((b) =>
             b.id === bookingId
               ? {
                   ...b,
-                  endUtcIso: new Date(check.newEndUtcMs).toISOString(),
-                  endLocalIso: check.newEndLocalIso,
-                  remainingDueVnd: b.remainingDueVnd + check.extraPriceVnd,
-                  updatedAt: new Date().toISOString(),
+                  ledger: app.ledger,
+                  paidAmountVnd: fin.netPaidVnd,
+                  remainingDueVnd: fin.outstandingBalanceVnd,
+                  paymentLifecycleStatus: payLife,
+                  paymentStatus: fin.outstandingBalanceVnd === 0 ? 'PAID' : 'DEPOSIT_PAID',
+                  auditHistory: [
+                    makeAuditEvent({
+                      bookingId,
+                      category: 'payment',
+                      fromStatus: b.paymentLifecycleStatus,
+                      toStatus: payLife,
+                      actor: 'customer',
+                      note: `Recorded demo payment of ${amt.toLocaleString('en-US')}₫ (${method})`,
+                      timestamp: nowIso,
+                    }),
+                    ...(b.auditHistory ?? []),
+                  ],
+                  updatedAt: nowIso,
                 }
               : b
           ),
         }));
-        return { ok: true, extraPriceVnd: check.extraPriceVnd, newEndLocalIso: check.newEndLocalIso };
+        return { ok: true, summary: fin };
+      },
+
+      applyEarlyCheckInOrLateCheckout: (bookingId, kind, hours, idempotencyKey, legacyBookings = []) => {
+        const state = get();
+        const booking = state.flexBookings.find((b) => b.id === bookingId);
+        if (!booking) return { ok: false, reason: 'booking_not_found' };
+        const life = booking.lifecycleStatus ?? mapLegacyStatusToLifecycle(booking.status);
+        if (!canExtendBooking(life)) return { ok: false, reason: 'booking_not_active' };
+
+        const prop = PROPERTIES.find((p) => p.id === booking.propertyId);
+        if (!prop) return { ok: false, reason: 'property_not_found' };
+        const policy = booking.stayPolicySnapshot ?? resolveStayPolicy(prop, booking.roomTypeId);
+        const rule = kind === 'early_checkin' ? policy.earlyCheckInPolicy : policy.lateCheckoutPolicy;
+        const room = prop.roomTypes.find((r) => r.id === booking.roomTypeId) ?? prop.roomTypes[0];
+        const feeVnd = calculateEarlyLateFee(rule, hours, room?.basePriceVnd ?? prop.basePriceVnd);
+
+        const allBlocks = buildAllActiveBlocks({
+          baseBlocks: state.baseBlocks,
+          flexBookings: state.flexBookings,
+          flexHolds: state.flexHolds,
+          legacyBookings,
+          units: state.roomUnits,
+        }).filter((blk) => blk.refId !== booking.reference);
+
+        const currentStart = new Date(booking.startUtcIso).getTime();
+        const currentEnd = new Date(booking.endUtcIso).getTime();
+        const candidateStart = kind === 'early_checkin' ? currentStart - hours * 3600000 : currentEnd;
+        const candidateEnd = kind === 'early_checkin' ? currentStart : currentEnd + hours * 3600000;
+
+        for (const unitId of booking.roomUnitIds) {
+          const unit = state.roomUnits.find((u) => u.id === unitId);
+          if (!unit) return { ok: false, reason: 'unit_not_found' };
+          const avail = findContinuouslyAvailableUnits({
+            propertyId: booking.propertyId,
+            roomTypeId: booking.roomTypeId,
+            startUtcMs: candidateStart,
+            endUtcMs: candidateEnd,
+            requestedCount: 1,
+            units: [unit],
+            allBlocks,
+          });
+          if (!avail.available) return { ok: false, reason: 'slot_unavailable' };
+        }
+
+        const nowIso = new Date().toISOString();
+        set((s) => ({
+          flexBookings: s.flexBookings.map((b) => {
+            if (b.id !== bookingId) return b;
+            const currentLedger = b.ledger ?? buildInitialLedgerForBooking(b);
+            const app = appendLedgerEntry(currentLedger, {
+              bookingId,
+              entryType: kind === 'early_checkin' ? 'EARLY_CHECKIN' : 'LATE_CHECKOUT',
+              amountVnd: feeVnd,
+              source: 'early_late',
+              referenceId: idempotencyKey,
+              idempotencyKey,
+              description:
+                kind === 'early_checkin'
+                  ? `Early check-in (+${hours}h)`
+                  : `Late checkout (+${hours}h)`,
+              createdAt: nowIso,
+            });
+            const fin = computeBookingFinancialSummary(app.ledger);
+            return {
+              ...b,
+              startUtcIso: kind === 'early_checkin' ? new Date(candidateStart).toISOString() : b.startUtcIso,
+              startLocalIso: kind === 'early_checkin' ? utcMsToLocalParts(candidateStart).isoLocal : b.startLocalIso,
+              endUtcIso: kind === 'late_checkout' ? new Date(candidateEnd).toISOString() : b.endUtcIso,
+              endLocalIso: kind === 'late_checkout' ? utcMsToLocalParts(candidateEnd).isoLocal : b.endLocalIso,
+              earlyCheckInHours: kind === 'early_checkin' ? (b.earlyCheckInHours ?? 0) + hours : b.earlyCheckInHours,
+              lateCheckoutHours: kind === 'late_checkout' ? (b.lateCheckoutHours ?? 0) + hours : b.lateCheckoutHours,
+              ledger: app.ledger,
+              paidAmountVnd: fin.netPaidVnd,
+              remainingDueVnd: fin.outstandingBalanceVnd,
+              paymentLifecycleStatus: derivePaymentStatus(fin, b.paymentLifecycleStatus),
+              auditHistory: [
+                makeAuditEvent({
+                  bookingId,
+                  category: 'modification',
+                  actor: 'customer',
+                  note: `${kind === 'early_checkin' ? 'Early check-in' : 'Late checkout'} +${hours}h (${feeVnd.toLocaleString('en-US')}₫)`,
+                  timestamp: nowIso,
+                }),
+                ...(b.auditHistory ?? []),
+              ],
+              updatedAt: nowIso,
+            };
+          }),
+        }));
+        return { ok: true, feeVnd };
+      },
+
+      previewCancellationQuote: (bookingId, nowMs = Date.now()) => {
+        const booking = get().flexBookings.find((b) => b.id === bookingId);
+        if (!booking) return null;
+        const ledger = booking.ledger ?? buildInitialLedgerForBooking(booking);
+        const fin = computeBookingFinancialSummary(ledger);
+        const hoursUntilStart = (new Date(booking.startUtcIso).getTime() - nowMs) / 3600000;
+        return evaluateCancellationRefund({
+          policy: booking.cancellationPolicy,
+          chargeAmountVnd: fin.bookingTotalVnd,
+          collectedAmountVnd: fin.netPaidVnd,
+          hoursUntilStart,
+          refundMethod: `${booking.paymentMethod} (Demo)`,
+        });
+      },
+
+      requestBookingCancellation: (bookingId, idempotencyKey, nowMs = Date.now()) => {
+        const booking = get().flexBookings.find((b) => b.id === bookingId);
+        if (!booking) return { ok: false, reason: 'booking_not_found' };
+        const life = booking.lifecycleStatus ?? mapLegacyStatusToLifecycle(booking.status);
+        if (!canCancelBooking(life)) return { ok: false, reason: 'invalid_transition' };
+
+        const nowIso = new Date(nowMs).toISOString();
+        const currentLedger = booking.ledger ?? buildInitialLedgerForBooking(booking);
+        const finBefore = computeBookingFinancialSummary(currentLedger);
+        const hoursUntilStart = (new Date(booking.startUtcIso).getTime() - nowMs) / 3600000;
+        const quote = evaluateCancellationRefund({
+          policy: booking.cancellationPolicy,
+          chargeAmountVnd: finBefore.bookingTotalVnd,
+          collectedAmountVnd: finBefore.netPaidVnd,
+          hoursUntilStart,
+          refundMethod: `${booking.paymentMethod} (Demo)`,
+        });
+
+        let nextLedger = currentLedger;
+        // Reverse remaining refundable booking charges and apply cancellation fee (if any)
+        if (finBefore.bookingTotalVnd > 0) {
+          nextLedger = appendLedgerEntry(nextLedger, {
+            bookingId,
+            entryType: 'REVERSED_CHARGE',
+            amountVnd: finBefore.bookingTotalVnd,
+            source: 'cancellation',
+            referenceId: booking.reference,
+            idempotencyKey: `${idempotencyKey || `cancel-${bookingId}`}-rev`,
+            description: 'Cancelled booking charge reversal',
+            createdAt: nowIso,
+          }).ledger;
+        }
+        if (quote.cancellationFeeVnd > 0) {
+          nextLedger = appendLedgerEntry(nextLedger, {
+            bookingId,
+            entryType: 'CANCELLATION_FEE',
+            amountVnd: quote.cancellationFeeVnd,
+            source: 'cancellation',
+            referenceId: booking.reference,
+            idempotencyKey: `${idempotencyKey || `cancel-${bookingId}`}-fee`,
+            description: 'Cancellation policy fee',
+            createdAt: nowIso,
+          }).ledger;
+        }
+
+        let refundRecord: RefundRecord | undefined;
+        if (quote.estimatedRefundVnd > 0) {
+          const refId = `ref-${nowMs}-${Math.random().toString(36).slice(2, 6)}`;
+          refundRecord = {
+            id: refId,
+            bookingId,
+            idempotencyKey: `${idempotencyKey || `cancel-${bookingId}`}-ref`,
+            sourceType: 'booking',
+            sourceRefId: booking.id,
+            requestedAmountVnd: quote.estimatedRefundVnd,
+            approvedAmountVnd: quote.estimatedRefundVnd,
+            cancellationFeeVnd: quote.cancellationFeeVnd,
+            status: 'REQUESTED',
+            method: quote.refundMethod,
+            estimatedProcessingDays: '3–5 business days (Demo)',
+            reason: 'Customer requested booking cancellation',
+            createdAt: nowIso,
+            updatedAt: nowIso,
+            isDemoSimulation: true,
+          };
+          nextLedger = appendLedgerEntry(nextLedger, {
+            bookingId,
+            entryType: 'REFUND_REQUEST',
+            amountVnd: quote.estimatedRefundVnd,
+            source: 'refund',
+            referenceId: refId,
+            idempotencyKey: refundRecord.idempotencyKey,
+            description: 'Pending booking cancellation refund (Demo)',
+            status: 'PENDING',
+            createdAt: nowIso,
+          }).ledger;
+        }
+
+        const finAfter = computeBookingFinancialSummary(nextLedger);
+        const payLife = derivePaymentStatus(finAfter);
+
+        set((s) => ({
+          flexBookings: s.flexBookings.map((b) =>
+            b.id === bookingId
+              ? {
+                  ...b,
+                  status: refundRecord ? 'REFUNDING' : 'CANCELLED',
+                  lifecycleStatus: 'CANCELLED',
+                  paymentLifecycleStatus: payLife,
+                  paymentStatus: refundRecord ? 'DEPOSIT_PAID' : b.paymentStatus,
+                  ledger: nextLedger,
+                  refunds: refundRecord ? [refundRecord, ...(b.refunds ?? [])] : (b.refunds ?? []),
+                  paidAmountVnd: finAfter.netPaidVnd,
+                  remainingDueVnd: finAfter.outstandingBalanceVnd,
+                  auditHistory: [
+                    makeAuditEvent({
+                      bookingId,
+                      category: 'booking',
+                      fromStatus: life,
+                      toStatus: 'CANCELLED',
+                      actor: 'customer',
+                      note: refundRecord
+                        ? `Booking cancelled; demo refund ${refundRecord.requestedAmountVnd.toLocaleString('en-US')}₫ REQUESTED (not yet completed).`
+                        : 'Booking cancelled; no refundable balance.',
+                      timestamp: nowIso,
+                    }),
+                    ...(b.auditHistory ?? []),
+                  ],
+                  updatedAt: nowIso,
+                }
+              : b
+          ),
+        }));
+
+        return { ok: true, quote, refundRecord };
+      },
+
+      advanceRefundStatus: (refundId, nextStatus) => {
+        const booking = get().flexBookings.find((b) => (b.refunds ?? []).some((r) => r.id === refundId));
+        if (!booking) return { ok: false, reason: 'refund_not_found' };
+        const refund = (booking.refunds ?? []).find((r) => r.id === refundId)!;
+        if (!canTransitionRefund(refund.status, nextStatus)) {
+          return { ok: false, reason: 'invalid_refund_transition' };
+        }
+
+        const nowIso = new Date().toISOString();
+        let nextLedger = booking.ledger ?? buildInitialLedgerForBooking(booking);
+        if (nextStatus === 'COMPLETED') {
+          const settled = settleRefundInLedger(nextLedger, refund, nowIso);
+          if (!settled.ok) return { ok: false, reason: settled.reason };
+          nextLedger = settled.ledger;
+        }
+        const fin = computeBookingFinancialSummary(nextLedger);
+        const payLife = derivePaymentStatus(fin);
+
+        set((s) => ({
+          flexBookings: s.flexBookings.map((b) => {
+            if (b.id !== booking.id) return b;
+            const nextRefunds = (b.refunds ?? []).map((r) =>
+              r.id === refundId
+                ? {
+                    ...r,
+                    status: nextStatus,
+                    updatedAt: nowIso,
+                    completedAt: nextStatus === 'COMPLETED' ? nowIso : r.completedAt,
+                  }
+                : r
+            );
+            const nextAddOns =
+              nextStatus === 'COMPLETED' && refund.sourceType === 'addon'
+                ? b.addOns.map((a) => (a.id === refund.sourceRefId ? { ...a, bookingStatus: 'REFUNDED' as const } : a))
+                : b.addOns;
+            return {
+              ...b,
+              ledger: nextLedger,
+              refunds: nextRefunds,
+              addOns: nextAddOns,
+              paidAmountVnd: fin.netPaidVnd,
+              remainingDueVnd: fin.outstandingBalanceVnd,
+              paymentLifecycleStatus: payLife,
+              paymentStatus: payLife === 'REFUNDED' ? 'REFUNDED' : b.paymentStatus,
+              status: b.lifecycleStatus === 'CANCELLED' && payLife !== 'REFUND_PENDING' ? 'CANCELLED' : b.status,
+              auditHistory: [
+                makeAuditEvent({
+                  bookingId: b.id,
+                  category: 'refund',
+                  fromStatus: refund.status,
+                  toStatus: nextStatus,
+                  actor: 'demo-processor',
+                  note: `Demo refund ${refundId}: ${refund.status} → ${nextStatus}`,
+                  timestamp: nowIso,
+                }),
+                ...(b.auditHistory ?? []),
+              ],
+              updatedAt: nowIso,
+            };
+          }),
+        }));
+        return { ok: true };
+      },
+
+      transitionLifecycleStatus: (bookingId, nextStatus, actor, note) => {
+        const booking = get().flexBookings.find((b) => b.id === bookingId);
+        if (!booking) return { ok: false, reason: 'booking_not_found' };
+        const current = booking.lifecycleStatus ?? mapLegacyStatusToLifecycle(booking.status);
+        if (!canTransitionBooking(current, nextStatus)) {
+          return { ok: false, reason: 'invalid_transition' };
+        }
+        const nowIso = new Date().toISOString();
+        set((s) => ({
+          flexBookings: s.flexBookings.map((b) =>
+            b.id === bookingId
+              ? {
+                  ...b,
+                  lifecycleStatus: nextStatus,
+                  status:
+                    nextStatus === 'CHECKED_IN' || nextStatus === 'IN_HOUSE'
+                      ? 'CHECKED_IN'
+                      : nextStatus === 'COMPLETED' || nextStatus === 'CHECKED_OUT'
+                        ? 'COMPLETED'
+                        : nextStatus === 'CANCELLED' || nextStatus === 'EXPIRED' || nextStatus === 'NO_SHOW'
+                          ? 'CANCELLED'
+                          : b.status,
+                  auditHistory: [
+                    makeAuditEvent({
+                      bookingId,
+                      category: 'booking',
+                      fromStatus: current,
+                      toStatus: nextStatus,
+                      actor,
+                      note,
+                      timestamp: nowIso,
+                    }),
+                    ...(b.auditHistory ?? []),
+                  ],
+                  updatedAt: nowIso,
+                }
+              : b
+          ),
+        }));
+        return { ok: true };
       },
 
       cancelFlexibleBooking: (bookingId) => {
-        const exists = get().flexBookings.find((b) => b.id === bookingId);
-        if (!exists || exists.status === 'CANCELLED') return false;
-        set((s) => ({
-          flexBookings: s.flexBookings.map((b) =>
-            b.id === bookingId
-              ? {
-                  ...b,
-                  status: 'CANCELLED',
-                  paymentStatus: b.paidAmountVnd > 0 ? 'REFUNDED' : b.paymentStatus,
-                  updatedAt: new Date().toISOString(),
-                }
-              : b
-          ),
-        }));
-        return true;
+        return get().requestBookingCancellation(bookingId).ok;
       },
 
       cancelSingleAddOn: (bookingId, addOnLineId) => {
@@ -519,7 +1042,70 @@ export const useFlexibleStayStore = create<FlexibleStayStoreState>()(
         if (!target) return false;
         const line = target.addOns.find((l) => l.id === addOnLineId);
         if (!line || line.bookingStatus === 'CANCELLED' || line.bookingStatus === 'REFUNDED') return false;
-        const refund = line.cancellationPolicy === 'non_refundable' ? 0 : line.totalVnd;
+
+        const nowMs = Date.now();
+        const nowIso = new Date(nowMs).toISOString();
+        const currentLedger = target.ledger ?? buildInitialLedgerForBooking(target);
+        const finBefore = computeBookingFinancialSummary(currentLedger);
+        const isRefundablePolicy = line.cancellationPolicy !== 'non_refundable';
+
+        // Reverse the add-on charge in ledger so bookingTotal drops cleanly
+        let nextLedger = currentLedger;
+        if (isRefundablePolicy) {
+          nextLedger = appendLedgerEntry(nextLedger, {
+            bookingId,
+            entryType: 'REVERSED_CHARGE',
+            amountVnd: toIntVnd(line.totalVnd),
+            source: 'cancellation',
+            referenceId: line.id,
+            idempotencyKey: `addon-rev-${line.id}`,
+            description: `Reversed cancelled add-on: ${line.title.en || line.title.vi}`,
+            createdAt: nowIso,
+          }).ledger;
+        }
+
+        const finMid = computeBookingFinancialSummary(nextLedger);
+        // Refund ONLY if the customer actually overpaid relative to the new booking total!
+        // Example A: unpaid add-on (paid 500k, new total 600k) -> customerCredit = 0 -> refund = 0!
+        // Example B: paid add-on (paid 600k, new total 500k) -> customerCredit = 100k -> pending refund = 100k!
+        const refundableNow = isRefundablePolicy ? Math.min(toIntVnd(line.totalVnd), finMid.customerCreditVnd) : 0;
+
+        let refundRecord: RefundRecord | undefined;
+        if (refundableNow > 0) {
+          const refId = `ref-addon-${nowMs}-${Math.random().toString(36).slice(2, 6)}`;
+          refundRecord = {
+            id: refId,
+            bookingId,
+            idempotencyKey: `addon-ref-${line.id}`,
+            sourceType: 'addon',
+            sourceRefId: line.id,
+            requestedAmountVnd: refundableNow,
+            approvedAmountVnd: refundableNow,
+            cancellationFeeVnd: Math.max(0, toIntVnd(line.totalVnd) - refundableNow),
+            status: 'REQUESTED',
+            method: `${target.paymentMethod} (Demo)`,
+            estimatedProcessingDays: '1–3 business days (Demo)',
+            reason: `Cancelled add-on: ${line.title.en || line.title.vi}`,
+            createdAt: nowIso,
+            updatedAt: nowIso,
+            isDemoSimulation: true,
+          };
+          nextLedger = appendLedgerEntry(nextLedger, {
+            bookingId,
+            entryType: 'REFUND_REQUEST',
+            amountVnd: refundableNow,
+            source: 'refund',
+            referenceId: refId,
+            idempotencyKey: refundRecord.idempotencyKey,
+            description: `Pending add-on refund: ${line.title.en || line.title.vi} (Demo)`,
+            status: 'PENDING',
+            createdAt: nowIso,
+          }).ledger;
+        }
+
+        const finAfter = computeBookingFinancialSummary(nextLedger);
+        const payLife = derivePaymentStatus(finAfter, target.paymentLifecycleStatus);
+
         set((s) => ({
           flexBookings: s.flexBookings.map((b) => {
             if (b.id !== bookingId) return b;
@@ -527,15 +1113,40 @@ export const useFlexibleStayStore = create<FlexibleStayStoreState>()(
               l.id === addOnLineId
                 ? {
                     ...l,
-                    bookingStatus: refund > 0 ? ('REFUNDED' as const) : ('CANCELLED' as const),
-                    refundableAmountVnd: refund,
+                    bookingStatus: 'CANCELLED' as const,
+                    refundableAmountVnd: refundableNow,
                   }
                 : l
             );
             const activeExtras = nextAddOns
               .filter((x) => x.bookingStatus !== 'CANCELLED' && x.bookingStatus !== 'REFUNDED')
               .reduce((sum, x) => sum + x.totalVnd, 0);
-            return { ...b, addOns: nextAddOns, estimatedExtrasVnd: activeExtras, updatedAt: new Date().toISOString() };
+            return {
+              ...b,
+              addOns: nextAddOns,
+              estimatedExtrasVnd: activeExtras,
+              ledger: nextLedger,
+              refunds: refundRecord ? [refundRecord, ...(b.refunds ?? [])] : (b.refunds ?? []),
+              paidAmountVnd: finAfter.netPaidVnd,
+              remainingDueVnd: finAfter.outstandingBalanceVnd,
+              paymentLifecycleStatus: payLife,
+              auditHistory: [
+                makeAuditEvent({
+                  bookingId,
+                  category: 'addon',
+                  fromStatus: line.bookingStatus,
+                  toStatus: 'CANCELLED',
+                  actor: 'customer',
+                  note:
+                    refundableNow > 0
+                      ? `Cancelled add-on (paid ${finBefore.netPaidVnd.toLocaleString('en-US')}₫); pending refund ${refundableNow.toLocaleString('en-US')}₫ REQUESTED.`
+                      : 'Cancelled add-on; reduced outstanding balance (no refund required).',
+                  timestamp: nowIso,
+                }),
+                ...(b.auditHistory ?? []),
+              ],
+              updatedAt: nowIso,
+            };
           }),
         }));
         return true;
@@ -544,8 +1155,9 @@ export const useFlexibleStayStore = create<FlexibleStayStoreState>()(
       addAddOnToExistingBooking: (bookingId, item, quantity = 1) => {
         const target = get().flexBookings.find((b) => b.id === bookingId);
         if (!target || target.status === 'CANCELLED') return false;
+        const nowIso = new Date().toISOString();
         const line: StayBookingAddOnLine = {
-          id: `aoline-post-${Date.now()}`,
+          id: `aoline-post-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
           addOnId: item.id,
           supplierId: item.supplierId,
           supplierName: item.supplierName,
@@ -553,55 +1165,106 @@ export const useFlexibleStayStore = create<FlexibleStayStoreState>()(
           serviceTime: item.serviceTime || '14:00',
           unitLabel: item.unitLabel,
           quantity: Math.max(1, quantity),
-          unitPriceVnd: item.priceVnd,
-          totalVnd: item.priceVnd * Math.max(1, quantity),
+          unitPriceVnd: toIntVnd(item.priceVnd),
+          totalVnd: toIntVnd(item.priceVnd) * Math.max(1, quantity),
           confirmationMode: item.confirmationMode,
           bookingStatus: item.confirmationMode === 'SUPPLIER_CONFIRMATION' ? 'PENDING_CONFIRMATION' : 'CONFIRMED',
           cancellationPolicy: item.cancellationPolicy,
           refundableAmountVnd: 0,
         };
         set((s) => ({
-          flexBookings: s.flexBookings.map((b) =>
-            b.id === bookingId
-              ? {
-                  ...b,
-                  addOns: [...b.addOns, line],
-                  remainingDueVnd: b.remainingDueVnd + line.totalVnd,
-                  estimatedExtrasVnd: b.estimatedExtrasVnd + line.totalVnd,
-                  updatedAt: new Date().toISOString(),
-                }
-              : b
-          ),
+          flexBookings: s.flexBookings.map((b) => {
+            if (b.id !== bookingId) return b;
+            const currentLedger = b.ledger ?? buildInitialLedgerForBooking(b);
+            const app = appendLedgerEntry(currentLedger, {
+              bookingId,
+              entryType: 'ADD_ON',
+              amountVnd: line.totalVnd,
+              source: 'addon',
+              referenceId: line.id,
+              idempotencyKey: `post-addon-${line.id}`,
+              description: `Added service: ${line.title.en || line.title.vi} x${line.quantity}`,
+              createdAt: nowIso,
+            });
+            const fin = computeBookingFinancialSummary(app.ledger);
+            return {
+              ...b,
+              addOns: [...b.addOns, line],
+              ledger: app.ledger,
+              paidAmountVnd: fin.netPaidVnd,
+              remainingDueVnd: fin.outstandingBalanceVnd,
+              paymentLifecycleStatus: derivePaymentStatus(fin, b.paymentLifecycleStatus),
+              estimatedExtrasVnd: b.estimatedExtrasVnd + line.totalVnd,
+              auditHistory: [
+                makeAuditEvent({
+                  bookingId,
+                  category: 'addon',
+                  toStatus: line.bookingStatus,
+                  actor: 'customer',
+                  note: `Added service ${line.title.en || line.title.vi} (+${line.totalVnd.toLocaleString('en-US')}₫)`,
+                  timestamp: nowIso,
+                }),
+                ...(b.auditHistory ?? []),
+              ],
+              updatedAt: nowIso,
+            };
+          }),
         }));
         return true;
       },
 
       markBookingCheckedIn: (bookingId) =>
         set((s) => ({
-          flexBookings: s.flexBookings.map((b) =>
-            b.id === bookingId
-              ? {
-                  ...b,
-                  status: 'CHECKED_IN',
-                  digitalCheckIn: { ...b.digitalCheckIn, checkedInOnline: true, checkedInAt: new Date().toISOString() },
-                  updatedAt: new Date().toISOString(),
-                }
-              : b
-          ),
+          flexBookings: s.flexBookings.map((b) => {
+            if (b.id !== bookingId) return b;
+            const nowIso = new Date().toISOString();
+            return {
+              ...b,
+              status: 'CHECKED_IN',
+              lifecycleStatus: 'CHECKED_IN',
+              digitalCheckIn: { ...b.digitalCheckIn, checkedInOnline: true, checkedInAt: nowIso },
+              auditHistory: [
+                makeAuditEvent({
+                  bookingId,
+                  category: 'booking',
+                  fromStatus: b.lifecycleStatus ?? b.status,
+                  toStatus: 'CHECKED_IN',
+                  actor: 'customer',
+                  note: 'Online check-in completed (Demo)',
+                  timestamp: nowIso,
+                }),
+                ...(b.auditHistory ?? []),
+              ],
+              updatedAt: nowIso,
+            };
+          }),
         })),
 
       markBookingCompleted: (bookingId) =>
         set((s) => ({
-          flexBookings: s.flexBookings.map((b) =>
-            b.id === bookingId
-              ? {
-                  ...b,
-                  status: 'COMPLETED',
-                  digitalCheckIn: { ...b.digitalCheckIn, checkedOutOnline: true, checkedOutAt: new Date().toISOString() },
-                  updatedAt: new Date().toISOString(),
-                }
-              : b
-          ),
+          flexBookings: s.flexBookings.map((b) => {
+            if (b.id !== bookingId) return b;
+            const nowIso = new Date().toISOString();
+            return {
+              ...b,
+              status: 'COMPLETED',
+              lifecycleStatus: 'COMPLETED',
+              digitalCheckIn: { ...b.digitalCheckIn, checkedOutOnline: true, checkedOutAt: nowIso },
+              auditHistory: [
+                makeAuditEvent({
+                  bookingId,
+                  category: 'booking',
+                  fromStatus: b.lifecycleStatus ?? b.status,
+                  toStatus: 'COMPLETED',
+                  actor: 'customer',
+                  note: 'Stay completed; eligible for Verified Stay review.',
+                  timestamp: nowIso,
+                }),
+                ...(b.auditHistory ?? []),
+              ],
+              updatedAt: nowIso,
+            };
+          }),
         })),
 
       addSupportRequest: (bookingId, kind, note) =>
@@ -650,7 +1313,8 @@ export const useFlexibleStayStore = create<FlexibleStayStoreState>()(
       submitVerifiedReview: (input) => {
         const booking = get().flexBookings.find((b) => b.id === input.bookingId);
         // Verified Stay badge ONLY granted for genuinely COMPLETED bookings!
-        if (!booking || booking.status !== 'COMPLETED') {
+        const life = booking ? (booking.lifecycleStatus ?? mapLegacyStatusToLifecycle(booking.status)) : null;
+        if (!booking || !life || !canSubmitVerifiedReview(life)) {
           return { ok: false, reason: 'booking_not_completed' };
         }
         const scores = [
@@ -695,7 +1359,36 @@ export const useFlexibleStayStore = create<FlexibleStayStoreState>()(
     }),
     {
       name: 'ntrip-flexible-stay-v1',
-      version: 1,
+      version: 2,
+      migrate: (persistedState: unknown, fromVersion: number) => {
+        const raw = (persistedState as Partial<FlexibleStayStoreState>) ?? {};
+        if (fromVersion < 2 && Array.isArray(raw.flexBookings)) {
+          const migratedBookings = raw.flexBookings.map((b) => {
+            if (b.ledger && b.lifecycleStatus && b.paymentLifecycleStatus) return b;
+            const ledger = b.ledger ?? buildInitialLedgerForBooking(b);
+            const fin = computeBookingFinancialSummary(ledger);
+            return {
+              ...b,
+              ledger,
+              lifecycleStatus: b.lifecycleStatus ?? mapLegacyStatusToLifecycle(b.status),
+              paymentLifecycleStatus: b.paymentLifecycleStatus ?? derivePaymentStatus(fin),
+              refunds: b.refunds ?? [],
+              auditHistory: b.auditHistory ?? [
+                makeAuditEvent({
+                  bookingId: b.id,
+                  category: 'policy',
+                  toStatus: b.status,
+                  actor: 'migration-v2',
+                  note: 'Migrated legacy booking to V1.5 financial ledger without re-charging.',
+                }),
+              ],
+              monthlyPolicy: b.monthlyPolicy ?? 'calendar_month',
+            };
+          });
+          return { ...raw, flexBookings: migratedBookings };
+        }
+        return raw;
+      },
       partialize: (s) => ({
         staySearch: s.staySearch,
         flexHolds: s.flexHolds,
@@ -708,6 +1401,45 @@ export const useFlexibleStayStore = create<FlexibleStayStoreState>()(
     }
   )
 );
+
+/** Single-source-of-truth financial summary selector for any booking */
+export function getBookingFinancials(booking: FlexibleStayBooking): FinancialSummary {
+  const ledger = booking.ledger ?? buildInitialLedgerForBooking(booking);
+  return computeBookingFinancialSummary(ledger);
+}
+
+/** Browser-only cross-tab synchronization (same-device tabs only; NOT cross-device locking) */
+if (typeof window !== 'undefined') {
+  try {
+    let isApplyingRemote = false;
+    const channel =
+      typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('ntrip-flex-sync-v15') : null;
+    const applyRemote = () => {
+      if (isApplyingRemote) return;
+      isApplyingRemote = true;
+      try {
+        useFlexibleStayStore.persist.rehydrate();
+      } finally {
+        setTimeout(() => {
+          isApplyingRemote = false;
+        }, 0);
+      }
+    };
+    channel?.addEventListener('message', (ev) => {
+      if (ev.data?.type === 'REHYDRATE') applyRemote();
+    });
+    window.addEventListener('storage', (ev) => {
+      if (ev.key === 'ntrip-flexible-stay-v1') applyRemote();
+    });
+    useFlexibleStayStore.subscribe(() => {
+      if (!isApplyingRemote) {
+        channel?.postMessage({ type: 'REHYDRATE', ts: Date.now() });
+      }
+    });
+  } catch {
+    // Gracefully skip if BroadcastChannel is blocked by privacy settings
+  }
+}
 
 /** Helper for building UTC interval from StaySearchState */
 export function resolveStayWindowUtc(search: StaySearchState): { startUtcMs: number; endUtcMs: number } {

@@ -270,6 +270,16 @@ export interface FlexibleStayBooking {
   createdAt: string;
   updatedAt: string;
   isDemoTransaction: true;
+  // Phase 04C (V1.5) — Single source of truth financial ledger, lifecycle & policy
+  ledger?: import('./smartStay').LedgerEntry[];
+  lifecycleStatus?: import('./smartStay').BookingLifecycleStatus;
+  paymentLifecycleStatus?: import('./smartStay').BookingPaymentStatus;
+  refunds?: import('./smartStay').RefundRecord[];
+  auditHistory?: import('./smartStay').AuditTransitionEvent[];
+  stayPolicySnapshot?: import('./smartStay').StayPolicy;
+  monthlyPolicy?: import('./smartStay').MonthlyPolicyType;
+  earlyCheckInHours?: number;
+  lateCheckoutHours?: number;
 }
 
 export interface ExperienceCollectionItem {

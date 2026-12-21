@@ -674,3 +674,185 @@ export function computeDefaultHourlyWindow(dateIso: string, startTime: string, d
     crossesMidnight: utcMsToLocalParts(startUtcMs).date !== utcMsToLocalParts(endUtcMs).date,
   };
 }
+
+export interface StayQueryChip {
+  key: 'mode' | 'destination' | 'district' | 'duration' | 'startTime' | 'budget' | 'guests' | 'amenity' | 'service' | 'instant';
+  label: string;
+  value: string;
+}
+
+export interface AIStayParsedFilterV15 extends AIStayParsedFilter {
+  smartMode: 'instant' | 'hourly' | 'day_use' | 'overnight' | 'daily' | 'full_24h' | 'weekly' | 'monthly' | 'custom';
+  adults: number;
+  children: number;
+  weeks?: number;
+  months?: number;
+  district?: string;
+  requestedServices: string[];
+  chips: StayQueryChip[];
+  needsClarification: boolean;
+  clarificationOptions: string[];
+}
+
+/**
+ * Rule-based V1.5 natural-language query parser grounded strictly in NTrip data.
+ * Parses Vietnamese & English queries into editable filter chips and asks for clarification when ambiguous.
+ */
+export function parseStayNaturalQueryV15(rawQuery: string): AIStayParsedFilterV15 {
+  const base = parseStayNaturalQuery(rawQuery);
+  const q = rawQuery.toLowerCase();
+
+  let smartMode: AIStayParsedFilterV15['smartMode'] =
+    base.mode === 'hourly'
+      ? 'hourly'
+      : base.mode === 'day_use'
+        ? 'day_use'
+        : base.mode === 'overnight'
+          ? 'overnight'
+          : base.mode === 'long_stay'
+            ? 'weekly'
+            : 'daily';
+  let weeks: number | undefined;
+  let months: number | undefined;
+  let startTime = base.startTime;
+  let durationHours = base.durationHours;
+  let destinationSlug = base.destinationSlug;
+  let district: string | undefined;
+  const amenities = [...base.amenities];
+  const requestedServices: string[] = [];
+
+  if (q.includes('nhận ngay') || q.includes('nhận phòng ngay') || q.includes('instant')) {
+    smartMode = 'instant';
+  }
+  if (q.includes('24 giờ') || q.includes('24h') || q.includes('trọn 24')) {
+    smartMode = 'full_24h';
+    durationHours = 24;
+  }
+
+  const weekMatch = q.match(/(\d+)\s*(tuần|tuan|week)/i);
+  if (weekMatch) {
+    smartMode = 'weekly';
+    weeks = Math.max(1, Math.min(12, Number(weekMatch[1])));
+  }
+
+  const monthMatch = q.match(/(\d+)\s*(tháng|thang|month)/i);
+  if (monthMatch) {
+    smartMode = 'monthly';
+    months = Math.max(1, Math.min(12, Number(monthMatch[1])));
+  }
+
+  // Specific hour like "6 giờ sáng" or "22h"
+  const explicitClockMatch = q.match(/(\d{1,2})\s*(?:giờ|gio|h)\s*(sáng|sang|trưa|trua|chiều|chieu|tối|toi|đêm|dem)/i);
+  if (explicitClockMatch) {
+    let hr = Number(explicitClockMatch[1]);
+    const period = explicitClockMatch[2].toLowerCase();
+    if ((period.startsWith('chi') || period.startsWith('t') || period.startsWith('đ')) && hr < 12) hr += 12;
+    if (period.startsWith('tr') && hr < 11) hr += 12;
+    hr = Math.max(0, Math.min(23, hr));
+    startTime = `${String(hr).padStart(2, '0')}:00`;
+    // Do not confuse "6 giờ sáng" with a 6-hour duration if duration wasn't stated separately
+    if (smartMode === 'hourly' && durationHours === Number(explicitClockMatch[1])) {
+      durationHours = 3;
+    }
+  }
+
+  // District extraction
+  const districtMatch = q.match(/quận\s*(\d+|bình thạnh|tân bình|phú nhuận|gò vấp|thủ đức)/i);
+  if (districtMatch) {
+    district = `Quận ${districtMatch[1]}`;
+    if (!destinationSlug) destinationSlug = 'tp-hcm';
+  }
+  if (!destinationSlug && (q.includes('sân bay') || q.includes('tân sơn nhất'))) {
+    destinationSlug = 'tp-hcm';
+  }
+
+  // Amenities
+  if ((q.includes('bồn tắm') || q.includes('jacuzzi') || q.includes('bathtub')) && !amenities.includes('bathtub')) {
+    amenities.push('bathtub');
+  }
+  if ((q.includes('có bếp') || q.includes('bếp') || q.includes('kitchen')) && !amenities.includes('kitchen')) {
+    amenities.push('kitchen');
+  }
+  if ((q.includes('khóa thông minh') || q.includes('smart lock') || q.includes('tự nhận')) && !amenities.includes('smart_lock')) {
+    amenities.push('smart_lock');
+  }
+
+  // Services
+  if (q.includes('đưa đón') || q.includes('airport transfer')) requestedServices.push('airport_transfer');
+  if (q.includes('thuê xe máy') || q.includes('motorbike')) requestedServices.push('motorbike_rental');
+  if (q.includes('thuê xe') && !requestedServices.includes('motorbike_rental')) requestedServices.push('vehicle_rental');
+  if (q.includes('bữa sáng') || q.includes('breakfast')) requestedServices.push('breakfast');
+  if (q.includes('spa') || q.includes('massage')) requestedServices.push('spa');
+
+  // Split adults / children
+  const adultMatch = q.match(/(\d+)\s*(người lớn|nguoi lon|adult)/i);
+  const childMatch = q.match(/(\d+)\s*(trẻ em|tre em|bé|be|child)/i);
+  const adults = adultMatch ? Math.max(1, Math.min(16, Number(adultMatch[1]))) : base.guests ?? 2;
+  const children = childMatch ? Math.max(0, Math.min(10, Number(childMatch[1]))) : 0;
+
+  // Editable chips
+  const chips: StayQueryChip[] = [{ key: 'mode', label: 'Chế độ', value: smartMode }];
+  if (destinationSlug) chips.push({ key: 'destination', label: 'Khu vực', value: destinationSlug });
+  if (district) chips.push({ key: 'district', label: 'Quận', value: district });
+  if (durationHours && smartMode === 'hourly') chips.push({ key: 'duration', label: 'Thời lượng', value: `${durationHours}h` });
+  if (weeks) chips.push({ key: 'duration', label: 'Thời lượng', value: `${weeks} tuần` });
+  if (months) chips.push({ key: 'duration', label: 'Thời lượng', value: `${months} tháng` });
+  if (startTime) chips.push({ key: 'startTime', label: 'Giờ nhận', value: startTime });
+  if (base.maxBudgetVnd) {
+    chips.push({
+      key: 'budget',
+      label: q.includes('một tháng') || q.includes('/tháng') ? 'Ngân sách/tháng' : 'Ngân sách',
+      value: `≤ ${base.maxBudgetVnd.toLocaleString('en-US')}₫`,
+    });
+  }
+  chips.push({
+    key: 'guests',
+    label: 'Khách',
+    value: children > 0 ? `${adults} NL, ${children} TE` : `${adults} NL`,
+  });
+  for (const a of amenities) chips.push({ key: 'amenity', label: 'Tiện nghi', value: a });
+  for (const s of requestedServices) chips.push({ key: 'service', label: 'Dịch vụ', value: s });
+  if (smartMode === 'instant' || base.instantReady) chips.push({ key: 'instant', label: 'Sẵn sàng', value: 'Nhận ngay' });
+
+  const trimmed = rawQuery.trim();
+  const isAmbiguous =
+    trimmed.length > 0 &&
+    !destinationSlug &&
+    !base.maxBudgetVnd &&
+    !durationHours &&
+    !weeks &&
+    !months &&
+    requestedServices.length === 0 &&
+    amenities.length === 0;
+
+  return {
+    ...base,
+    mode:
+      smartMode === 'hourly' || smartMode === 'instant'
+        ? 'hourly'
+        : smartMode === 'day_use'
+          ? 'day_use'
+          : smartMode === 'overnight'
+            ? 'overnight'
+            : smartMode === 'weekly' || smartMode === 'monthly'
+              ? 'long_stay'
+              : 'daily',
+    smartMode,
+    destinationSlug,
+    startTime,
+    durationHours,
+    adults,
+    children,
+    weeks,
+    months,
+    district,
+    amenities,
+    requestedServices,
+    chips,
+    needsClarification: isAmbiguous,
+    clarificationOptions: isAmbiguous
+      ? ['Theo giờ (3h)', 'Qua đêm (20:00–12:00)', 'Trọn 24 giờ', 'Nhận phòng ngay']
+      : [],
+  };
+}
+

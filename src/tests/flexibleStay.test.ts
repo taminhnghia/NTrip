@@ -439,11 +439,13 @@ test('08. Store lifecycle: expired hold, idempotency replay, payment failure rel
   });
   assert.equal(earlyRev.ok, false);
 
-  // Cancel single add-on preserves room booking
+  // Cancel single add-on preserves room booking and creates truthful pending refund (V1.5)
   assert.equal(useFlexibleStayStore.getState().cancelSingleAddOn(bk.id, bk.addOns[0].id), true);
   const afterAddonCancel = useFlexibleStayStore.getState().flexBookings.find((b) => b.id === bk.id)!;
   assert.equal(afterAddonCancel.status, 'CONFIRMED');
-  assert.equal(afterAddonCancel.addOns[0].bookingStatus, 'REFUNDED');
+  assert.equal(afterAddonCancel.addOns[0].bookingStatus, 'CANCELLED');
+  assert.equal(afterAddonCancel.paymentLifecycleStatus, 'REFUND_PENDING');
+  assert.equal(afterAddonCancel.refunds?.[0]?.status, 'REQUESTED');
 
   // Complete stay -> review succeeds with Verified Stay badge
   useFlexibleStayStore.getState().markBookingCompleted(bk.id);

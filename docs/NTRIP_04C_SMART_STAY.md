@@ -1,0 +1,13 @@
+# NTrip Phase 04C — Smart Stay, Dynamic Pricing & Booking Integrity (V1.5.0)
+
+## Scope
+NTrip V1.5.0 upgrades the customer-facing flexible-stay platform (standalone `VITE_APP_MODE=DEMO`, zero paid APIs required) while preserving all V1.0–V1.3.1 features and data (105 properties, 315 room types, 30 destinations, 15 collections, 30 guides, 12 Reels, 6 creators, Customer Marketplace, Travel DNA, Navi AI, Trip Planner, Creator Studio, Wishlist, Compare, 4 locales, 4 currencies).
+
+## Key Capabilities Added
+- **Smart Stay Modes & Policy Inheritance** (`src/types/smartStay.ts`, `src/services/stayPolicyService.ts`): 9 modes (`instant`, `hourly`, `day_use`, `overnight`, `daily`, `full_24h`, `weekly`, `monthly`, `custom`) with `platform → property → room → ratePlan` policy inheritance, leap-year calendar-month math (`addCalendarMonthsSafe`), `resolveMonthlyEndDate` (`calendar_month`, `fixed_30`, `fixed_28`, `custom_days`), strict window validation, instant availability codes (`AVAILABLE_NOW`, `READY_15M`, `READY_30M`, `READY_60M`, `CLEANING`, `AVAILABLE_SOON`, `SOLD_OUT`, `OUT_OF_SERVICE`), and 6 early check-in / late checkout pricing types.
+- **Dynamic Pricing & Best Price Engine** (`src/services/dynamicPricingEngine.ts`): deterministic integer-VND engine (`PRICING_ENGINE_VERSION = '1.5.0'`) with non-stacking holiday/weekend rules, peak-hour surcharges, member/promo anti-stacking, single tax pass, zero-negative floor, and continuously-free-verified saver package recommendations.
+- **Immutable Financial Ledger & Lifecycle State Machines** (`src/services/bookingFinancialEngine.ts`, `src/services/bookingLifecycleService.ts`): single-source-of-truth `FinancialSummary`, idempotent ledger entries, separate security deposit tracking, guarded booking/payment/refund state machines, truthful pending refunds (`REQUESTED → APPROVED → PROCESSING → COMPLETED`), and audit history.
+- **UI & Version Footer**: upgraded `RoomTimeline24h` (`12h/24h/48h/7d/Monthly` + clickable free slots), `FlexibleStaySearchWidget` quick actions, `StayBookingWidget`, `FlexibleStaysPage` (V1.5 Vietnamese NLP parser with editable chips & clarification prompts, smart filters, sorting), `MyStayDetailPage` (12-card financial summary, cancel quote preview, refund tracker, balance payment, early/late, `.txt`/`.ics` export, audit log), `PropertyServicesSection`, and dynamic footer version (`NTrip V1.5`).
+
+## DEMO Mode Honesty
+All payments, refunds, ledger entries, cross-tab sync (`BroadcastChannel`), QR codes, and smart-lock access windows are simulated locally in the browser. Cross-device double-booking prevention and real bank/door-lock integrations require a backend (see `docs/NTRIP_PRO_INTEGRATION.md`).

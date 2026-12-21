@@ -10,11 +10,18 @@ import {
   localToUtcMs,
   utcMsToLocalParts,
 } from '@/services/flexibleStayEngine';
+import {
+  calculateEarlyLateFee,
+  computeInstantAvailabilityStatus,
+  resolveMonthlyEndDate,
+  resolveStayPolicy,
+} from '@/services/stayPolicyService';
+import { calculateDynamicPrice, evaluateBestPriceRecommendations } from '@/services/dynamicPricingEngine';
 import { useFlexibleStayStore } from '@/stores/useFlexibleStayStore';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { useI18n } from '@/hooks/useI18n';
 import { RoomTimeline24h } from './RoomTimeline24h';
-import type { FlexibleStayBooking, Property, StayAddOnItem, StayBookingMode } from '@/types';
+import type { FlexibleStayBooking, Property, SmartStayMode, StayAddOnItem, StayBookingMode } from '@/types';
 
 const MODE_LABEL_KEY: Record<StayBookingMode, string> = {
   hourly: 'stay.modeHourly',
@@ -87,6 +94,22 @@ export function StayBookingWidget({
   );
   const activePlan = ratePlans.find((rp) => rp.id === selectedRatePlanId) ?? ratePlans[0];
 
+  const [earlyHours, setEarlyHours] = useState(0);
+  const [lateHours, setLateHours] = useState(0);
+  const [longStayUnit, setLongStayUnit] = useState<'weekly' | 'monthly'>('weekly');
+  const [full24hFlag, setFull24hFlag] = useState(false);
+
+  const stayPolicy = useMemo(
+    () => resolveStayPolicy(property, roomTypeId, activePlan),
+    [property, roomTypeId, activePlan]
+  );
+
+  const effectiveSmartMode: SmartStayMode = useMemo(() => {
+    if (full24hFlag && mode === 'daily') return 'full_24h';
+    if (mode === 'long_stay') return longStayUnit === 'monthly' ? 'monthly' : 'weekly';
+    return mode;
+  }, [mode, full24hFlag, longStayUnit]);
+
   const { startUtcMs, endUtcMs } = useMemo(() => {
     if (mode === 'hourly') {
       const s = localToUtcMs(date, startTime);
@@ -94,7 +117,7 @@ export function StayBookingWidget({
       return { startUtcMs: s, endUtcMs: s + hrs * 3600000 };
     }
     if (mode === 'day_use') {
-      const s = localToUtcMs(date, '10:00');
+      const s = localToUtcMs(date, stayPolicy.dayUseStart || '10:00');
       return { startUtcMs: s, endUtcMs: s + 6 * 3600000 };
     }
     if (mode === 'overnight') {
@@ -102,12 +125,23 @@ export function StayBookingWidget({
       return { startUtcMs: s, endUtcMs: s + 12 * 3600000 };
     }
     if (mode === 'long_stay') {
+      if (longStayUnit === 'monthly') {
+        const endDate = resolveMonthlyEndDate(date, 1, stayPolicy.monthlyPolicy);
+        return {
+          startUtcMs: localToUtcMs(date, property.checkInTime || '14:00'),
+          endUtcMs: localToUtcMs(endDate, property.checkOutTime || '12:00'),
+        };
+      }
       const s = localToUtcMs(date, '14:00');
       return { startUtcMs: s, endUtcMs: s + 7 * 24 * 3600000 - 2 * 3600000 };
     }
+    if (full24hFlag) {
+      const s = localToUtcMs(date, startTime || property.checkInTime || '14:00');
+      return { startUtcMs: s, endUtcMs: s + 24 * 3600000 };
+    }
     const s = localToUtcMs(date, property.checkInTime || '14:00');
     return { startUtcMs: s, endUtcMs: s + 22 * 3600000 };
-  }, [mode, date, startTime, durationHours, activePlan, property.checkInTime]);
+  }, [mode, date, startTime, durationHours, activePlan, property.checkInTime, property.checkOutTime, longStayUnit, full24hFlag, stayPolicy]);
 
   const allBlocks = useMemo(
     () =>
@@ -136,6 +170,18 @@ export function StayBookingWidget({
     [property.id, roomTypeId, startUtcMs, endUtcMs, rooms, roomUnits, allBlocks]
   );
 
+  const instantStatus = useMemo(
+    () =>
+      computeInstantAvailabilityStatus({
+        propertyId: property.id,
+        roomTypeId,
+        units: roomUnits,
+        allBlocks,
+        minDurationHours: mode === 'hourly' ? durationHours : 2,
+      }),
+    [property.id, roomTypeId, roomUnits, allBlocks, mode, durationHours]
+  );
+
   const quote = useMemo(
     () =>
       calculateFlexibleStayQuote({
@@ -153,6 +199,45 @@ export function StayBookingWidget({
       }),
     [property, roomTypeId, mode, activePlan, startUtcMs, endUtcMs, rooms, adults, children, roomUnits, allBlocks]
   );
+
+  const dynamicSummary = useMemo(
+    () =>
+      calculateDynamicPrice({
+        property,
+        roomTypeId,
+        mode: effectiveSmartMode,
+        startUtcMs,
+        endUtcMs,
+        rooms,
+        adults,
+        children,
+        policy: stayPolicy,
+      }),
+    [property, roomTypeId, effectiveSmartMode, startUtcMs, endUtcMs, rooms, adults, children, stayPolicy]
+  );
+
+  const bestPrice = useMemo(
+    () =>
+      evaluateBestPriceRecommendations({
+        property,
+        roomTypeId,
+        selectedMode: effectiveSmartMode,
+        startUtcMs,
+        endUtcMs,
+        rooms,
+        adults,
+        children,
+        units: roomUnits,
+        allBlocks,
+        policy: stayPolicy,
+      }),
+    [property, roomTypeId, effectiveSmartMode, startUtcMs, endUtcMs, rooms, adults, children, roomUnits, allBlocks, stayPolicy]
+  );
+
+  const roomBaseDaily = property.roomTypes.find((r) => r.id === roomTypeId)?.basePriceVnd ?? property.basePriceVnd;
+  const earlyLateFeeVnd =
+    calculateEarlyLateFee(stayPolicy.earlyCheckInPolicy, earlyHours, roomBaseDaily) +
+    calculateEarlyLateFee(stayPolicy.lateCheckoutPolicy, lateHours, roomBaseDaily);
 
   const firstUnit = useMemo(
     () => roomUnits.find((u) => u.propertyId === property.id && u.roomTypeId === roomTypeId),
@@ -266,34 +351,48 @@ export function StayBookingWidget({
   }
 
   return (
-    <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6 space-y-5">
+    <section id="flex-stay-widget" className="scroll-mt-24 rounded-2xl border border-[#E2E8F0] bg-white p-5 sm:p-6 space-y-5">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
         <div>
           <h2 className="text-lg font-bold text-[#10233F]">{t('stay.flexWidgetTitle')}</h2>
           <p className="text-xs text-[#64748B]">{t('stay.flexWidgetSubtitle')}</p>
         </div>
-        <Link
-          to={lp(`/stays/${property.slug}/rooms/${roomTypeId}`)}
-          className="text-xs font-semibold text-[#0066FF] hover:underline whitespace-nowrap"
-        >
-          {t('stay.viewRoomDetail')}
-        </Link>
+        <div className="flex items-center gap-3 text-xs">
+          <span
+            className={`font-semibold px-2.5 py-1 rounded-lg ${
+              instantStatus.code === 'AVAILABLE_NOW'
+                ? 'bg-[#DCFCE7] text-[#15803D]'
+                : instantStatus.available
+                  ? 'bg-[#FEF3C7] text-[#B45309]'
+                  : 'bg-[#FEE2E2] text-[#B91C1C]'
+            }`}
+          >
+            {t(`v15.inst_${instantStatus.code}`)}
+          </span>
+          <Link
+            to={lp(`/stays/${property.slug}/rooms/${roomTypeId}`)}
+            className="font-semibold text-[#0066FF] hover:underline whitespace-nowrap"
+          >
+            {t('stay.viewRoomDetail')}
+          </Link>
+        </div>
       </div>
 
-      {/* Mode Tabs (only modes supported by this property) */}
-      <div className="flex flex-wrap gap-1.5">
+      {/* Mode Tabs (only modes supported by this property + V1.5 24h/Monthly toggles) */}
+      <div className="flex flex-wrap items-center gap-1.5">
         {supportedModes.map((m) => (
           <button
             key={m}
             type="button"
             onClick={() => {
               setMode(m);
+              setFull24hFlag(false);
               setSelectedRatePlanId('');
               setActiveHoldId(null);
               setErrorMsg(null);
             }}
             className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors ${
-              mode === m
+              mode === m && !full24hFlag
                 ? 'bg-[#0066FF] text-white border-[#0066FF]'
                 : 'bg-[#F6F8FC] text-[#172B4D] border-[#E2E8F0] hover:border-[#0066FF]'
             }`}
@@ -301,6 +400,40 @@ export function StayBookingWidget({
             {t(MODE_LABEL_KEY[m])}
           </button>
         ))}
+        <button
+          type="button"
+          onClick={() => {
+            setMode('daily');
+            setFull24hFlag(true);
+            setSelectedRatePlanId('');
+            setActiveHoldId(null);
+          }}
+          className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition-colors ${
+            full24hFlag && mode === 'daily'
+              ? 'bg-[#0066FF] text-white border-[#0066FF]'
+              : 'bg-[#F6F8FC] text-[#172B4D] border-[#E2E8F0] hover:border-[#0066FF]'
+          }`}
+        >
+          {t('v15.modeFull24h')}
+        </button>
+        {mode === 'long_stay' && (
+          <div className="inline-flex rounded-xl border border-[#E2E8F0] overflow-hidden text-xs font-semibold ml-1">
+            <button
+              type="button"
+              onClick={() => setLongStayUnit('weekly')}
+              className={`px-3 py-1.5 ${longStayUnit === 'weekly' ? 'bg-[#10233F] text-white' : 'bg-white text-[#475569]'}`}
+            >
+              {t('v15.qaWeekly')}
+            </button>
+            <button
+              type="button"
+              onClick={() => setLongStayUnit('monthly')}
+              className={`px-3 py-1.5 ${longStayUnit === 'monthly' ? 'bg-[#10233F] text-white' : 'bg-white text-[#475569]'}`}
+            >
+              {t('v15.qaMonthly')}
+            </button>
+          </div>
+        )}
       </div>
 
       {/* Controls */}
@@ -399,31 +532,103 @@ export function StayBookingWidget({
         </span>
       </div>
 
-      {/* Smart package suggestion (ONLY shown when extended window is genuinely free!) */}
-      {quote.smartSuggestion && (
-        <div className="rounded-xl border border-[#00B8A9]/40 bg-[#F0FDFA] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div className="flex items-start gap-2 text-xs text-[#115E59]">
-            <Sparkles className="h-4 w-4 shrink-0 mt-0.5 text-[#00B8A9]" />
-            <span>
-              {t('stay.smartSavingTip')} <strong>+{quote.smartSuggestion.addedHours}h</strong> ·{' '}
-              <strong className="tabular-nums">-{fmtPrice(quote.smartSuggestion.savingsVnd)}</strong> ({quote.smartSuggestion.suggestedLabel[locale]})
-            </span>
+      {/* Smart package suggestion & V1.5 Best Price Recommendations (never auto-changes window!) */}
+      {(quote.smartSuggestion || bestPrice.recommendations.length > 0) && (
+        <div className="space-y-2">
+          <div className="text-xs font-bold text-[#10233F] flex items-center gap-1.5">
+            <Sparkles className="h-4 w-4 text-[#00B8A9]" />
+            <span>{t('v15.bestPriceTitle')}</span>
           </div>
-          <button
-            type="button"
-            onClick={() => {
-              setDurationHours(6);
-              setSelectedRatePlanId(quote.smartSuggestion!.suggestedRatePlanId);
-              setActiveHoldId(null);
-            }}
-            className="rounded-lg bg-[#00B8A9] px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap shrink-0"
-          >
-            {t('stay.applySmartPack')}
-          </button>
+          {quote.smartSuggestion && (
+            <div className="rounded-xl border border-[#00B8A9]/40 bg-[#F0FDFA] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="text-xs text-[#115E59] space-y-0.5">
+                <div className="font-semibold">
+                  {t('stay.smartSavingTip')} <strong>+{quote.smartSuggestion.addedHours}h</strong> ·{' '}
+                  <strong className="tabular-nums">-{fmtPrice(quote.smartSuggestion.savingsVnd)}</strong> ({quote.smartSuggestion.suggestedLabel[locale]})
+                </div>
+                <div className="text-[11px] text-[#0F766E]">{t('v15.bestPriceNoAutoChange')}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setDurationHours(6);
+                  setSelectedRatePlanId(quote.smartSuggestion!.suggestedRatePlanId);
+                  setActiveHoldId(null);
+                }}
+                className="rounded-lg bg-[#00B8A9] px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap shrink-0"
+              >
+                {t('v15.chooseSaverPackCta')}
+              </button>
+            </div>
+          )}
+          {!quote.smartSuggestion && bestPrice.recommendations.slice(0, 2).map((rec) => (
+            <div key={rec.id} className="rounded-xl border border-[#00B8A9]/35 bg-[#F0FDFA] p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="text-xs text-[#115E59] space-y-0.5">
+                <div className="font-semibold">
+                  {rec.label[locale]} · <span className="line-through text-[#64748B] tabular-nums">{fmtPrice(rec.originalPriceVnd)}</span>{' '}
+                  <strong className="tabular-nums">{fmtPrice(rec.recommendedPriceVnd)}</strong>{' '}
+                  <span className="text-[#15803D] tabular-nums">(-{fmtPrice(rec.savingsVnd)})</span>
+                </div>
+                <div className="text-[11px] text-[#0F766E]">{rec.conditions[locale]}</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode(rec.mappedLegacyMode);
+                  setFull24hFlag(rec.mode === 'full_24h');
+                  if (rec.mappedLegacyMode === 'hourly') setDurationHours(rec.durationHours);
+                  setActiveHoldId(null);
+                }}
+                className="rounded-lg bg-[#00B8A9] px-3 py-1.5 text-xs font-semibold text-white whitespace-nowrap shrink-0"
+              >
+                {t('v15.chooseSaverPackCta')}
+              </button>
+            </div>
+          ))}
         </div>
       )}
 
-      {/* Optional 24h unit timeline */}
+      {/* Optional Early Check-in & Late Checkout (V1.5 Policy Engine) */}
+      {(stayPolicy.earlyCheckInPolicy.enabled || stayPolicy.lateCheckoutPolicy.enabled) && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          {stayPolicy.earlyCheckInPolicy.enabled && (
+            <label className="flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2">
+              <span className="text-[#475569] font-medium">{t('v15.earlyCheckInLabel')}</span>
+              <select
+                value={earlyHours}
+                onChange={(e) => setEarlyHours(Number(e.target.value))}
+                className="h-8 rounded-lg border border-[#E2E8F0] bg-white px-2 tabular-nums"
+              >
+                <option value={0}>{t('v15.noneOption')}</option>
+                {[1, 2, 3, 4].map((h) => (
+                  <option key={h} value={h}>
+                    +{h}h ({fmtPrice(calculateEarlyLateFee(stayPolicy.earlyCheckInPolicy, h, roomBaseDaily))})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {stayPolicy.lateCheckoutPolicy.enabled && (
+            <label className="flex items-center justify-between gap-2 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2">
+              <span className="text-[#475569] font-medium">{t('v15.lateCheckoutLabel')}</span>
+              <select
+                value={lateHours}
+                onChange={(e) => setLateHours(Number(e.target.value))}
+                className="h-8 rounded-lg border border-[#E2E8F0] bg-white px-2 tabular-nums"
+              >
+                <option value={0}>{t('v15.noneOption')}</option>
+                {[1, 2, 3, 4].map((h) => (
+                  <option key={h} value={h}>
+                    +{h}h ({fmtPrice(calculateEarlyLateFee(stayPolicy.lateCheckoutPolicy, h, roomBaseDaily))})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+        </div>
+      )}
+
+      {/* Interactive Room Unit Timeline (12h / 24h / 48h / 7d / Monthly) */}
       {firstUnit && (
         <div className="space-y-2">
           <button
@@ -434,7 +639,19 @@ export function StayBookingWidget({
             {showTimeline ? t('stay.hideTimeline') : t('stay.showTimeline')}
           </button>
           {showTimeline && (
-            <RoomTimeline24h unitCode={firstUnit.unitCode} dateIso={date} slots={timelineSlots} />
+            <RoomTimeline24h
+              unitCode={firstUnit.unitCode}
+              unitId={firstUnit.id}
+              dateIso={date}
+              slots={timelineSlots}
+              allBlocks={allBlocks}
+              onSelectFreeSlot={(dIso, tm) => {
+                setDate(dIso);
+                setStartTime(tm);
+                if (mode !== 'hourly') setMode('hourly');
+                setActiveHoldId(null);
+              }}
+            />
           )}
         </div>
       )}
@@ -463,18 +680,31 @@ export function StayBookingWidget({
         </div>
       </div>
 
-      {/* Price breakdown */}
+      {/* Price breakdown & Policy Disclosure */}
       <div className="border-t border-[#E2E8F0] pt-4 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div className="text-xs text-[#64748B] space-y-1 tabular-nums">
           <div>{t('stay.roomBaseLabel')}: <span className="text-[#172B4D] font-medium">{fmtPrice(quote.roomBaseVnd)}</span></div>
+          {dynamicSummary.appliedRules.map((r) => (
+            <div key={r.ruleId}>
+              {r.label[locale]}:{' '}
+              <span className={r.deltaVnd < 0 ? 'text-[#15803D] font-medium' : 'text-[#B45309] font-medium'}>
+                {r.deltaVnd > 0 ? '+' : ''}{fmtPrice(r.deltaVnd)}
+              </span>
+            </div>
+          ))}
           {quote.discountVnd > 0 && <div>{t('mkt.discount')}: <span className="text-[#15803D] font-medium">-{fmtPrice(quote.discountVnd)}</span></div>}
+          {earlyLateFeeVnd > 0 && <div>{t('v15.earlyLateFeeLabel')}: <span className="text-[#172B4D] font-medium">+{fmtPrice(earlyLateFeeVnd)}</span></div>}
           <div>{t('stay.feesAndTaxLabel')}: <span className="text-[#172B4D] font-medium">{fmtPrice(quote.cleaningFeeVnd + quote.serviceFeeVnd + quote.taxVnd)}</span></div>
           {addOnSum > 0 && <div>{t('stay.addOnsLabel')}: <span className="text-[#172B4D] font-medium">{fmtPrice(addOnSum)}</span></div>}
           {quote.refundableSecurityDepositVnd > 0 && (
             <div>{t('mkt.refundableDepositSeparate')}: <span className="text-[#172B4D] font-medium">{fmtPrice(quote.refundableSecurityDepositVnd)}</span></div>
           )}
           <div className="text-base font-bold text-[#10233F] pt-1">
-            {t('stay.totalLabel')}: {fmtPrice(quote.totalPayableVnd + addOnSum)}
+            {t('stay.totalLabel')}: {fmtPrice(quote.totalPayableVnd + addOnSum + earlyLateFeeVnd)}
+          </div>
+          <div className="text-[11px] text-[#64748B]">
+            {t('v15.policyDisclosurePrefix')}: {stayPolicy.cancellationPolicy} · {t('v15.cleaningBufferLabel')}: {stayPolicy.cleaningBufferMinutes}m
+            {mode === 'long_stay' && longStayUnit === 'monthly' ? ` · ${t('v15.monthlyCalendarRule')}` : ''}
           </div>
         </div>
 
