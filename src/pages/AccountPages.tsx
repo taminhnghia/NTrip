@@ -214,6 +214,9 @@ export function TripsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
         <h1 className="text-2xl font-bold text-[#10233F]">{t('nav.trips')}</h1>
         <div className="flex flex-wrap gap-2 text-xs font-semibold">
+          <Link to={lp('/my-bookings')} className="rounded-xl border border-[#0066FF]/40 bg-[#F0F7FF] hover:border-[#0066FF] px-3 py-1.5 text-[#0066FF]">
+            {t('stay.myBookingsTitle')}
+          </Link>
           <Link to={lp('/service-bookings')} className="rounded-xl border border-[#E2E8F0] bg-white hover:border-[#0066FF] px-3 py-1.5 text-[#172B4D]">
             {t('mkt.serviceBookingsTitle')}
           </Link>

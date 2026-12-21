@@ -36,6 +36,7 @@ import { PropertyCard } from '@/components/property/PropertyCard';
 import { PriceCalendar } from '@/components/search/PriceCalendar';
 import { RelatedReelsSection } from '@/components/reels/RelatedReelsSection';
 import { CrossSellSection } from '@/components/marketplace/CrossSellSection';
+import { StayBookingWidget } from '@/components/stay/StayBookingWidget';
 
 export function PropertyDetailPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -1136,6 +1137,22 @@ export function PropertyDetailPage() {
             </button>
           </div>
         </aside>
+      </div>
+
+      {/* Flexible Stay Booking Widget (Hourly / Day-Use / Overnight / Long-Stay) */}
+      <div className="mt-12">
+        {(() => {
+          const fromReelSlug = searchParams.get('fromReel');
+          const sourceReel = fromReelSlug ? getReelBySlug(fromReelSlug) : undefined;
+          return (
+            <StayBookingWidget
+              property={property}
+              sourceReelId={sourceReel?.id}
+              sourceReelSlug={sourceReel?.slug}
+              sourceCreatorId={sourceReel?.creatorId}
+            />
+          );
+        })()}
       </div>
 
       {/* Optional Cross-Sell Services (never preselected) */}

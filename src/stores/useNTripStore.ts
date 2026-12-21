@@ -1311,7 +1311,7 @@ export const useNTripStore = create<NTripStoreState>()(
     }),
     {
       name: PERSIST_KEY,
-      version: 4,
+      version: 5,
       migrate: (persistedState: unknown) => {
         const ps = (persistedState ?? {}) as Partial<NTripStoreState>;
         const existingWishlistIds = Array.isArray(ps.wishlistIds) ? ps.wishlistIds : INITIAL_WISHLIST_IDS;

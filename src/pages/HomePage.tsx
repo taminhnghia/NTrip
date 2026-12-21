@@ -34,6 +34,7 @@ import { getRecommendations } from '@/services/recommendationService';
 import { formatShortDate } from '@/utils/date';
 import { LOCALE_META } from '@/config/appConfig';
 import { ServiceSearchPanel } from '@/components/marketplace/ServiceSearchPanel';
+import { FlexibleStaySearchWidget } from '@/components/stay/FlexibleStaySearchWidget';
 import { PropertyCard } from '@/components/property/PropertyCard';
 import { RelatedReelsSection } from '@/components/reels/RelatedReelsSection';
 import { SmartImage } from '@/components/common/SmartImage';
@@ -198,7 +199,8 @@ export function HomePage() {
 
       case 'categories':
         return (
-          <section key={id} className="bg-white border-b border-[#E2E8F0] overflow-hidden ntrip-marquee-wrapper" aria-label="Travel categories">
+          <div key={id}>
+          <section className="bg-white border-b border-[#E2E8F0] overflow-hidden ntrip-marquee-wrapper" aria-label="Travel categories">
             <div className="max-w-[1440px] mx-auto px-2 sm:px-4 py-3.5 ntrip-marquee-mask overflow-hidden">
               <div className="ntrip-marquee-track gap-2">
                 {[0, 1].map((dupIdx) => (
@@ -227,7 +229,9 @@ export function HomePage() {
                 ))}
               </div>
             </div>
-          </section>
+            </section>
+            <FlexibleStaySearchWidget />
+          </div>
         );
 
       case 'personalized':

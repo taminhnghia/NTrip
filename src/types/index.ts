@@ -1039,3 +1039,4 @@ export interface DestinationGuide {
 }
 
 export * from './marketplace';
+export * from './stay';

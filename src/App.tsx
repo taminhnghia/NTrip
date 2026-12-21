@@ -72,6 +72,14 @@ const MyTicketsPage = lazy(() => import('@/pages/CartCheckoutPages').then((m) =>
 const MyRentalsPage = lazy(() => import('@/pages/CartCheckoutPages').then((m) => ({ default: m.MyRentalsPage })));
 const MyActivitiesPage = lazy(() => import('@/pages/CartCheckoutPages').then((m) => ({ default: m.MyActivitiesPage })));
 
+const FlexibleStaysPage = lazy(() => import('@/pages/FlexibleStayPages').then((m) => ({ default: m.FlexibleStaysPage })));
+const NearMePage = lazy(() => import('@/pages/FlexibleStayPages').then((m) => ({ default: m.NearMePage })));
+const StayFlashDealsPage = lazy(() => import('@/pages/FlexibleStayPages').then((m) => ({ default: m.StayFlashDealsPage })));
+const StayCollectionDetailPage = lazy(() => import('@/pages/FlexibleStayPages').then((m) => ({ default: m.StayCollectionDetailPage })));
+const RoomDetailPage = lazy(() => import('@/pages/FlexibleStayPages').then((m) => ({ default: m.RoomDetailPage })));
+const MyStaysPage = lazy(() => import('@/pages/FlexibleStayPages').then((m) => ({ default: m.MyStaysPage })));
+const MyStayDetailPage = lazy(() => import('@/pages/FlexibleStayPages').then((m) => ({ default: m.MyStayDetailPage })));
+
 function LocaleShell() {
   const { locale } = useParams<{ locale: string }>();
   const setLocale = useNTripStore((s) => s.setLocale);
@@ -93,6 +101,17 @@ function LocaleShell() {
         <Routes>
           <Route index element={<HomePage />} />
           <Route path="stays" element={<StaysPage />} />
+          <Route path="stays/search" element={<FlexibleStaysPage theme="search" />} />
+          <Route path="stays/near-me" element={<NearMePage />} />
+          <Route path="stays/hourly" element={<FlexibleStaysPage mode="hourly" />} />
+          <Route path="stays/day-use" element={<FlexibleStaysPage mode="day_use" />} />
+          <Route path="stays/overnight" element={<FlexibleStaysPage mode="overnight" />} />
+          <Route path="stays/long-stay" element={<FlexibleStaysPage mode="long_stay" />} />
+          <Route path="stays/staycation" element={<FlexibleStaysPage theme="staycation" />} />
+          <Route path="stays/deals" element={<StayFlashDealsPage />} />
+          <Route path="stays/collections/:slug" element={<StayCollectionDetailPage />} />
+          <Route path="stays/destination/:slug" element={<FlexibleStaysPage theme="destination" />} />
+          <Route path="stays/:slug/rooms/:roomId" element={<RoomDetailPage />} />
           <Route path="stays/:slug" element={<PropertyDetailPage />} />
           <Route path="explore" element={<ExplorePage />} />
           <Route path="travel-dna" element={<TravelDNAPage />} />
@@ -141,6 +160,8 @@ function LocaleShell() {
           <Route path="my-tickets" element={<MyTicketsPage />} />
           <Route path="my-rentals" element={<MyRentalsPage />} />
           <Route path="my-activities" element={<MyActivitiesPage />} />
+          <Route path="my-bookings" element={<MyStaysPage />} />
+          <Route path="my-bookings/:bookingId" element={<MyStayDetailPage />} />
           <Route path="transport" element={<ExperienceHubPage kind="transport" />} />
           <Route path="deals" element={<DealsPage />} />
           <Route path="community" element={<GuidesPage />} />

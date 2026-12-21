@@ -8,7 +8,7 @@ const env: Partial<ImportMetaEnv> =
 export const APP_CONFIG = {
   brandName: 'NTrip',
   assistantName: 'Navi',
-  version: '1.0.0',
+  version: '1.3.1',
   mode: ((env.VITE_APP_MODE as AppMode) || 'DEMO') as AppMode,
   defaultLocale: 'vi' as Locale,
   supportedLocales: ['vi', 'en', 'zh', 'ja'] as const,

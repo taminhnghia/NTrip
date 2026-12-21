@@ -1,5 +1,12 @@
 # CHANGELOG — NTrip
 
+## v1.3.1 — NTrip Stay: Flexible Booking & Local Experience (2026-12-21)
+### Added
+- **Unified Flexible Stay Engine (`src/services/flexibleStayEngine.ts`)**: Half-open UTC interval `[startUtcMs, endUtcMs)` matching (property timezone UTC+7), physical room unit continuity (no stitching across units), turnaround cleaning buffers without double-counting explicit cleaning blocks, conservative mapping of legacy nightly `DemoBooking` intervals, conditional smart 6h saver suggestion (only when hour 6 + turnaround is free), Vietnamese/English NL query parser (`parseStayNaturalQuery`, using HCMC slug `tp-hcm`), Haversine straight-line distance helper, and strict hold verification.
+- **Master Data & Store (`src/data/stayMasterData.ts`, `src/stores/useFlexibleStayStore.ts`)**: 26 property types, 24 experience collections, 315+ physical room units, 104 stay add-ons (never preselected), 20 dynamic Flash Sale deals with real expiry timestamps, Demo Smart Lock adapter without real door codes, and persisted store (`ntrip-flexible-stay-v1`, v1) wired to Demo Reset.
+- **UI & Lazy Routes (`src/components/stay/`, `src/pages/FlexibleStayPages.tsx`, `src/App.tsx`)**: Added `FlexibleStaySearchWidget` on HomePage (marquee preserved), `StayBookingWidget` + `RoomTimeline24h` on `PropertyDetailPage` (Reel attribution forwarded), and static `/stays/*` routes (`search`, `near-me`, `hourly`, `day-use`, `overnight`, `long-stay`, `staycation`, `deals`, `collections/:slug`, `destination/:slug`, `:slug/rooms/:roomId`) ordered before `/stays/:slug`, plus `/my-bookings` and `/my-bookings/:bookingId`.
+- **SPA Config, i18n & Tests**: Added `vercel.json` rewrite, updated `.env.example`, bumped `APP_CONFIG.version`/`package.json` to `1.3.1` and `useNTripStore` persist version to `5`, added 120 `stay.*` keys across `vi`/`en`/`zh`/`ja` (1,147 total keys verified), added 12 tests in `src/tests/flexibleStay.test.ts` (102/102 tests passing), and created `docs/NTRIP_STAY_*.md`.
+
 ## Customer Marketplace Extension (2026-12-20)
 ### Added
 - **Multi-Service Marketplace Catalogs (`src/data/`)**: 8 honest demo partner profiles (`partnersData.ts`), 8 tours & local experiences (`toursData.ts`), 6 attraction tickets (`ticketsData.ts`), 8 motorbikes & cars with maintenance blocks (`vehiclesData.ts`), 6 airport/intercity transfers (`transfersData.ts`), 7 restaurants/coffee/spa venues & 4 local products (`diningWellnessData.ts`), and 4 bundled packages (`packagesData.ts`). All assets reuse local `MEDIA_ASSETS`.

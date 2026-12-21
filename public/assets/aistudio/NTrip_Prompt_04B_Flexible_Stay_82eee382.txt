@@ -1,0 +1,1631 @@
+PROJECT: NTRIP
+UPGRADE: NTRIP STAY – FLEXIBLE BOOKING & LOCAL EXPERIENCE
+PROMPT 04B | NTRIP STAY | Đặc tả 1.1
+REPOSITORY: https://github.com/taminhnghia/NTrip.git
+DEPLOYMENT: VERCEL
+
+CHỈ DẪN TÍCH HỢP VỚI NTRIP HIỆN HỮU — ƯU TIÊN KHI CÓ MÂU THUẪN
+
+Đây là prompt độc lập cho Google AI Studio trong dự án NTrip.
+Mốc đối chiếu GitHub babc273, V1.2.0. Kiểm tra phiên bản tại workspace trước khi làm.
+Giữ các thay đổi mới hơn, kể cả Video Commerce nếu đã có. Không hạ phiên bản.
+Chỉ thay đổi NTrip. Không cần API, tài khoản hay dữ liệu từ ứng dụng khác.
+Chưa có quyền phát hành công khai. Chuẩn bị build Vercel và kiểm thử đường dẫn sâu.
+
+A. Một hành trình cho khách
+Từ trang chủ và /:locale/stays cho chọn Theo giờ, Trong ngày, Qua đêm,
+Theo đêm và Dài ngày. Nhận ngay là bộ lọc thời điểm, Staycation là chủ đề.
+Mặc định giữ luồng theo đêm hiện tại. Với gói giờ cho chọn giờ đến, thời lượng,
+giờ trả, số khách và phòng. Hiển thị ngày cụ thể nếu qua nửa đêm.
+Tất cả route trong đặc tả phải có tiền tố vi, en, zh, ja. zh ánh xạ zh-CN.
+Giữ bộ lọc, giá, giờ và lựa chọn khi đổi ngôn ngữ hoặc quay lại từ chi tiết.
+Nếu có Reel gắn phòng, mở cùng bộ chọn gói, giữ nguồn giới thiệu tới đơn.
+Nếu chưa có Video Commerce, chức năng Stay vẫn chạy độc lập.
+
+B. Kế thừa nghiệp vụ
+Đọc src/services/availabilityService.ts, pricingService.ts, roomCombinationService.ts,
+src/stores/useNTripStore.ts, src/utils/searchParams.ts và src/pages/CheckoutPage.tsx.
+Tích hợp tại đây hoặc qua hàm dùng chung. Di chuyển dữ liệu cũ có phiên bản,
+giữ ID, lịch sử và giá đã chốt. Không giảm bộ seed hiện có 105 cơ sở, 315 hạng
+phòng nếu workspace còn đủ. Các số ở mục 24 là mức tối thiểu.
+Chạy npm ci sạch, xử lý lockfile thiếu dependency tùy nền tảng nếu tái hiện.
+Không dùng force, không bỏ qua test và không ghi đè thay đổi của người dùng.
+
+C. Một nguồn tồn phòng
+Ánh xạ booking theo đêm cũ sang giờ nhận/trả thực tế theo chính sách cơ sở.
+Chỉ mở bán theo giờ khi biết rõ tồn và chính sách chuyển đổi. Nếu tồn cũ chỉ có
+số lượng theo đêm, phân bổ bảo thủ hoặc khóa khoảng chưa xác định, không nhân đôi tồn.
+Cùng một phòng phải trống liên tục suốt khoảng yêu cầu và thời gian dọn.
+Không ghép các giờ trống của hai phòng thành một phòng. Không tính hai lần
+thời gian vệ sinh khi có block riêng. Một hold chỉ được chuyển đổi một lần.
+Ràng buộc hold với cơ sở, room units hoặc pool, thời điểm UTC, gói giá, số khách,
+tuổi trẻ, số phòng và phiên checkout. Không cho dùng hold của khung giờ khác.
+Phân biệt thời hạn báo giá và giữ phòng. Đồng hồ đếm ngược không được tạo lại
+quoteExpiresAt. Nếu giá thay đổi, khách phải duyệt lại trước khi xác nhận.
+
+D. Kết nối dịch vụ địa phương
+Cho phép thêm tour theo chuyến, vé theo phiên, xe theo giờ giao/trả, đưa đón,
+cà phê hoặc workshop vào kỳ nghỉ. Mỗi dòng có supplierId, giờ phục vụ,
+đơn vị tồn, giá, trạng thái xác nhận, hạn hủy, hoàn tiền và nguồn giới thiệu.
+Khi tour hết chỗ, giữ nguyên phòng đã xác nhận, thông báo và chỉ thay tour
+sau khi khách đồng ý. Với combo bắt buộc, giải phóng toàn bộ phần giữ mới
+nếu một thành phần thất bại. Không tự thu tiền hoặc tự thay dịch vụ.
+Tách chi phí đã trả, còn phải trả, tiền bảo đảm hoàn lại và chi phí ước tính.
+
+E. Kiểm thử thêm ngoài mục 28
+Giữ 52 kịch bản hồi quy V1.2 và các test mới hơn. Dùng đồng hồ giả lập.
+- Phòng 09:00–12:00, dọn 30 phút. Từ chối 12:15, cho phép 12:30 nếu còn tồn.
+- Qua đêm 22:00–08:00 chặn gói 07:00–09:00 hôm sau trên cùng phòng.
+- Giữ 14:00–16:00 không thể xác nhận 15:00–17:00 dù cùng ngày.
+- Hai phòng trống nối tiếp nhưng không phòng nào trống cả kỳ phải bị loại.
+- Giá 5 giờ 350.000đ và 6 giờ 320.000đ. Khi giờ thứ sáu bị chặn, ẩn gợi ý.
+- Đổi locale không đổi thời điểm, số khách hoặc tổng tiền gốc VND.
+- Kiểm tra hold hết hạn, khách bấm hai lần, refresh trang, hủy một dịch vụ,
+  đơn cũ sau migration và link phòng mở thẳng trên Vercel.
+- Chạy kiểm tra TypeScript, test, check:i18n và build. Báo rõ PASS/FAIL/chưa chạy.
+- Nếu chưa thể hoàn thành toàn bộ, bàn giao P0 chạy xuyên suốt trước, ghi riêng
+  phần còn lại và không hiển thị nút hoạt động giả.
+
+Bạn là Principal Software Architect, Senior Full-stack Developer,
+Product Designer, UX Researcher và chuyên gia phát triển nền tảng
+OTA, TravelTech, Hospitality và Local Lifestyle Marketplace.
+
+Nhiệm vụ của bạn là kiểm tra toàn bộ source code hiện tại của
+NTrip và triển khai nâng cấp ứng dụng với phân hệ NTrip Stay,
+hỗ trợ đặt phòng linh hoạt theo giờ, theo ngày, qua đêm,
+staycation và các dịch vụ đi kèm.
+
+Tham khảo mô hình kinh doanh và trải nghiệm người dùng tại:
+
+- https://dayladau.com/
+- https://www.dayladauhost.com/
+- Go2Joy
+- Airbnb
+- Booking.com
+- Agoda
+- Traveloka
+- Klook
+
+Nghiên cứu chức năng và hành trình khách hàng.
+Tự thiết kế giao diện theo nhận diện NTrip.
+Không sao chép giao diện, nội dung hoặc tài sản thương hiệu
+của các nền tảng tham khảo.
+
+==================================================
+01. NGUYÊN TẮC TRIỂN KHAI BẮT BUỘC
+==================================================
+
+Trước khi viết code:
+
+1. Đọc và đánh giá toàn bộ cấu trúc source code hiện tại.
+2. Kiểm tra package.json, routing, components, services,
+   database schema, authentication và state management.
+3. Kiểm tra các tính năng khách sạn, lưu trú, tìm kiếm,
+   bản đồ, đặt dịch vụ và thanh toán đã tồn tại.
+4. Xác định thành phần có thể tái sử dụng.
+5. Mở rộng module hiện có nếu chức năng tương đương.
+6. Chỉ tạo module mới khi thực sự cần thiết.
+
+Yêu cầu:
+
+- Không rebuild toàn bộ project.
+- Không xóa các tính năng đang hoạt động.
+- Không thay đổi logo và nhận diện thương hiệu hiện tại.
+- Không làm mất dữ liệu hiện có.
+- Không tạo hai hệ thống booking trùng chức năng.
+- Không tạo hai hệ thống tài khoản riêng biệt.
+- Không thay đổi framework hiện tại nếu không cần thiết.
+- Không làm hỏng cấu hình Vercel.
+- Không sửa repository NTrip Pro.
+- Không gộp NTrip và NTrip Pro thành một ứng dụng.
+- Không bắt buộc đăng ký API trả phí để chạy bản demo.
+- Ưu tiên hoàn thành các luồng hoạt động thực tế.
+- Mọi nút chức năng phải có hành vi tương ứng.
+- Không tạo giao diện giả với các nút không hoạt động.
+
+Nếu chưa có backend hoặc API bên ngoài, xây dựng
+kiến trúc service adapter và dữ liệu demo có thể thay thế.
+
+Bản demo phải chạy được ngay sau khi triển khai.
+
+==================================================
+02. PRODUCT POSITIONING
+==================================================
+
+NTrip là nền tảng du lịch, lưu trú, ăn uống, giải trí
+và trải nghiệm địa phương dành cho cả khách du lịch
+và người dân bản địa.
+
+Định vị:
+
+NTrip – Đi đâu, ở đâu, chơi gì.
+
+English:
+
+NTrip – Discover. Stay. Experience.
+
+Phân hệ mới:
+
+NTRIP STAY
+
+Tên tiếng Việt: Lưu trú
+
+Thông điệp:
+
+"Ở đâu cũng có trải nghiệm."
+
+Hỗ trợ khách hàng có nhu cầu:
+
+- Du lịch.
+- Công tác.
+- Nghỉ dưỡng tại địa phương.
+- Nghỉ trưa.
+- Nghỉ ngắn giữa các hành trình.
+- Hẹn hò.
+- Kỷ niệm.
+- Sinh nhật.
+- Làm việc từ xa.
+- Quay phim, chụp ảnh.
+- Họp mặt bạn bè.
+- Nghỉ dưỡng gia đình.
+- Thuê phòng dài ngày.
+
+==================================================
+03. NÂNG CẤP TRANG CHỦ NTRIP
+==================================================
+
+Tích hợp NTrip Stay vào hệ thống navigation hiện tại.
+
+Ưu tiên hiển thị Lưu trú trong nhóm dịch vụ chính.
+
+Không tạo menu trùng lặp nếu đã có Hotels,
+Accommodation hoặc Stays.
+
+Thiết kế Smart Search Box với các tab:
+
+- Theo giờ
+- Qua đêm
+- Theo ngày
+- Dài ngày
+
+Tùy theo tab, form tìm kiếm thay đổi tương ứng.
+
+Tab Theo giờ:
+
+- Điểm đến hoặc vị trí hiện tại.
+- Ngày nhận phòng.
+- Giờ nhận phòng.
+- Số giờ sử dụng.
+- Số khách.
+- Số phòng.
+
+Tab Qua đêm:
+
+- Điểm đến.
+- Ngày nhận phòng.
+- Khung giờ nhận phòng.
+- Giờ trả phòng dự kiến.
+- Số khách.
+
+Tab Theo ngày:
+
+- Điểm đến.
+- Check-in.
+- Check-out.
+- Số người lớn.
+- Số trẻ em.
+- Số phòng.
+
+Tab Dài ngày:
+
+- Theo tuần.
+- Theo tháng.
+- Ngày bắt đầu.
+- Ngày kết thúc.
+- Số khách.
+
+Bổ sung Quick Actions:
+
+- Phòng gần tôi.
+- Nhận phòng ngay.
+- Nghỉ trưa hôm nay.
+- Tối nay ở đâu?
+- Cuối tuần này.
+- Staycation.
+- Ưu đãi giờ chót.
+- Phòng có bồn tắm.
+- Phòng có máy chiếu.
+- Căn hộ nguyên căn.
+
+Trang chủ bổ sung các section:
+
+1. Phòng trống gần bạn.
+2. Nhận phòng ngay hôm nay.
+3. Flash Sale giờ chót.
+4. Staycation được yêu thích.
+5. Homestay có thiết kế độc đáo.
+6. Căn hộ dành cho gia đình.
+7. Không gian cho cặp đôi.
+8. Workation và làm việc từ xa.
+9. Villa và nghỉ dưỡng cuối tuần.
+10. Combo lưu trú và trải nghiệm.
+11. Địa điểm vừa xem.
+12. Đề xuất dành riêng cho bạn.
+
+Các section phải sử dụng dữ liệu động, hỗ trợ
+horizontal scroll và responsive trên mobile.
+
+==================================================
+04. DANH MỤC LOẠI HÌNH LƯU TRÚ
+==================================================
+
+Xây dựng Master Data có thể mở rộng.
+
+Property Types:
+
+- Hotel
+- Mini Hotel
+- Boutique Hotel
+- Homestay
+- Motel
+- Hostel
+- Serviced Apartment
+- Apartment
+- Condominium
+- Studio Apartment
+- Private Room
+- Entire Home
+- Villa
+- Resort
+- Bungalow
+- Farmstay
+- Glamping
+- Camping
+- Cabin
+- Capsule Hotel
+- Eco Lodge
+- Beach House
+- Mountain Retreat
+- Floating House
+- Theme Hotel
+- Transit Hotel
+
+Phân biệt rõ:
+
+- Property: Cơ sở lưu trú.
+- Room Type: Hạng phòng.
+- Room Unit: Phòng hoặc căn cụ thể.
+- Rate Plan: Gói giá.
+- Availability: Khả dụng theo thời gian.
+- Experience: Mục đích trải nghiệm.
+
+Một cơ sở có thể có nhiều hạng phòng.
+Một hạng phòng có nhiều phòng thực tế.
+Một phòng có thể có nhiều gói giá.
+
+Không hardcode danh mục trong giao diện.
+
+==================================================
+05. KHÁM PHÁ THEO TRẢI NGHIỆM
+==================================================
+
+Tạo hệ thống Experience Collections.
+
+Mỗi collection có:
+
+- ID.
+- Slug.
+- Tên đa ngôn ngữ.
+- Mô tả.
+- Icon.
+- Cover image.
+- Bộ lọc mặc định.
+- Danh sách cơ sở phù hợp.
+- SEO metadata.
+
+Các collection mặc định:
+
+01. Romantic – Hẹn hò.
+02. Anniversary – Kỷ niệm.
+03. Staycation – Nghỉ dưỡng tại chỗ.
+04. Day Use – Nghỉ trong ngày.
+05. Workation – Làm việc kết hợp nghỉ dưỡng.
+06. Family – Gia đình.
+07. Friends – Hội bạn thân.
+08. Birthday – Sinh nhật.
+09. Photography – Quay phim, chụp ảnh.
+10. Cinema – Phòng chiếu phim.
+11. Gaming – Không gian giải trí.
+12. Wellness – Chăm sóc sức khỏe.
+13. Jacuzzi – Bồn tắm thư giãn.
+14. Private Pool – Hồ bơi riêng.
+15. Pet Friendly – Thân thiện thú cưng.
+16. Nature – Gần gũi thiên nhiên.
+17. Luxury – Cao cấp.
+18. Budget – Tiết kiệm.
+19. Business – Công tác.
+20. Airport Transit – Gần sân bay.
+21. Long Stay – Lưu trú dài ngày.
+22. Unique Stay – Không gian độc đáo.
+23. Camping & Glamping.
+24. Eco Friendly – Du lịch xanh.
+
+Một cơ sở có thể thuộc nhiều collection.
+
+==================================================
+06. FLEXIBLE BOOKING ENGINE
+==================================================
+
+Đây là chức năng quan trọng nhất trong bản nâng cấp.
+
+Xây dựng booking engine hỗ trợ:
+
+A. HOURLY BOOKING
+
+- 1 giờ.
+- 2 giờ.
+- 3 giờ.
+- 4 giờ.
+- 5 giờ.
+- 6 giờ.
+- 8 giờ.
+- 10 giờ.
+- 12 giờ.
+- Tùy chỉnh theo chính sách cơ sở.
+
+B. DAY USE
+
+- Gói nghỉ trưa.
+- Gói buổi sáng.
+- Gói buổi chiều.
+- Gói trong ngày.
+- Gói 6 giờ.
+- Gói 8 giờ.
+
+C. OVERNIGHT
+
+Ví dụ:
+
+- 18:00 đến 08:00 hôm sau.
+- 20:00 đến 10:00 hôm sau.
+- 22:00 đến 12:00 hôm sau.
+
+D. DAILY BOOKING
+
+- Check-in và check-out theo chính sách cơ sở.
+- Một đêm hoặc nhiều đêm.
+- Early check-in.
+- Late check-out.
+
+E. LONG STAY
+
+- Theo tuần.
+- Theo tháng.
+- Giá ưu đãi theo thời gian lưu trú.
+
+F. INSTANT BOOKING
+
+- Nhận phòng ngay.
+- Phòng sẵn sàng trong 30 phút.
+- Phòng sẵn sàng trong 60 phút.
+- Phòng sẵn sàng trong 120 phút.
+
+Mỗi cơ sở tự cấu hình hình thức đặt phòng được hỗ trợ.
+
+Không hiển thị gói đặt phòng mà cơ sở không cung cấp.
+
+==================================================
+07. REAL-TIME AVAILABILITY
+==================================================
+
+Xây dựng hệ thống kiểm tra thời gian trống theo
+từng Room Unit hoặc inventory pool thực tế.
+
+Mỗi phòng có trạng thái:
+
+- Available
+- Held
+- Reserved
+- Occupied
+- Cleaning
+- Maintenance
+- Blocked
+- Out of Service
+
+Hỗ trợ timeline 24 giờ.
+
+Mỗi ngày hiển thị:
+
+- Khung giờ còn trống.
+- Khung giờ đã đặt.
+- Khung giờ đang giữ chỗ.
+- Khung giờ vệ sinh.
+- Khung giờ bảo trì.
+
+Cho phép chọn thời gian theo bước:
+
+- 15 phút.
+- 30 phút.
+- 60 phút.
+
+Tùy cấu hình của cơ sở.
+
+Ví dụ:
+
+Khách A đặt từ 09:00 đến 12:00.
+Thời gian vệ sinh là 30 phút.
+
+Khách B chỉ có thể nhận cùng phòng từ 12:30.
+
+Yêu cầu kỹ thuật:
+
+- Dùng khoảng thời gian [start, end).
+- Kiểm tra overlap cả booking theo giờ và theo ngày.
+- Kiểm tra booking qua nửa đêm.
+- Tính cả thời gian vệ sinh trước và sau nếu có.
+- Xử lý múi giờ theo địa phương của cơ sở.
+- Lưu timestamp chuẩn UTC ở backend.
+- Giữ phòng tạm thời khi khách checkout.
+- Mặc định giữ phòng 10 phút, có thể cấu hình.
+- Tự giải phóng khi hết thời gian giữ.
+- Kiểm tra lại phòng trước khi xác nhận.
+- Ngăn double booking bằng transaction và ràng buộc
+  phù hợp tại database khi có backend.
+- Hỗ trợ idempotency cho tạo booking và thanh toán.
+
+Nếu bản demo dùng local storage, ghi rõ giới hạn
+không thể đảm bảo đồng bộ giữa nhiều thiết bị.
+
+==================================================
+08. SMART PRICING ENGINE
+==================================================
+
+Xây dựng công cụ tính giá linh hoạt.
+
+Các loại giá:
+
+- Giá giờ đầu.
+- Giá giờ tiếp theo.
+- Giá gói 2 giờ.
+- Giá gói 3 giờ.
+- Giá gói 4 giờ.
+- Giá gói 6 giờ.
+- Giá nghỉ trưa.
+- Giá qua đêm.
+- Giá theo ngày.
+- Giá theo tuần.
+- Giá theo tháng.
+- Giá cuối tuần.
+- Giá ngày lễ.
+- Giá cao điểm.
+- Giá thấp điểm.
+- Giá đặt sớm.
+- Giá giờ chót.
+- Giá thành viên.
+- Giá theo số khách.
+
+Ví dụ dữ liệu demo:
+
+2 giờ: 180.000 VND.
+3 giờ: 220.000 VND.
+4 giờ: 260.000 VND.
+6 giờ: 320.000 VND.
+Qua đêm: 450.000 VND.
+Một ngày: 650.000 VND.
+Một tuần: 3.500.000 VND.
+
+Tự động so sánh các gói hợp lệ và đề xuất
+gói có lợi nhất cho khách.
+
+Ví dụ:
+
+Khách chọn 5 giờ với giá 350.000 VND.
+Gói 6 giờ chỉ có giá 320.000 VND.
+
+Hiển thị:
+
+"Ở thêm 1 giờ và tiết kiệm 30.000đ."
+
+Chỉ đề xuất khi phòng còn trống trong toàn bộ
+khoảng thời gian mới và khách đồng ý thay đổi.
+
+Hiển thị chi tiết:
+
+- Giá phòng.
+- Phụ thu.
+- Dịch vụ bổ sung.
+- Thuế và phí.
+- Voucher.
+- Điểm thưởng.
+- Tiền đặt cọc.
+- Tổng giá trị.
+- Số tiền cần thanh toán ngay.
+- Số tiền thanh toán tại cơ sở.
+
+Không sử dụng giá giả hoặc giảm giá giả.
+Không áp dụng trùng khuyến mãi trái chính sách.
+
+==================================================
+09. TRANG KẾT QUẢ TÌM KIẾM
+==================================================
+
+Tạo hoặc nâng cấp trang tìm kiếm lưu trú.
+
+Hỗ trợ:
+
+- List View.
+- Grid View.
+- Map View.
+- Split View trên desktop.
+
+Bộ lọc:
+
+- Khoảng giá.
+- Khoảng cách.
+- Phòng trống ngay.
+- Thời gian nhận phòng.
+- Thời lượng sử dụng.
+- Loại hình lưu trú.
+- Số sao.
+- Điểm đánh giá.
+- Số khách.
+- Số giường.
+- Số phòng ngủ.
+- Chính sách hủy.
+- Không cần đặt cọc.
+- Thanh toán tại cơ sở.
+- Self check-in.
+- Có chỗ đậu xe.
+- Có thang máy.
+- Có bếp.
+- Có ban công.
+- Có bồn tắm.
+- Có máy chiếu.
+- Có Netflix.
+- Có hồ bơi.
+- Có phòng gym.
+- Có spa.
+- Cho phép thú cưng.
+- Phù hợp trẻ em.
+- Hỗ trợ người khuyết tật.
+
+Sắp xếp:
+
+- Phù hợp nhất.
+- Gần nhất.
+- Giá thấp đến cao.
+- Giá cao đến thấp.
+- Điểm đánh giá cao.
+- Ưu đãi tốt nhất.
+- Có thể nhận phòng sớm nhất.
+- Phổ biến nhất.
+
+Mỗi Property Card cần hiển thị:
+
+- Ảnh dạng carousel.
+- Tên cơ sở.
+- Khu vực.
+- Khoảng cách.
+- Rating và số lượt đánh giá.
+- Tiện ích nổi bật.
+- Loại hình lưu trú.
+- Giá đúng theo thời lượng đang tìm.
+- Khung giờ khả dụng gần nhất.
+- Chính sách hủy.
+- Nút yêu thích.
+- Nút xem chi tiết.
+- Nút đặt nhanh.
+
+Không hiển thị số phòng còn lại hoặc mức độ
+khan hiếm nếu không có dữ liệu xác thực.
+
+==================================================
+10. PROPERTY DETAIL PAGE
+==================================================
+
+Thiết kế trang chi tiết cơ sở lưu trú cao cấp,
+ưu tiên hình ảnh và tối ưu chuyển đổi.
+
+Cấu trúc:
+
+01. Breadcrumb.
+02. Tên cơ sở.
+03. Rating và đánh giá.
+04. Địa chỉ và bản đồ.
+05. Photo Gallery.
+06. Video hoặc Virtual Tour nếu có.
+07. Giới thiệu.
+08. Điểm nổi bật.
+09. Tiện ích.
+10. Lựa chọn hình thức đặt phòng.
+11. Lịch trống.
+12. Danh sách hạng phòng.
+13. Gói giá.
+14. Dịch vụ tại cơ sở.
+15. Dịch vụ đối tác liên kết.
+16. Trải nghiệm gần đây.
+17. Nhà hàng và quán cà phê gần đây.
+18. Chính sách nhận và trả phòng.
+19. Chính sách hủy.
+20. Nội quy.
+21. Thông tin chủ cơ sở.
+22. Đánh giá đã xác thực.
+23. Câu hỏi thường gặp.
+24. Cơ sở tương tự.
+
+Desktop:
+
+Sticky Booking Widget bên phải.
+
+Mobile:
+
+Sticky Bottom Booking Bar với:
+
+- Tổng giá.
+- Thời gian.
+- Nút chọn phòng hoặc đặt ngay.
+
+Gallery hỗ trợ:
+
+- Fullscreen.
+- Swipe.
+- Zoom.
+- Phân loại ảnh theo phòng ngủ, phòng tắm,
+  phòng khách, ban công, tiện ích và ngoại cảnh.
+
+==================================================
+11. ROOM DETAIL PAGE
+==================================================
+
+Mỗi hạng phòng có trang chi tiết hoặc modal riêng.
+
+Hiển thị:
+
+- Tên phòng.
+- Gallery riêng.
+- Diện tích.
+- Sức chứa.
+- Loại giường.
+- Số phòng ngủ.
+- Số phòng tắm.
+- Hướng nhìn.
+- Tiện ích.
+- Giá theo từng hình thức.
+- Timeline còn trống.
+- Chính sách.
+- Dịch vụ đi kèm.
+- Nút đặt ngay.
+
+Cho phép so sánh tối đa 4 hạng phòng.
+
+Chức năng so sánh phải hoạt động thực tế.
+
+==================================================
+12. NTRIP NEAR ME
+==================================================
+
+Phát triển tính năng "Phòng gần tôi".
+
+Sử dụng Geolocation API khi người dùng đồng ý.
+
+Cho phép tìm kiếm trong bán kính:
+
+- 500 m.
+- 1 km.
+- 2 km.
+- 3 km.
+- 5 km.
+- 10 km.
+- 20 km.
+- 50 km.
+
+Hiển thị:
+
+- Vị trí hiện tại.
+- Các cơ sở xung quanh.
+- Giá trên marker.
+- Khoảng cách.
+- Thời gian nhận phòng.
+- Phòng còn trống.
+- Xem đường đi.
+
+Nếu người dùng từ chối định vị:
+
+- Cho phép nhập địa chỉ.
+- Chọn tỉnh thành.
+- Chọn khu vực.
+- Chọn địa điểm trên bản đồ.
+
+Không bắt buộc sử dụng Google Maps trả phí.
+
+Ưu tiên giải pháp bản đồ hiện có.
+Nếu chưa có, cân nhắc Leaflet hoặc MapLibre
+với nhà cung cấp bản đồ phù hợp điều khoản sử dụng.
+
+Không hiển thị thời gian di chuyển giả.
+Phân biệt khoảng cách đường chim bay và đường đi.
+
+==================================================
+13. DỊCH VỤ ĐI KÈM – STAY ADD-ONS
+==================================================
+
+Đây là tính năng chiến lược của NTrip.
+
+Tận dụng hệ thống đối tác và danh mục dịch vụ
+đã tồn tại trong ứng dụng.
+
+Một cơ sở lưu trú có thể cung cấp nhiều dịch vụ.
+
+A. Dịch vụ tại phòng
+
+- Nước uống.
+- Cà phê.
+- Đồ ăn nhẹ.
+- Minibar.
+- Bữa sáng.
+- Bữa trưa.
+- Bữa tối.
+- Giặt ủi.
+- Dọn phòng.
+- Giường phụ.
+- Nhận phòng sớm.
+- Trả phòng muộn.
+
+B. Dịch vụ trang trí
+
+- Sinh nhật.
+- Kỷ niệm.
+- Cầu hôn.
+- Hoa tươi.
+- Bánh kem.
+- Trang trí theo yêu cầu.
+- Gói chụp ảnh.
+
+C. Dịch vụ di chuyển
+
+- Thuê xe máy.
+- Thuê ô tô.
+- Xe có tài xế.
+- Đưa đón sân bay.
+- Đưa đón nhà ga.
+- Đưa đón bến xe.
+
+D. Ăn uống
+
+- Đặt bàn nhà hàng.
+- Đặt món trước.
+- Đặt cà phê.
+- BBQ.
+- Set menu.
+- Giao món đến cơ sở lưu trú nếu được hỗ trợ.
+
+E. Chăm sóc và trải nghiệm
+
+- Spa.
+- Massage.
+- Yoga.
+- Gym.
+- Hồ bơi.
+- Workshop.
+- Làng nghề.
+- Tour địa phương.
+- Vé tham quan.
+- Hoạt động giải trí.
+
+Mỗi dịch vụ phải có:
+
+- Nhà cung cấp.
+- Hình ảnh.
+- Giá.
+- Đơn vị tính.
+- Mô tả.
+- Số lượng.
+- Thời gian phục vụ.
+- Khả dụng.
+- Thời gian chuẩn bị.
+- Chính sách hủy.
+- Phương thức xác nhận.
+
+Khách có thể đặt ngay khi đặt phòng hoặc
+bổ sung sau khi đã nhận phòng.
+
+==================================================
+14. NTRIP COMBO & UNIFIED CART
+==================================================
+
+Xây dựng giỏ hàng dùng chung.
+
+Ví dụ:
+
+- 1 phòng Homestay.
+- 1 xe máy.
+- 2 suất ăn sáng.
+- 2 vé workshop.
+- 1 gói spa.
+- 1 dịch vụ trang trí sinh nhật.
+
+Khách hàng thực hiện một lần checkout.
+
+Kiến trúc:
+
+Master Order
+- Accommodation Booking
+- Transportation Order
+- Food Order
+- Experience Booking
+- Wellness Booking
+- Additional Service Order
+
+Mỗi sub-order có:
+
+- Provider ID.
+- Service ID.
+- Booking time.
+- Giá.
+- Trạng thái.
+- Chính sách hủy.
+- Hoa hồng.
+- Số tiền đối soát.
+
+Hỗ trợ:
+
+- Kiểm tra xung đột thời gian.
+- Kiểm tra thời gian di chuyển nếu có dữ liệu.
+- Kiểm tra khả dụng từng dịch vụ.
+- Xóa hoặc thay thế dịch vụ hết chỗ.
+- Hủy một phần.
+- Hoàn tiền một phần.
+- Xử lý trường hợp một đối tác từ chối.
+- Không tự động xác nhận dịch vụ chưa được chấp nhận.
+
+==================================================
+15. BOOKING & CHECKOUT FLOW
+==================================================
+
+Tối ưu hành trình đặt phòng:
+
+Bước 1. Chọn địa điểm và thời gian.
+Bước 2. Chọn phòng và gói giá.
+Bước 3. Chọn dịch vụ bổ sung.
+Bước 4. Nhập thông tin và thanh toán.
+Bước 5. Nhận xác nhận đặt phòng.
+
+Cho phép bỏ qua bước dịch vụ bổ sung.
+
+Hỗ trợ:
+
+- Guest Checkout nếu chính sách cho phép.
+- Đăng nhập bằng tài khoản hiện tại.
+- Đăng nhập nhanh nếu đã tích hợp.
+- Tự điền thông tin hồ sơ.
+- Đặt cho người khác.
+- Yêu cầu đặc biệt.
+- Xuất hóa đơn khi được hỗ trợ.
+- Mã giảm giá.
+- Điểm thưởng.
+- Đặt cọc.
+- Thanh toán toàn bộ.
+- Thanh toán tại cơ sở.
+
+Payment Adapter chuẩn bị hỗ trợ:
+
+- VietQR.
+- VNPay.
+- MoMo.
+- ZaloPay.
+- Thẻ ngân hàng.
+- Thẻ quốc tế.
+- Thanh toán tại cơ sở.
+
+Chỉ kích hoạt thanh toán thật khi có đầy đủ
+credentials, callback và xác minh giao dịch.
+
+Bản demo phải ghi rõ "Thanh toán mô phỏng".
+
+Không lưu thông tin thẻ thanh toán trong ứng dụng.
+
+==================================================
+16. MY STAYS – QUẢN LÝ ĐẶT PHÒNG
+==================================================
+
+Tích hợp vào tài khoản khách hàng hiện tại.
+
+Các tab:
+
+- Chờ xác nhận.
+- Chờ thanh toán.
+- Sắp nhận phòng.
+- Đang lưu trú.
+- Đã hoàn thành.
+- Đã hủy.
+- Đang hoàn tiền.
+
+Trang chi tiết booking:
+
+- Mã đặt phòng.
+- QR Booking.
+- Thông tin cơ sở.
+- Thông tin phòng.
+- Thời gian nhận phòng.
+- Thời gian trả phòng.
+- Countdown.
+- Hướng dẫn di chuyển.
+- Liên hệ cơ sở.
+- Chat nếu đã hỗ trợ.
+- Chi tiết thanh toán.
+- Danh sách dịch vụ.
+- Chính sách hủy.
+- Đặt thêm dịch vụ.
+- Gia hạn phòng.
+- Thay đổi lịch.
+- Hủy đặt phòng.
+- Đặt lại.
+- Đánh giá.
+
+Chức năng gia hạn phải kiểm tra lịch phòng
+và báo giá trước khi xác nhận.
+
+==================================================
+17. DIGITAL CHECK-IN & SMART STAY
+==================================================
+
+Chuẩn bị kiến trúc cho:
+
+- Online check-in.
+- QR check-in.
+- Self check-in.
+- Hướng dẫn nhận phòng.
+- Hướng dẫn sử dụng thiết bị.
+- Thông tin Wi-Fi.
+- Yêu cầu hỗ trợ.
+- Yêu cầu dọn phòng.
+- Báo sự cố.
+- Đặt thêm dịch vụ.
+- Check-out trực tuyến.
+- Smart Lock Integration.
+
+Chưa cần kết nối khóa thông minh thực tế.
+
+Tạo interface cho Smart Lock Provider.
+
+Thông tin nhạy cảm như mã cửa, mật khẩu Wi-Fi,
+thông tin cá nhân chỉ hiển thị cho khách có quyền
+truy cập trong thời gian hợp lệ.
+
+Không sử dụng mã mở cửa thật trong dữ liệu demo.
+
+==================================================
+18. FLASH SALE & LAST MINUTE
+==================================================
+
+Tạo module ưu đãi:
+
+- Flash Sale theo giờ.
+- Tonight Deals.
+- Last Minute.
+- Happy Hours.
+- Early Bird.
+- Weekend Deals.
+- New Property Offers.
+- Member Exclusive.
+- Long Stay Deals.
+- Combo Deals.
+
+Mỗi chương trình có:
+
+- Start time.
+- End time.
+- Property.
+- Room type.
+- Eligible booking mode.
+- Discount type.
+- Discount value.
+- Booking quota.
+- Điều kiện sử dụng.
+
+Countdown phải dựa trên thời gian kết thúc thực tế.
+
+Không tự động reset countdown để tạo khan hiếm giả.
+
+==================================================
+19. NTRIP AI STAY ASSISTANT
+==================================================
+
+Tích hợp với AI Assistant hiện có nếu có.
+
+Hỗ trợ tìm kiếm bằng ngôn ngữ tự nhiên.
+
+Ví dụ:
+
+"Tìm phòng gần sân bay Tân Sơn Nhất để nghỉ
+3 giờ chiều nay dưới 300 nghìn."
+
+"Tìm homestay Đà Lạt có bồn tắm, view đồi,
+cho 2 người cuối tuần này."
+
+"Tìm căn hộ có máy chiếu gần tôi,
+nhận phòng ngay, ngân sách 500 nghìn."
+
+"Tôi có 2 triệu, lên kế hoạch nghỉ dưỡng
+một ngày tại TP.HCM cho hai người."
+
+AI chuyển yêu cầu thành bộ lọc có cấu trúc:
+
+- Destination.
+- Location.
+- Date.
+- Start time.
+- Duration.
+- Guests.
+- Budget.
+- Amenities.
+- Experience.
+- Service preferences.
+
+AI chỉ đề xuất cơ sở và dịch vụ tồn tại
+trong nguồn dữ liệu hiện có.
+
+Không tự bịa giá, phòng trống hoặc đánh giá.
+
+Nếu chưa có API AI, xây dựng rule-based search
+cho các truy vấn phổ biến bằng tiếng Việt.
+
+Không để lộ API key trên frontend.
+
+==================================================
+20. REVIEWS & TRUST
+==================================================
+
+Hệ thống đánh giá sau khi hoàn tất lưu trú.
+
+Tiêu chí:
+
+- Vệ sinh.
+- Vị trí.
+- Tiện nghi.
+- Chất lượng dịch vụ.
+- Độ chính xác hình ảnh.
+- Giá trị so với chi phí.
+- Trải nghiệm nhận phòng.
+- Mức độ riêng tư.
+
+Hỗ trợ:
+
+- Đánh giá bằng hình ảnh.
+- Phản hồi từ cơ sở.
+- Lọc theo loại khách.
+- Lọc theo hình thức đặt phòng.
+- Báo cáo nội dung.
+- Verified Stay.
+
+Chỉ gắn nhãn Verified Stay cho booking
+đủ điều kiện đã hoàn thành.
+
+==================================================
+21. LOYALTY, FAVORITES & REFERRAL
+==================================================
+
+Tái sử dụng hệ thống thành viên hiện tại.
+
+Bổ sung:
+
+- Lưu địa điểm yêu thích.
+- Tạo bộ sưu tập.
+- Chia sẻ danh sách.
+- Lịch sử xem phòng.
+- Đặt lại phòng.
+- Theo dõi giá.
+- Thông báo phòng trống.
+- Voucher cá nhân.
+- Giới thiệu bạn bè.
+- Điểm thưởng.
+- Ưu đãi thành viên.
+
+Không tạo thêm ví điểm hoặc tài khoản nếu
+hệ thống hiện tại đã có chức năng tương ứng.
+
+==================================================
+22. TÁCH BIỆT NTRIP VÀ NTRIP PRO
+==================================================
+
+NTrip là ứng dụng dành cho khách hàng.
+
+NTrip Pro là một dự án độc lập dành cho
+chủ cơ sở và đối tác kinh doanh.
+
+Trong dự án NTrip:
+
+- Không xây dựng lại toàn bộ PMS.
+- Không đưa dashboard vận hành phức tạp
+  vào giao diện khách hàng.
+- Không tạo hệ thống kế toán đối tác đầy đủ.
+- Không sửa source code NTrip Pro.
+
+Chuẩn bị API Contract để kết nối NTrip Pro
+trong tương lai.
+
+Các nhóm dữ liệu:
+
+- Properties.
+- Room Types.
+- Room Units.
+- Rate Plans.
+- Availability.
+- Reservations.
+- Add-ons.
+- Partner Services.
+- Promotions.
+- Reviews.
+- Payment Status.
+- Cancellation.
+- Refund.
+- Check-in Status.
+
+Tạo Service Layer tương ứng:
+
+- PropertyService.
+- AvailabilityService.
+- PricingService.
+- BookingService.
+- AddOnService.
+- CartService.
+- PaymentService.
+- ReviewService.
+- PartnerIntegrationService.
+
+Áp dụng theo kiến trúc hiện tại, không tạo
+service trùng chức năng.
+
+Hỗ trợ các chế độ:
+
+DATA_MODE=demo
+DATA_MODE=api
+
+Tạo .env.example phù hợp với framework hiện có.
+
+==================================================
+23. DATABASE & DATA MODEL
+==================================================
+
+Kiểm tra schema hiện tại và mở rộng khi cần.
+
+Các entity logic cần hỗ trợ:
+
+- properties
+- property_types
+- property_images
+- property_amenities
+- property_policies
+- room_types
+- room_units
+- room_images
+- room_amenities
+- rate_plans
+- rate_rules
+- hourly_packages
+- availability_blocks
+- inventory_holds
+- bookings
+- booking_guests
+- booking_items
+- booking_status_history
+- service_providers
+- property_services
+- service_availability
+- experience_collections
+- promotions
+- vouchers
+- master_orders
+- sub_orders
+- payments
+- refunds
+- reviews
+- favorites
+- recently_viewed
+- notifications
+- price_alerts
+
+Yêu cầu:
+
+- Không tạo bảng tương đương đã tồn tại.
+- Migration không phá hủy dữ liệu.
+- Sử dụng foreign keys và indexes phù hợp.
+- Kiểm tra quyền truy cập theo người dùng.
+- Không tin tưởng giá hoặc trạng thái thanh toán
+  gửi từ client.
+- Không lưu dữ liệu cá nhân nhạy cảm trong
+  localStorage.
+- Phân biệt dữ liệu demo và dữ liệu thật.
+
+==================================================
+24. MASTER DATA DEMO
+==================================================
+
+Tạo bộ dữ liệu demo phong phú và có tính nhất quán.
+
+Tối thiểu:
+
+- 60 cơ sở lưu trú.
+- 180 hạng phòng.
+- 300 phòng hoặc căn thực tế.
+- 50 tiện ích.
+- 24 nhóm trải nghiệm.
+- 100 dịch vụ bổ sung.
+- 20 chương trình ưu đãi.
+- 15 combo.
+- Dữ liệu lịch phòng sử dụng ngày động.
+
+Các điểm đến:
+
+- TP.HCM.
+- Hà Nội.
+- Đà Nẵng.
+- Đà Lạt.
+- Nha Trang.
+- Phú Quốc.
+- Vũng Tàu.
+- Hội An.
+- Huế.
+- Sa Pa.
+- Hạ Long.
+- Cần Thơ.
+- Quy Nhơn.
+- Mũi Né.
+
+Sử dụng tên cơ sở giả lập hợp lý.
+
+Ảnh phải phù hợp loại phòng và trải nghiệm,
+có quyền sử dụng và có fallback nếu lỗi.
+
+Không dùng cùng một hình cho hàng loạt cơ sở.
+
+Không sử dụng hình ảnh ngẫu nhiên không liên quan.
+
+Dữ liệu demo phải có:
+
+- Phòng đang trống.
+- Phòng đã đặt.
+- Phòng đang vệ sinh.
+- Phòng sắp trống.
+- Phòng có ưu đãi.
+- Phòng hết chỗ.
+- Các booking khác nhau theo thời gian.
+
+Seed dữ liệu theo thời gian hiện tại, không sử dụng
+ngày cố định khiến bản demo hết hiệu lực.
+
+Có nhãn rõ ràng khi ứng dụng chạy chế độ demo.
+
+==================================================
+25. MULTILINGUAL
+==================================================
+
+Duy trì và hoàn thiện 4 ngôn ngữ:
+
+- Tiếng Việt – vi.
+- English – en.
+- 简体中文 – zh-CN.
+- 日本語 – ja.
+
+Toàn bộ tính năng mới phải có translation keys.
+
+Bao gồm:
+
+- Menu.
+- Search.
+- Filters.
+- Booking.
+- Payment.
+- Error messages.
+- Empty states.
+- Notifications.
+- Policies.
+- Amenities.
+- Collections.
+- Confirmation.
+
+Không hardcode chuỗi tiếng Việt trong component.
+
+Hỗ trợ định dạng:
+
+- Ngày tháng.
+- Giờ.
+- Số tiền.
+- Số lượng.
+- Khoảng cách.
+
+Tiền tệ mặc định VND.
+
+Chuẩn bị hỗ trợ hiển thị USD, CNY và JPY.
+
+Không sử dụng tỷ giá giả làm tỷ giá thực tế.
+
+==================================================
+26. UI/UX DESIGN SYSTEM
+==================================================
+
+Giữ nguyên thương hiệu NTrip hiện tại.
+
+Phong cách:
+
+- Modern travel marketplace.
+- Premium nhưng thân thiện.
+- Mobile-first.
+- Hình ảnh lớn.
+- Typography rõ ràng.
+- Khoảng trắng hợp lý.
+- Icon đồng nhất.
+- Tránh lạm dụng gradient.
+- Tránh quá nhiều card lồng nhau.
+- Tránh giao diện giống dashboard quản trị.
+
+Mobile UX:
+
+- Sticky search.
+- Bottom sheet filters.
+- Swipeable galleries.
+- Sticky booking CTA.
+- Floating map toggle.
+- Touch target tối thiểu 44px.
+- Hỗ trợ safe area.
+- Không che bottom navigation.
+
+Desktop UX:
+
+- Search bar rõ ràng.
+- Filter sidebar.
+- Map split screen.
+- Sticky booking summary.
+- Responsive gallery.
+
+Bổ sung đầy đủ:
+
+- Loading skeleton.
+- Empty state.
+- Error state.
+- Retry.
+- Image fallback.
+- Toast.
+- Confirmation dialog.
+- Form validation.
+- Keyboard navigation.
+- Accessible labels.
+
+Kiểm tra tại các kích thước:
+
+- 360px.
+- 390px.
+- 430px.
+- 768px.
+- 1024px.
+- 1440px.
+
+==================================================
+27. SEO, PERFORMANCE & VERCEL
+==================================================
+
+Tạo route theo router hiện tại.
+
+Đề xuất:
+
+/stays
+/stays/search
+/stays/near-me
+/stays/hourly
+/stays/overnight
+/stays/day-use
+/stays/long-stay
+/stays/staycation
+/stays/deals
+/stays/collections/:slug
+/stays/destination/:slug
+/stays/:slug
+/stays/:slug/rooms/:roomId
+/checkout
+/my-bookings
+/my-bookings/:bookingId
+
+Điều chỉnh theo cấu trúc hiện có để tránh xung đột.
+
+Yêu cầu SEO:
+
+- Dynamic title.
+- Meta description.
+- Canonical URL.
+- Open Graph.
+- Breadcrumb.
+- Structured data phù hợp.
+- Sitemap nếu kiến trúc hỗ trợ.
+- Không index trang checkout và tài khoản.
+- Không index dữ liệu demo như cơ sở có thật.
+
+Performance:
+
+- Lazy loading.
+- Route-based code splitting.
+- Image optimization.
+- Responsive images.
+- Debounce search.
+- Pagination hoặc infinite scroll.
+- Cache dữ liệu phù hợp.
+- Không cache sai dữ liệu availability.
+- Tránh tải toàn bộ dữ liệu phòng khi mở trang chủ.
+
+Đảm bảo:
+
+- Build thành công.
+- Không lỗi TypeScript.
+- Không lỗi import.
+- Không lỗi refresh deep link trên Vercel.
+- Không để lộ secrets.
+- Không phụ thuộc filesystem ghi dữ liệu lâu dài
+  trên Vercel serverless.
+
+==================================================
+28. TESTING & ACCEPTANCE CRITERIA
+==================================================
+
+Bắt buộc kiểm tra các tình huống sau:
+
+TEST 01
+Tìm phòng nghỉ 3 giờ gần vị trí hiện tại.
+
+TEST 02
+Tìm phòng qua đêm từ 22:00 đến 10:00 hôm sau.
+
+TEST 03
+Đặt phòng 2 ngày và thêm dịch vụ thuê xe.
+
+TEST 04
+Đặt phòng và thêm spa, cà phê, workshop.
+
+TEST 05
+Đặt phòng trùng khung giờ đã có khách.
+Hệ thống phải từ chối.
+
+TEST 06
+Đặt phòng trong thời gian vệ sinh.
+Hệ thống phải từ chối.
+
+TEST 07
+So sánh giá theo giờ và giá gói.
+
+TEST 08
+Thay đổi ngày giờ và tự động tính lại giá.
+
+TEST 09
+Hết thời gian giữ phòng khi checkout.
+
+TEST 10
+Hủy một dịch vụ trong đơn hàng nhiều dịch vụ.
+
+TEST 11
+Gia hạn phòng khi còn trống.
+
+TEST 12
+Gia hạn phòng khi đã có booking kế tiếp.
+
+TEST 13
+Người dùng từ chối quyền định vị.
+
+TEST 14
+Chuyển đổi đầy đủ 4 ngôn ngữ.
+
+TEST 15
+Refresh trực tiếp trang chi tiết trên Vercel.
+
+TEST 16
+Thanh toán mô phỏng thành công và thất bại.
+
+TEST 17
+Đăng nhập và xem lại lịch sử đặt phòng.
+
+TEST 18
+Kiểm tra mobile không tràn màn hình.
+
+TEST 19
+Phòng theo giờ xung đột với booking theo ngày.
+
+TEST 20
+Hai khách đồng thời đặt cùng một phòng.
+Kiểm tra bằng backend nếu đã có.
+Nếu chưa có, ghi rõ giới hạn demo.
+
+TEST 21
+Kiểm tra tất cả chức năng cũ của NTrip
+sau khi nâng cấp.
+
+==================================================
+29. THỨ TỰ TRIỂN KHAI
+==================================================
+
+P0 – CORE BOOKING
+
+1. Audit source code.
+2. Data model.
+3. Master data.
+4. Flexible Booking Engine.
+5. Availability Engine.
+6. Pricing Engine.
+7. Search.
+8. Property Detail.
+9. Checkout.
+10. My Bookings.
+
+P1 – COMPETITIVE FEATURES
+
+11. Near Me.
+12. Map Search.
+13. Experience Collections.
+14. Add-ons.
+15. Unified Cart.
+16. Combo.
+17. Flash Sale.
+18. Reviews.
+
+P2 – ADVANCED FEATURES
+
+19. AI Stay Assistant.
+20. Personalization.
+21. Price Alerts.
+22. Digital Check-in.
+23. Smart Lock Adapter.
+24. NTrip Pro API Contract.
+
+Hoàn thành P0 trước khi mở rộng P1 và P2.
+Không bỏ dở luồng đặt phòng chính để ưu tiên
+các tính năng trang trí.
+
+==================================================
+30. OUTPUT & DOCUMENTATION
+==================================================
+
+Sau khi triển khai, tạo hoặc cập nhật:
+
+- README.md
+- docs/NTRIP_STAY_FEATURES.md
+- docs/NTRIP_STAY_ARCHITECTURE.md
+- docs/NTRIP_PRO_API_CONTRACT.md
+- docs/NTRIP_STAY_TEST_REPORT.md
+- docs/PRODUCTION_CHECKLIST.md
+- .env.example
+
+Báo cáo cuối cùng gồm:
+
+1. Những tính năng đã có trước khi nâng cấp.
+2. Những tính năng đã được bổ sung.
+3. Những tính năng đã được cải tiến.
+4. Danh sách file đã thay đổi.
+5. Danh sách route mới.
+6. Cấu trúc dữ liệu mới.
+7. Kết quả build thực tế.
+8. Kết quả test thực tế.
+9. Các chức năng đang chạy demo.
+10. Các API cần kết nối khi production.
+11. Những vấn đề còn tồn tại.
+12. Đề xuất bước nâng cấp tiếp theo.
+
+Không báo cáo PASS nếu chưa thực sự chạy test.
+Không báo cáo production-ready nếu còn sử dụng
+thanh toán hoặc inventory mô phỏng.
+
+==================================================
+FINAL INSTRUCTION
+==================================================
+
+Hãy trực tiếp kiểm tra source code và bắt đầu
+triển khai toàn bộ các nâng cấp trên.
+
+Không chỉ trả về kế hoạch hoặc bản mô tả.
+
+Hãy viết code, cập nhật giao diện, triển khai
+business logic, tạo dữ liệu demo, kiểm tra build
+và sửa các lỗi phát sinh trong phạm vi dự án.
+
+Ưu tiên một ứng dụng hoàn chỉnh, đẹp, nhanh,
+dễ sử dụng và chạy được ngay trên Vercel.
+
+Giữ nguyên toàn bộ những giá trị đã xây dựng
+của NTrip và nâng cấp NTrip thành nền tảng
+du lịch, lưu trú và trải nghiệm địa phương
+có khả năng sử dụng hằng ngày.

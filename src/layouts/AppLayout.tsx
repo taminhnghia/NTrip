@@ -22,6 +22,7 @@ import { APP_CONFIG, LOCALE_META } from '@/config/appConfig';
 import { useI18n } from '@/hooks/useI18n';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { useMarketplaceStore } from '@/stores/useMarketplaceStore';
+import { useFlexibleStayStore } from '@/stores/useFlexibleStayStore';
 import { useOnlineStatus, usePWAInstall } from '@/hooks/usePWA';
 import { NTripLogo } from '@/components/common/NTripLogo';
 
@@ -37,6 +38,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const resetAllDemoData = useNTripStore((s) => s.resetAllDemoData);
   const cartCount = useMarketplaceStore((s) => s.smartCart.length);
   const resetMarketplace = useMarketplaceStore((s) => s.resetMarketplace);
+  const resetFlexibleStay = useFlexibleStayStore((s) => s.resetFlexibleStay);
   const isOnline = useOnlineStatus();
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
 
@@ -291,6 +293,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 <h4 className="text-sm font-semibold text-white mb-3">{t('nav.explore')}</h4>
                 <ul className="space-y-2 text-xs text-white/70">
                   <li><Link to={lp('/stays')} className="hover:text-white">{t('nav.stays')}</Link></li>
+                  <li><Link to={lp('/stays/hourly')} className="hover:text-white">{t('stay.modeHourly')}</Link></li>
+                  <li><Link to={lp('/stays/overnight')} className="hover:text-white">{t('stay.modeOvernight')}</Link></li>
+                  <li><Link to={lp('/stays/near-me')} className="hover:text-white">{t('stay.qaNearMe')}</Link></li>
+                  <li><Link to={lp('/stays/deals')} className="hover:text-white">{t('stay.qaDeals')}</Link></li>
+                  <li><Link to={lp('/my-bookings')} className="hover:text-white">{t('stay.myBookingsTitle')}</Link></li>
                   <li><Link to={lp('/tours')} className="hover:text-white">{t('mkt.toursTitle')}</Link></li>
                   <li><Link to={lp('/tickets')} className="hover:text-white">{t('mkt.ticketsTitle')}</Link></li>
                   <li><Link to={lp('/rentals')} className="hover:text-white">{t('mkt.rentalsTitle')}</Link></li>
@@ -333,6 +340,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                       onClick={() => {
                         resetAllDemoData();
                         resetMarketplace();
+                        resetFlexibleStay();
                         showToast(t('common.resetConfirmed'));
                       }}
                       className="inline-flex items-center gap-1.5 text-white/70 hover:text-white"
