@@ -457,6 +457,7 @@ export function PartnerDetailPage() {
   const { slug = '' } = useParams<{ slug: string }>();
   const { locale, t, lp } = useI18n();
   const partner = getPartnerBySlug(slug);
+  const [activeTab, setActiveTab] = useState<'all' | 'tours' | 'tickets' | 'vehicles'>('all');
 
   if (!partner) {
     return <div className="max-w-3xl mx-auto px-4 py-16 text-center">{t('common.notFoundTitle')}</div>;
@@ -465,6 +466,13 @@ export function PartnerDetailPage() {
   const tours = DEMO_TOURS.filter((x) => x.supplierId === partner.id);
   const tickets = DEMO_TICKETS.filter((x) => x.supplierId === partner.id);
   const vehicles = DEMO_VEHICLES.filter((x) => x.supplierId === partner.id);
+
+  const tabs: Array<{ id: 'all' | 'tours' | 'tickets' | 'vehicles'; label: string; count: number }> = [
+    { id: 'all', label: 'All', count: tours.length + tickets.length + vehicles.length },
+    ...(tours.length > 0 ? [{ id: 'tours' as const, label: t('mkt.toursTitle'), count: tours.length }] : []),
+    ...(tickets.length > 0 ? [{ id: 'tickets' as const, label: t('mkt.ticketsTitle'), count: tickets.length }] : []),
+    ...(vehicles.length > 0 ? [{ id: 'vehicles' as const, label: t('mkt.rentalsTitle'), count: vehicles.length }] : []),
+  ];
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-8">
@@ -475,9 +483,25 @@ export function PartnerDetailPage() {
         <div className="text-xs text-[#64748B] pt-2 border-t border-[#E2E8F0]">
           {partner.rating.toFixed(1)} ({partner.reviewCount}) · {partner.responseTimeLabel[locale]} · {partner.policies[locale]}
         </div>
+        {tabs.length > 1 && (
+          <div className="flex flex-wrap gap-2 pt-3">
+            {tabs.map((tb) => (
+              <button
+                key={tb.id}
+                type="button"
+                onClick={() => setActiveTab(tb.id)}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+                  activeTab === tb.id ? 'border-[#0066FF] bg-[#EFF6FF] text-[#0066FF]' : 'border-[#E2E8F0] bg-white text-[#64748B]'
+                }`}
+              >
+                {tb.label} ({tb.count})
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      {tours.length > 0 && (
+      {tours.length > 0 && (activeTab === 'all' || activeTab === 'tours') && (
         <section className="space-y-4">
           <h2 className="text-lg font-bold text-[#172B4D]">{t('mkt.toursTitle')}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -487,7 +511,7 @@ export function PartnerDetailPage() {
           </div>
         </section>
       )}
-      {tickets.length > 0 && (
+      {tickets.length > 0 && (activeTab === 'all' || activeTab === 'tickets') && (
         <section className="space-y-4">
           <h2 className="text-lg font-bold text-[#172B4D]">{t('mkt.ticketsTitle')}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -497,7 +521,7 @@ export function PartnerDetailPage() {
           </div>
         </section>
       )}
-      {vehicles.length > 0 && (
+      {vehicles.length > 0 && (activeTab === 'all' || activeTab === 'vehicles') && (
         <section className="space-y-4">
           <h2 className="text-lg font-bold text-[#172B4D]">{t('mkt.rentalsTitle')}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">

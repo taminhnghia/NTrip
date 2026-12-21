@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
@@ -13,6 +13,7 @@ import {
   Mountain,
   Palmtree,
   Play,
+  Search,
   ShieldCheck,
   Sparkles,
   Tent,
@@ -29,6 +30,8 @@ import { CURATED_COLLECTIONS } from '@/data/collectionsData';
 import { DEMO_DEALS, DEMO_EXPERIENCES, DEMO_REELS, FAQ_ITEMS, TRAVEL_GUIDES } from '@/data/contentData';
 import { useI18n } from '@/hooks/useI18n';
 import { useNTripStore } from '@/stores/useNTripStore';
+import { useNTripV2Store } from '@/stores/useNTripV2Store';
+import { parseGlobalSearchIntent } from '@/services/globalSearchV2';
 import { getDiscountedNightlyPrice } from '@/services/pricingService';
 import { getRecommendations } from '@/services/recommendationService';
 import { formatShortDate } from '@/utils/date';
@@ -52,6 +55,17 @@ export function HomePage() {
   const bookings = useNTripStore((s) => s.bookings);
   const search = useNTripStore((s) => s.search);
   const toggleWishlist = useNTripStore((s) => s.toggleWishlist);
+  const addSearchHistory = useNTripV2Store((s) => s.addSearchHistory);
+  const [globalQuery, setGlobalQuery] = useState('');
+
+  const handleGlobalSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    const q = globalQuery.trim();
+    if (!q) return;
+    addSearchHistory(q);
+    const intent = parseGlobalSearchIntent(q);
+    navigate(lp(intent.targetRoute));
+  };
 
   const sectionOrder = useMemo(
     () => HOMEPAGE_SECTIONS.filter((s) => s.visible).sort((a, b) => a.order - b.order),
@@ -189,8 +203,26 @@ export function HomePage() {
                   </div>
                 </div>
 
-                <div className="max-w-5xl">
+                <div className="max-w-5xl space-y-3">
                   <ServiceSearchPanel />
+                  <form onSubmit={handleGlobalSearch} className="flex items-center gap-2 max-w-2xl">
+                    <div className="relative flex-1">
+                      <Search className="h-3.5 w-3.5 text-white/60 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={globalQuery}
+                        onChange={(e) => setGlobalQuery(e.target.value)}
+                        placeholder={t('v2.globalSearchPlaceholder')}
+                        className="w-full h-9 rounded-xl bg-white/10 border border-white/20 pl-9 pr-3 text-xs text-white placeholder:text-white/65 focus:outline-none focus:border-[#00E0CE]"
+                      />
+                    </div>
+                    <button
+                      type="submit"
+                      className="h-9 px-3.5 rounded-xl bg-[#00B8A9] hover:bg-[#00A396] text-white text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
+                    >
+                      {t('v2.globalSearchCta')}
+                    </button>
+                  </form>
                 </div>
               </div>
             </div>

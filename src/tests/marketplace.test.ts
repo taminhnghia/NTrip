@@ -453,7 +453,9 @@ test('Pending tour stays PENDING_CONFIRMATION and instant voucher is stamped inv
   const refundCheck = computeRefundByPolicy('free_24h', 1000000, FUTURE_DATE_2);
   assert.equal(refundCheck.refundableAmountVnd, 1000000);
   const cancelled = cancelSingleChildReservation(pendingChild);
-  assert.equal(cancelled.bookingStatus, 'REFUNDED');
+  assert.equal(cancelled.bookingStatus, 'CANCELLED');
+  assert.equal(cancelled.paymentStatus, 'REFUND_PENDING');
+  assert.equal(cancelled.refundStatus, 'REQUESTED');
   assert.ok(cancelled.refundableAmountVnd > 0);
 });
 

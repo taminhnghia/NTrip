@@ -23,6 +23,7 @@ import { useI18n } from '@/hooks/useI18n';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { useMarketplaceStore } from '@/stores/useMarketplaceStore';
 import { useFlexibleStayStore } from '@/stores/useFlexibleStayStore';
+import { useNTripV2Store } from '@/stores/useNTripV2Store';
 import { useOnlineStatus, usePWAInstall } from '@/hooks/usePWA';
 import { NTripLogo } from '@/components/common/NTripLogo';
 
@@ -39,13 +40,15 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const cartCount = useMarketplaceStore((s) => s.smartCart.length);
   const resetMarketplace = useMarketplaceStore((s) => s.resetMarketplace);
   const resetFlexibleStay = useFlexibleStayStore((s) => s.resetFlexibleStay);
+  const v2Notifications = useNTripV2Store((s) => s.v2Notifications);
+  const resetV2 = useNTripV2Store((s) => s.resetV2);
   const isOnline = useOnlineStatus();
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
 
   const [scrolled, setScrolled] = useState(false);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
 
-  const unreadCount = notifications.filter((n) => !n.read).length;
+  const unreadCount = notifications.filter((n) => !n.read).length + v2Notifications.filter((n) => !n.read).length;
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
@@ -320,6 +323,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 <h4 className="text-sm font-semibold text-white mb-3">{t('brand.name')}</h4>
                 <ul className="space-y-2 text-xs text-white/70">
                   <li><Link to={lp('/partner')} className="hover:text-white">{t('nav.partner')}</Link></li>
+                  <li><Link to={lp('/mobility')} className="hover:text-white">Mobility V2</Link></li>
+                  <li><Link to={lp('/local')} className="hover:text-white">Local Services V2</Link></li>
+                  <li><Link to={lp('/combo-builder')} className="hover:text-white">Combo Builder</Link></li>
+                  <li><Link to={lp('/group-travel')} className="hover:text-white">Group Travel</Link></li>
+                  <li><Link to={lp('/trip-wallet')} className="hover:text-white">Trip Wallet</Link></li>
+                  <li><Link to={lp('/rewards')} className="hover:text-white">Rewards</Link></li>
+                  <li><Link to={lp('/vouchers')} className="hover:text-white">Voucher Wallet</Link></li>
                   <li><Link to={lp('/creator')} className="hover:text-white">Creator Studio</Link></li>
                   <li><Link to={lp('/affiliate')} className="hover:text-white">Affiliate</Link></li>
                   <li><Link to={lp('/guides')} className="hover:text-white">{t('sections.guidesTitle')}</Link></li>
@@ -341,6 +351,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                         resetAllDemoData();
                         resetMarketplace();
                         resetFlexibleStay();
+                        resetV2();
                         showToast(t('common.resetConfirmed'));
                       }}
                       className="inline-flex items-center gap-1.5 text-white/70 hover:text-white"
@@ -356,7 +367,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <div className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-white/60">
               <span>{t('common.allRights')}</span>
               <span className="tabular-nums font-medium text-white/75">
-                NTrip V{APP_CONFIG.version.replace(/\.0$/, '')} · Base FX: VND · Demo Rates
+                NTrip V{APP_CONFIG.version.split('.').slice(0, 2).join('.')} · Base FX: VND · Demo Rates
               </span>
             </div>
           </div>

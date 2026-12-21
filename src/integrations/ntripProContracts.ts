@@ -18,6 +18,7 @@ import type {
   PropertyServiceCapability,
   RefundRecord,
 } from '@/types/smartStay';
+import { createRemoteNotConfiguredResult, type RemoteAdapterResult } from '@/services/ntripProEventBus';
 
 export interface SharedIdentifiers {
   organizationId: string;
@@ -124,3 +125,69 @@ export interface NTripProEventEnvelope<TPayload = Record<string, unknown>> {
   identifiers: SharedIdentifiers;
   payload: TPayload;
 }
+
+// ========================
+// V2.0 EXTENDED CONTRACTS (PHASE 05)
+// ========================
+
+export const NTRIP_PRO_SCHEMA_VERSION = '2.0.0';
+
+export interface VenueRepositoryV2 {
+  listByDestination(destinationSlug: string): Promise<RemoteAdapterResult<Array<{ id: string; slug: string; kind: string }>>>;
+}
+
+export interface VehicleRepositoryV2 {
+  listUnits(listingId: string): Promise<RemoteAdapterResult<Array<{ unitId: string; status: string }>>>;
+}
+
+export interface MenuRepositoryV2 {
+  getMenu(venueId: string): Promise<RemoteAdapterResult<Array<{ id: string; basePriceVnd: number }>>>;
+}
+
+export interface AppointmentRepositoryV2 {
+  checkAvailability(params: {
+    venueId: string;
+    treatmentId: string;
+    staffId: string;
+    date: string;
+    startTime: string;
+  }): Promise<RemoteAdapterResult<{ available: boolean }>>;
+}
+
+export interface OrderRepositoryV2 {
+  submitOrder(orderId: string, idempotencyKey: string): Promise<RemoteAdapterResult<{ orderId: string }>>;
+}
+
+export interface AffiliateRepositoryV2 {
+  listCommissions(affiliateId: string): Promise<RemoteAdapterResult<Array<{ id: string; status: string; commissionAmountVnd: number }>>>;
+}
+
+export interface LoyaltyRepositoryV2 {
+  getPointsBalance(customerId: string): Promise<RemoteAdapterResult<{ availablePoints: number }>>;
+}
+
+/** Remote adapter registry returning explicit NOT_CONFIGURED when VITE_NTRIP_PRO_URL is absent */
+export const remoteNTripProAdapters = {
+  venue: {
+    listByDestination: async () => createRemoteNotConfiguredResult<Array<{ id: string; slug: string; kind: string }>>('VenueRepositoryV2'),
+  } as VenueRepositoryV2,
+  vehicle: {
+    listUnits: async () => createRemoteNotConfiguredResult<Array<{ unitId: string; status: string }>>('VehicleRepositoryV2'),
+  } as VehicleRepositoryV2,
+  menu: {
+    getMenu: async () => createRemoteNotConfiguredResult<Array<{ id: string; basePriceVnd: number }>>('MenuRepositoryV2'),
+  } as MenuRepositoryV2,
+  appointment: {
+    checkAvailability: async () => createRemoteNotConfiguredResult<{ available: boolean }>('AppointmentRepositoryV2'),
+  } as AppointmentRepositoryV2,
+  order: {
+    submitOrder: async () => createRemoteNotConfiguredResult<{ orderId: string }>('OrderRepositoryV2'),
+  } as OrderRepositoryV2,
+  affiliate: {
+    listCommissions: async () => createRemoteNotConfiguredResult<Array<{ id: string; status: string; commissionAmountVnd: number }>>('AffiliateRepositoryV2'),
+  } as AffiliateRepositoryV2,
+  loyalty: {
+    getPointsBalance: async () => createRemoteNotConfiguredResult<{ availablePoints: number }>('LoyaltyRepositoryV2'),
+  } as LoyaltyRepositoryV2,
+};
+

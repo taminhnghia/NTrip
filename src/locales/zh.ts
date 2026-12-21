@@ -1345,4 +1345,17 @@ export const zh: TranslationDict = {
     timelineRangeLabel: '房态时间范围',
     totalEstBasis: '所选时段的预估总价',
   },
+  v2: {
+    affiliateNav: '推广合作',
+    comboBuilderNav: '自由组合',
+    globalSearchPlaceholder: '智能搜索：“附近越式咖啡”、“租电动车”、“2人Spa”、“大叻套餐”...',
+    globalSearchCta: '智能搜索',
+    groupTravelNav: '结伴同行',
+    localNav: '本地服务',
+    mobilityNav: '出行与租车',
+    rewardsNav: '积分奖励',
+    tripWalletNav: '行程卡包',
+    vouchersNav: '优惠券包',
+    workshopsNav: '手作工坊',
+  },
 };

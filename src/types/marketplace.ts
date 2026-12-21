@@ -37,6 +37,8 @@ export type ChildPaymentStatus =
   | 'DEPOSIT_PAID'
   | 'PAID'
   | 'PAY_AT_VENUE'
+  | 'REFUND_PENDING'
+  | 'PARTIALLY_REFUNDED'
   | 'REFUNDED';
 
 export type ChildFulfillmentStatus =
@@ -494,6 +496,13 @@ export interface ChildReservation {
   bookingStatus: ChildReservationStatus;
   paymentStatus: ChildPaymentStatus;
   fulfillmentStatus: ChildFulfillmentStatus;
+  refundStatus?: 'NONE' | 'REQUESTED' | 'APPROVED' | 'PROCESSING' | 'COMPLETED' | 'FAILED' | 'REJECTED';
+  supplierConfirmationStatus?: 'NOT_REQUIRED' | 'PENDING' | 'CONFIRMED' | 'REJECTED';
+  branchId?: string;
+  deliveryFeeVnd?: number;
+  taxVnd?: number;
+  discountAllocatedVnd?: number;
+  netPaidVnd?: number;
   cancellationPolicy: CancellationPolicyType;
   confirmationMode: ConfirmationMode;
   refundableAmountVnd: number;
@@ -524,6 +533,9 @@ export interface TravelOrder {
   payableLaterVnd: number;
   childReservationIds: string[];
   overallStatus: 'CONFIRMED' | 'PARTIALLY_PENDING' | 'PARTIALLY_CANCELLED' | 'CANCELLED' | 'COMPLETED';
+  refundsPendingVnd?: number;
+  refundsCompletedVnd?: number;
+  netPaidVnd?: number;
   createdAt: string;
   isDemoOrder: true;
 }

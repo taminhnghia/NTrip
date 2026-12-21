@@ -1,0 +1,964 @@
+import { useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  ArrowLeft,
+  CalendarClock,
+  Coffee,
+  MapPin,
+  Minus,
+  Plus,
+  Sparkles,
+  Utensils,
+} from 'lucide-react';
+import { addDays, format } from 'date-fns';
+import { DEMO_VENUES } from '@/data/diningWellnessData';
+import { DEMO_PARTNERS } from '@/data/partnersData';
+import {
+  DEMO_CAFE_MENU,
+  DEMO_DINING_TABLES,
+  DEMO_SPA_STAFF,
+  DEMO_SPA_TREATMENTS,
+  DEMO_WORKSHOPS,
+} from '@/data/localV2Data';
+import { useI18n } from '@/hooks/useI18n';
+import { useCurrency } from '@/hooks/useCurrency';
+import { useNTripStore } from '@/stores/useNTripStore';
+import { useNTripV2Store } from '@/stores/useNTripV2Store';
+import {
+  calculateMenuLinePrice,
+  checkSpaAppointmentAvailability,
+  checkWorkshopSession,
+  findAvailableDiningTable,
+} from '@/services/localServicesEngine';
+import type { FoodOrderLine } from '@/types/v2';
+import { SmartImage } from '@/components/common/SmartImage';
+
+const TOMORROW = format(addDays(new Date(), 1), 'yyyy-MM-dd');
+
+export function LocalMarketplaceHubPage() {
+  const { locale, lp } = useI18n();
+  const { format: fmt } = useCurrency();
+
+  const shortcuts = [
+    { to: '/coffee', title: 'Cà phê đặc sản', desc: 'Đặt trước Cà phê sữa đá, Bạc xỉu, Cold Brew, Cà phê muối.' },
+    { to: '/restaurants', title: 'Nhà hàng & Đặt bàn', desc: 'Kiểm tra chống trùng bàn và đặt món trước.' },
+    { to: '/wellness', title: 'Spa & Trị liệu', desc: 'Chọn chuyên viên + phòng, chống trùng lịch kèm giờ dọn.' },
+    { to: '/workshops', title: 'Workshop thủ công', desc: 'Pha cà phê, nấu ăn, gốm, nến thơm có hàng chờ.' },
+    { to: '/coworking', title: 'Coworking & Cafe làm việc', desc: 'Không gian Wi-Fi mạnh và bàn làm việc.' },
+    { to: '/laundry', title: 'Giặt ủi du lịch', desc: 'Lấy trả tại khách sạn (dịch vụ Demo).' },
+    { to: '/luggage-storage', title: 'Gửi hành lý', desc: 'Lưu trữ ngắn hạn theo giờ (Demo).' },
+    { to: '/events', title: 'Sự kiện & Hoạt động', desc: 'Nhạc sống, phiên chợ địa phương cuối tuần.' },
+  ];
+
+  return (
+    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-8">
+      <div className="rounded-2xl border border-[#E2E8F0] bg-[#10233F] text-white p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="space-y-2 max-w-2xl">
+          <div className="text-xs font-semibold text-[#00E0CE] uppercase">NTrip Local V2 · Demo Marketplace</div>
+          <h1 className="text-2xl sm:text-3xl font-bold">Khám phá địa phương & Đặt dịch vụ đa năng</h1>
+          <p className="text-sm text-white/80">
+            Cà phê Việt Nam tùy chỉnh vị, đặt bàn chống trùng, lịch Spa theo nhân viên/phòng và workshop thủ công — chạy trực tiếp trên trình duyệt.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Link to={lp('/coffee/morning-mist-roasters-da-lat-demo/menu')} className="rounded-xl bg-[#0066FF] hover:bg-[#0052CC] px-4 py-2.5 text-xs font-semibold text-white">
+            Thử đặt Cà phê ngay
+          </Link>
+          <Link to={lp('/near-me')} className="rounded-xl bg-white/10 hover:bg-white/20 px-4 py-2.5 text-xs font-semibold text-white">
+            Quanh đây (Demo)
+          </Link>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        {shortcuts.map((s) => (
+          <Link key={s.to} to={lp(s.to)} className="rounded-2xl border border-[#E2E8F0] bg-white p-5 hover:border-[#0066FF] transition-colors space-y-1.5">
+            <h2 className="text-sm font-bold text-[#172B4D]">{s.title}</h2>
+            <p className="text-xs text-[#64748B]">{s.desc}</p>
+          </Link>
+        ))}
+      </div>
+
+      <section className="space-y-4">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-bold text-[#172B4D]">Workshop nổi bật (Demo)</h2>
+          <Link to={lp('/workshops')} className="text-xs font-semibold text-[#0066FF] hover:underline">Xem tất cả</Link>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {DEMO_WORKSHOPS.map((w) => (
+            <Link key={w.id} to={lp(`/workshops/${w.slug}`)} className="rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden hover:border-[#0066FF]">
+              <div className="aspect-[16/10] bg-[#F1F5F9]">
+                <SmartImage src={w.images[0]} alt={w.title[locale]} className="w-full h-full object-cover" />
+              </div>
+              <div className="p-4 space-y-1.5">
+                <div className="text-[11px] font-semibold text-[#0F766E] uppercase">{w.category} · {w.durationMinutes}m</div>
+                <h3 className="text-sm font-bold text-[#172B4D] line-clamp-2">{w.title[locale]}</h3>
+                <div className="text-sm font-bold text-[#10233F] tabular-nums">{fmt(w.pricePerPersonVnd)}/người</div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+export function NearMeV2Page() {
+  const { locale, lp } = useI18n();
+  const [geoState, setGeoState] = useState<'idle' | 'granted' | 'denied'>('idle');
+  const [selectedDest, setSelectedDest] = useState('da-lat');
+
+  const requestGeo = () => {
+    if (!navigator.geolocation) {
+      setGeoState('denied');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      () => setGeoState('granted'),
+      () => setGeoState('denied')
+    );
+  };
+
+  const nearbyVenues = useMemo(
+    () => DEMO_VENUES.filter((v) => v.destinationSlug === selectedDest),
+    [selectedDest]
+  );
+
+  return (
+    <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="space-y-1">
+          <h1 className="text-2xl font-bold text-[#172B4D]">Khám phá quanh tôi (Không cần GPS vẫn dùng được)</h1>
+          <p className="text-xs text-[#64748B]">
+            Chọn khu vực thủ công hoặc cấp quyền vị trí trình duyệt. Dữ liệu khoảng cách thật chỉ khả dụng khi có tọa độ xác thực.
+          </p>
+        </div>
+        <button type="button" onClick={requestGeo} className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#0066FF] text-white text-xs font-semibold shrink-0">
+          <MapPin className="h-4 w-4" />
+          {geoState === 'granted' ? 'Đã bật định vị' : geoState === 'denied' ? 'Đã từ chối GPS (dùng chọn khu vực)' : 'Dùng vị trí thiết bị'}
+        </button>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {['da-lat', 'da-nang', 'hoi-an', 'phu-quoc', 'nha-trang', 'tp-hcm', 'ha-noi'].map((d) => (
+          <button
+            key={d}
+            type="button"
+            onClick={() => setSelectedDest(d)}
+            className={`px-3.5 py-2 rounded-xl text-xs font-semibold border ${
+              selectedDest === d ? 'border-[#0066FF] bg-[#EFF6FF] text-[#0066FF]' : 'border-[#E2E8F0] bg-white text-[#64748B]'
+            }`}
+          >
+            {d}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        {nearbyVenues.map((v) => (
+          <Link
+            key={v.id}
+            to={lp(v.kind === 'coffee' ? `/coffee/${v.slug}/menu` : v.kind === 'wellness' ? `/wellness/${v.slug}/treatments` : `/restaurants/${v.slug}/menu`)}
+            className="rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden hover:border-[#0066FF]"
+          >
+            <div className="aspect-[16/10] bg-[#F1F5F9]">
+              <SmartImage src={v.images[0]} alt={v.title[locale]} className="w-full h-full object-cover" />
+            </div>
+            <div className="p-4 space-y-1">
+              <div className="text-[11px] font-semibold text-[#0066FF] uppercase">{v.kind} · {v.openingHours}</div>
+              <h2 className="text-sm font-bold text-[#172B4D]">{v.title[locale]}</h2>
+              <p className="text-xs text-[#64748B]">{v.address[locale]}</p>
+            </div>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function VenuesDirectoryPage() {
+  const { locale, lp } = useI18n();
+  return (
+    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <h1 className="text-2xl sm:text-3xl font-bold text-[#172B4D]">Danh bạ địa điểm đối tác (Demo)</h1>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+        {DEMO_VENUES.map((v) => (
+          <Link key={v.id} to={lp(`/venues/${v.slug}`)} className="rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden hover:border-[#0066FF]">
+            <div className="aspect-[16/10] bg-[#F1F5F9]">
+              <SmartImage src={v.images[0]} alt={v.title[locale]} className="w-full h-full object-cover" />
+            </div>
+            <div className="p-4 space-y-1.5">
+              <div className="text-[11px] font-semibold text-[#0F766E] uppercase">{v.kind} · {v.destinationSlug}</div>
+              <h2 className="text-base font-bold text-[#172B4D]">{v.title[locale]}</h2>
+              <p className="text-xs text-[#64748B] line-clamp-2">{v.subtitle[locale]}</p>
+            </div>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function VenueDetailV2Page() {
+  const { slug = '' } = useParams<{ slug: string }>();
+  const { locale, lp } = useI18n();
+  const venue = DEMO_VENUES.find((v) => v.slug === slug) ?? DEMO_VENUES[0];
+  const partner = DEMO_PARTNERS.find((p) => p.id === venue.supplierId);
+
+  const actionPath =
+    venue.kind === 'coffee'
+      ? `/coffee/${venue.slug}/menu`
+      : venue.kind === 'wellness'
+        ? `/wellness/${venue.slug}/treatments`
+        : `/restaurants/${venue.slug}/menu`;
+
+  return (
+    <div className="max-w-[1000px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <Link to={lp('/venues')} className="inline-flex items-center gap-1.5 text-sm text-[#64748B] hover:text-[#0066FF]">
+        <ArrowLeft className="h-4 w-4" /> Danh bạ địa điểm
+      </Link>
+      <div className="rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden">
+        <div className="aspect-[21/9] bg-[#F1F5F9]">
+          <SmartImage src={venue.images[0]} alt={venue.title[locale]} className="w-full h-full object-cover" />
+        </div>
+        <div className="p-6 space-y-4">
+          <div>
+            <div className="text-xs font-semibold text-[#B45309]">DEMO VENUE · {venue.kind.toUpperCase()}</div>
+            <h1 className="text-2xl font-bold text-[#172B4D]">{venue.title[locale]}</h1>
+            <p className="text-sm text-[#64748B] mt-1">{venue.description[locale]}</p>
+          </div>
+          <div className="flex flex-wrap gap-3 pt-2">
+            <Link to={lp(actionPath)} className="h-10 px-5 rounded-xl bg-[#0066FF] text-white text-xs font-semibold flex items-center">
+              {venue.kind === 'coffee' ? 'Mở Menu đặt món trước' : venue.kind === 'wellness' ? 'Đặt lịch Spa & chọn KTV' : 'Đặt bàn & chống trùng'}
+            </Link>
+            {partner && (
+              <Link to={lp(`/partners/${partner.slug}`)} className="h-10 px-5 rounded-xl border border-[#E2E8F0] text-xs font-semibold flex items-center hover:border-[#0066FF]">
+                Gian hàng đối tác: {partner.name}
+              </Link>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function PartnerServiceDetailV2Page() {
+  const { slug = '', serviceSlug = '' } = useParams<{ slug: string; serviceSlug: string }>();
+  const { lp } = useI18n();
+  const partner = DEMO_PARTNERS.find((p) => p.slug === slug);
+
+  return (
+    <div className="max-w-[900px] mx-auto px-4 sm:px-6 py-8 space-y-4">
+      <Link to={lp(`/partners/${slug}`)} className="inline-flex items-center gap-1.5 text-sm text-[#64748B] hover:text-[#0066FF]">
+        <ArrowLeft className="h-4 w-4" /> Quay lại gian hàng đối tác
+      </Link>
+      <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-2">
+        <div className="text-xs font-semibold text-[#B45309]">DEMO SERVICE ENDPOINT</div>
+        <h1 className="text-2xl font-bold text-[#172B4D]">{partner?.name ?? slug} — {serviceSlug}</h1>
+        <p className="text-sm text-[#64748B]">
+          Dịch vụ thuộc gian hàng đa dịch vụ NTrip V2. Dữ liệu đặt lịch và thanh toán hoạt động ở chế độ mô phỏng DEMO.
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function CoffeeMenuV2Page() {
+  const { slug = '' } = useParams<{ slug: string }>();
+  const { locale, lp } = useI18n();
+  const { format: fmt } = useCurrency();
+  const navigate = useNavigate();
+  const showToast = useNTripStore((s) => s.showToast);
+  const createFoodOrder = useNTripV2Store((s) => s.createFoodOrder);
+
+  const venue = DEMO_VENUES.find((v) => v.slug === slug) ?? DEMO_VENUES.find((v) => v.kind === 'coffee') ?? DEMO_VENUES[0];
+  const [selectedId, setSelectedId] = useState(DEMO_CAFE_MENU[0].id);
+  const [qty, setQty] = useState(1);
+  const [sizeLabel, setSizeLabel] = useState('M');
+  const [temperature, setTemperature] = useState<'hot' | 'iced'>('iced');
+  const [sweetness, setSweetness] = useState<FoodOrderLine['sweetness']>('70%');
+  const [iceLevel, setIceLevel] = useState<FoodOrderLine['iceLevel']>('normal');
+  const [milkOption, setMilkOption] = useState('Condensed milk');
+  const [toppings, setToppings] = useState<string[]>([]);
+  const [note, setNote] = useState('');
+  const [fulfillment, setFulfillment] = useState<'pickup' | 'dine_in' | 'delivery'>('pickup');
+  const [pickupTime, setPickupTime] = useState('15:30');
+  const [basket, setBasket] = useState<FoodOrderLine[]>([]);
+
+  const item = DEMO_CAFE_MENU.find((m) => m.id === selectedId) ?? DEMO_CAFE_MENU[0];
+  const previewLine = useMemo(
+    () =>
+      calculateMenuLinePrice({
+        item,
+        quantity: qty,
+        sizeLabel,
+        temperature,
+        sweetness,
+        iceLevel,
+        milkOptionLabel: milkOption,
+        toppingLabels: toppings,
+        note,
+      }),
+    [item, qty, sizeLabel, temperature, sweetness, iceLevel, milkOption, toppings, note]
+  );
+
+  const subtotal = basket.reduce((s, l) => s + l.lineTotalVnd, 0);
+  const deliveryFee = fulfillment === 'delivery' && basket.length > 0 ? 18000 : 0;
+  const total = subtotal + deliveryFee;
+
+  const toggleTopping = (label: string) =>
+    setToppings((prev) => (prev.includes(label) ? prev.filter((x) => x !== label) : [...prev, label]));
+
+  const submitOrder = () => {
+    if (basket.length === 0) return;
+    const ord = createFoodOrder({
+      venueId: venue.id,
+      venueSlug: venue.slug,
+      venueName: venue.title[locale],
+      fulfillmentMode: fulfillment === 'delivery' ? 'delivery_to_room' : fulfillment === 'dine_in' ? 'dine_in_preorder' : 'pickup',
+      scheduledDate: TOMORROW,
+      scheduledTime: pickupTime,
+      lines: basket,
+      subtotalVnd: subtotal,
+      serviceFeeVnd: deliveryFee,
+      totalVnd: total,
+      status: 'CONFIRMED',
+      paymentStatus: 'PAY_AT_VENUE',
+    });
+    setBasket([]);
+    showToast(`Đã tạo đơn món ${ord.reference} (Demo).`);
+    navigate(lp('/my-food-orders'));
+  };
+
+  return (
+    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <Link to={lp('/local')} className="inline-flex items-center gap-1.5 text-sm text-[#64748B] hover:text-[#0066FF]">
+        <ArrowLeft className="h-4 w-4" /> Local Marketplace
+      </Link>
+      <div className="space-y-1">
+        <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B45309]">
+          <Coffee className="h-4 w-4" /> DIGITAL COFFEE MENU (DEMO)
+        </div>
+        <h1 className="text-2xl sm:text-3xl font-bold text-[#172B4D]">{venue.title[locale]}</h1>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="lg:col-span-7 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {DEMO_CAFE_MENU.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => {
+                  setSelectedId(m.id);
+                  setSizeLabel(m.sizes?.[0]?.label.en ?? 'M');
+                  setMilkOption(m.milkOptions?.[0]?.label.en ?? '');
+                  setToppings([]);
+                }}
+                className={`text-left rounded-2xl border p-4 transition-colors ${
+                  selectedId === m.id ? 'border-[#0066FF] bg-[#EFF6FF]' : 'border-[#E2E8F0] bg-white hover:border-[#0066FF]'
+                }`}
+              >
+                <div className="text-[11px] font-semibold text-[#0F766E]">{m.category}</div>
+                <div className="text-sm font-bold text-[#172B4D]">{m.name[locale]}</div>
+                <div className="text-xs text-[#64748B] line-clamp-2 mt-0.5">{m.description[locale]}</div>
+                <div className="text-sm font-bold text-[#10233F] tabular-nums mt-2">{fmt(m.basePriceVnd)}</div>
+              </button>
+            ))}
+          </div>
+
+          {/* Customizer */}
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-4">
+            <h2 className="text-base font-bold text-[#172B4D]">Tùy chỉnh: {item.name[locale]}</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
+              <div>
+                <label className="block text-[#64748B] mb-1">Kích cỡ</label>
+                <select value={sizeLabel} onChange={(e) => setSizeLabel(e.target.value)} className="w-full h-9 rounded-xl border border-[#E2E8F0] px-2 bg-white">
+                  {(item.sizes ?? [{ id: 'm', label: { vi: 'M', en: 'M', zh: 'M', ja: 'M' }, priceDeltaVnd: 0 }]).map((s) => (
+                    <option key={s.id} value={s.label.en}>{s.label[locale]} (+{fmt(s.priceDeltaVnd)})</option>
+                  ))}
+                </select>
+              </div>
+              {item.allowTempToggle && (
+                <div>
+                  <label className="block text-[#64748B] mb-1">Nhiệt độ</label>
+                  <select value={temperature} onChange={(e) => setTemperature(e.target.value as 'hot' | 'iced')} className="w-full h-9 rounded-xl border border-[#E2E8F0] px-2 bg-white">
+                    <option value="iced">Đá (Iced)</option>
+                    <option value="hot">Nóng (Hot)</option>
+                  </select>
+                </div>
+              )}
+              <div>
+                <label className="block text-[#64748B] mb-1">Độ ngọt</label>
+                <select value={sweetness} onChange={(e) => setSweetness(e.target.value as FoodOrderLine['sweetness'])} className="w-full h-9 rounded-xl border border-[#E2E8F0] px-2 bg-white">
+                  {(['0%', '30%', '50%', '70%', '100%'] as const).map((sw) => <option key={sw} value={sw}>{sw}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-[#64748B] mb-1">Mức đá</label>
+                <select value={iceLevel} onChange={(e) => setIceLevel(e.target.value as FoodOrderLine['iceLevel'])} className="w-full h-9 rounded-xl border border-[#E2E8F0] px-2 bg-white">
+                  <option value="none">Không đá</option>
+                  <option value="less">Ít đá</option>
+                  <option value="normal">Bình thường</option>
+                  <option value="extra">Nhiều đá</option>
+                </select>
+              </div>
+              {item.milkOptions && item.milkOptions.length > 0 && (
+                <div>
+                  <label className="block text-[#64748B] mb-1">Loại sữa</label>
+                  <select value={milkOption} onChange={(e) => setMilkOption(e.target.value)} className="w-full h-9 rounded-xl border border-[#E2E8F0] px-2 bg-white">
+                    {item.milkOptions.map((mk) => (
+                      <option key={mk.id} value={mk.label.en}>{mk.label[locale]} (+{fmt(mk.priceDeltaVnd)})</option>
+                    ))}
+                  </select>
+                </div>
+              )}
+            </div>
+
+            {item.toppings && item.toppings.length > 0 && (
+              <div className="flex flex-wrap gap-2 text-xs">
+                {item.toppings.map((tp) => (
+                  <label key={tp.id} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#E2E8F0] cursor-pointer">
+                    <input type="checkbox" checked={toppings.includes(tp.label.en)} onChange={() => toggleTopping(tp.label.en)} />
+                    <span>{tp.label[locale]} (+{fmt(tp.priceDeltaVnd)})</span>
+                  </label>
+                ))}
+              </div>
+            )}
+
+            <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ghi chú dị ứng / pha chế..." className="w-full h-9 rounded-xl border border-[#E2E8F0] px-3 text-xs" />
+
+            <div className="flex items-center justify-between gap-3 pt-2">
+              <div className="inline-flex items-center gap-2 border border-[#E2E8F0] rounded-xl px-2 h-10">
+                <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))}><Minus className="h-4 w-4" /></button>
+                <span className="w-6 text-center text-sm font-bold tabular-nums">{qty}</span>
+                <button type="button" onClick={() => setQty((q) => q + 1)}><Plus className="h-4 w-4" /></button>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setBasket((b) => [...b, previewLine]);
+                  showToast(`Đã thêm ${previewLine.name}.`);
+                }}
+                className="flex-1 h-10 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white text-xs font-semibold"
+              >
+                Thêm món · {fmt(previewLine.lineTotalVnd)}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <aside className="lg:col-span-5 rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-4">
+          <h2 className="text-base font-bold text-[#172B4D]">Đơn món của bạn</h2>
+          <div className="flex gap-2 text-xs">
+            {(['pickup', 'dine_in', 'delivery'] as const).map((f) => (
+              <button
+                key={f}
+                type="button"
+                onClick={() => setFulfillment(f)}
+                className={`flex-1 py-2 rounded-xl border font-semibold ${
+                  fulfillment === f ? 'border-[#0066FF] bg-[#EFF6FF] text-[#0066FF]' : 'border-[#E2E8F0] text-[#64748B]'
+                }`}
+              >
+                {f === 'pickup' ? 'Tự lấy' : f === 'dine_in' ? 'Tại quán' : 'Giao hàng'}
+              </button>
+            ))}
+          </div>
+          <input type="time" value={pickupTime} onChange={(e) => setPickupTime(e.target.value)} className="w-full h-9 rounded-xl border border-[#E2E8F0] px-3 text-xs tabular-nums" />
+
+          {basket.length === 0 ? (
+            <p className="text-xs text-[#64748B] py-4 text-center">Chưa có món nào trong đơn.</p>
+          ) : (
+            <ul className="space-y-2 border-y border-[#F1F5F9] py-3">
+              {basket.map((line, i) => (
+                <li key={i} className="text-xs flex justify-between gap-2">
+                  <div>
+                    <div className="font-semibold text-[#172B4D]">{line.quantity}× {line.name} ({line.sizeLabel})</div>
+                    <div className="text-[#64748B]">Ngọt {line.sweetness} · Đá {line.iceLevel} {line.milkOption ? `· ${line.milkOption}` : ''}</div>
+                  </div>
+                  <div className="font-bold tabular-nums">{fmt(line.lineTotalVnd)}</div>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <div className="space-y-1 text-xs">
+            <div className="flex justify-between"><span>Tạm tính</span><span className="tabular-nums">{fmt(subtotal)}</span></div>
+            {deliveryFee > 0 && <div className="flex justify-between"><span>Phí giao Demo</span><span className="tabular-nums">{fmt(deliveryFee)}</span></div>}
+            <div className="flex justify-between text-base font-bold text-[#10233F] pt-2 border-t border-[#E2E8F0]">
+              <span>Tổng đơn</span><span className="tabular-nums">{fmt(total)}</span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            disabled={basket.length === 0}
+            onClick={submitOrder}
+            className="w-full h-11 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] disabled:opacity-40 text-white text-sm font-semibold"
+          >
+            Xác nhận đặt món trước (Demo)
+          </button>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+export function RestaurantMenuReservationPage() {
+  const { slug = '' } = useParams<{ slug: string }>();
+  const { locale, lp } = useI18n();
+  const navigate = useNavigate();
+  const showToast = useNTripStore((s) => s.showToast);
+  const reservations = useNTripV2Store((s) => s.tableReservations);
+  const createTableReservation = useNTripV2Store((s) => s.createTableReservation);
+
+  const venue = DEMO_VENUES.find((v) => v.slug === slug) ?? DEMO_VENUES.find((v) => v.kind === 'restaurant') ?? DEMO_VENUES[0];
+  const [date, setDate] = useState(TOMORROW);
+  const [startTime, setStartTime] = useState('19:00');
+  const [partySize, setPartySize] = useState(2);
+  const [preferredIndoor, setPreferredIndoor] = useState(true);
+  const [note, setNote] = useState('');
+
+  const tableMatch = useMemo(
+    () =>
+      findAvailableDiningTable({
+        tables: DEMO_DINING_TABLES,
+        venueId: 'ven-rest-dl',
+        date,
+        startTime,
+        durationMinutes: 90,
+        partySize,
+        preferredIndoor,
+        existingReservations: reservations,
+      }),
+    [date, startTime, partySize, preferredIndoor, reservations]
+  );
+
+  const handleBook = () => {
+    if (!tableMatch.available || !tableMatch.table) {
+      showToast('Không còn bàn phù hợp trong khung giờ này.');
+      return;
+    }
+    const rec = createTableReservation({
+      venueId: venue.id,
+      venueSlug: venue.slug,
+      venueName: venue.title[locale],
+      tableId: tableMatch.table.tableId,
+      tableLabel: tableMatch.table.label,
+      date,
+      startTime,
+      durationMinutes: 90,
+      partySize,
+      customerName: 'Khách Demo',
+      customerPhone: '0900000000',
+      notes: note.trim(),
+      status: 'CONFIRMED',
+    });
+    showToast(`Đã giữ bàn ${tableMatch.table.label} (${rec.reference}).`);
+    navigate(lp('/my-reservations'));
+  };
+
+  return (
+    <div className="max-w-[920px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <Link to={lp('/restaurants')} className="inline-flex items-center gap-1.5 text-sm text-[#64748B] hover:text-[#0066FF]">
+        <ArrowLeft className="h-4 w-4" /> Nhà hàng
+      </Link>
+      <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-5">
+        <div className="space-y-1">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F766E]">
+            <Utensils className="h-4 w-4" /> TABLE COLLISION CHECK (DEMO)
+          </div>
+          <h1 className="text-2xl font-bold text-[#172B4D]">Đặt bàn tại {venue.title[locale]}</h1>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm tabular-nums" />
+          <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm tabular-nums" />
+          <input type="number" min={1} max={10} value={partySize} onChange={(e) => setPartySize(Math.max(1, Number(e.target.value) || 1))} className="h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm tabular-nums" />
+        </div>
+        <div className="flex gap-2 text-xs">
+          <button type="button" onClick={() => setPreferredIndoor(true)} className={`px-3 py-2 rounded-xl border font-semibold ${preferredIndoor ? 'border-[#0066FF] bg-[#EFF6FF] text-[#0066FF]' : 'border-[#E2E8F0]'}`}>Trong nhà</button>
+          <button type="button" onClick={() => setPreferredIndoor(false)} className={`px-3 py-2 rounded-xl border font-semibold ${!preferredIndoor ? 'border-[#0066FF] bg-[#EFF6FF] text-[#0066FF]' : 'border-[#E2E8F0]'}`}>Ngoài trời / Sân vườn</button>
+        </div>
+        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Yêu cầu ăn kiêng / sinh nhật..." className="w-full h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm" />
+
+        <div className={`rounded-xl p-4 text-xs font-medium ${tableMatch.available ? 'bg-[#ECFDF5] text-[#0F766E]' : 'bg-[#FEF2F2] text-[#DC2626]'}`}>
+          {tableMatch.available && tableMatch.table
+            ? `Bàn khả dụng: ${tableMatch.table.label} · ${tableMatch.table.area} (tối đa ${tableMatch.table.seatingCapacity} khách)`
+            : `Không khả dụng: ${tableMatch.reason === 'table_collision' ? 'Trùng lịch đặt bàn khung giờ này' : 'Không đủ sức chứa bàn đơn'}.`}
+        </div>
+
+        <button
+          type="button"
+          disabled={!tableMatch.available}
+          onClick={handleBook}
+          className="h-11 px-6 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] disabled:opacity-40 text-white text-sm font-semibold"
+        >
+          Xác nhận giữ bàn (Demo)
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function SpaTreatmentsV2Page() {
+  const { slug = '' } = useParams<{ slug: string }>();
+  const { locale, lp } = useI18n();
+  const { format: fmt } = useCurrency();
+  const navigate = useNavigate();
+  const showToast = useNTripStore((s) => s.showToast);
+  const appointments = useNTripV2Store((s) => s.spaAppointments);
+  const createSpaAppointment = useNTripV2Store((s) => s.createSpaAppointment);
+
+  const venue = DEMO_VENUES.find((v) => v.slug === slug) ?? DEMO_VENUES.find((v) => v.kind === 'wellness') ?? DEMO_VENUES[0];
+  const [treatmentId, setTreatmentId] = useState(DEMO_SPA_TREATMENTS[0].id);
+  const [staffId, setStaffId] = useState(DEMO_SPA_STAFF[0].staffId);
+  const [roomId, setRoomId] = useState('room-zen-1');
+  const [date, setDate] = useState(TOMORROW);
+  const [startTime, setStartTime] = useState('14:00');
+
+  const treatment = DEMO_SPA_TREATMENTS.find((x) => x.id === treatmentId) ?? DEMO_SPA_TREATMENTS[0];
+  const staff = DEMO_SPA_STAFF.find((x) => x.staffId === staffId) ?? DEMO_SPA_STAFF[0];
+
+  const avail = useMemo(
+    () =>
+      checkSpaAppointmentAvailability({
+        treatment,
+        staff,
+        roomId,
+        date,
+        startTime,
+        existingAppointments: appointments,
+      }),
+    [treatment, staff, roomId, date, startTime, appointments]
+  );
+
+  const handleBook = () => {
+    if (!avail.available) {
+      showToast(`Trùng lịch: ${avail.reason}.`);
+      return;
+    }
+    const rec = createSpaAppointment({
+      venueId: venue.id,
+      venueSlug: venue.slug,
+      venueName: venue.title[locale],
+      treatmentId: treatment.id,
+      treatmentName: treatment.name[locale],
+      staffId: staff.staffId,
+      staffName: staff.name,
+      roomId,
+      date,
+      startTime,
+      endTime: avail.endTime,
+      totalBlockMinutes: avail.totalBlockMinutes,
+      priceVnd: treatment.basePriceVnd,
+      status: 'CONFIRMED',
+      customerName: 'Khách Demo',
+      customerPhone: '0900000000',
+      notes: '',
+    });
+    showToast(`Đã đặt lịch Spa ${rec.reference} (Demo).`);
+    navigate(lp('/my-appointments'));
+  };
+
+  return (
+    <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <Link to={lp('/wellness')} className="inline-flex items-center gap-1.5 text-sm text-[#64748B] hover:text-[#0066FF]">
+        <ArrowLeft className="h-4 w-4" /> Spa & Wellness
+      </Link>
+      <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-5">
+        <div className="space-y-1">
+          <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F766E]">
+            <Sparkles className="h-4 w-4" /> STAFF + ROOM COLLISION GUARD (DEMO)
+          </div>
+          <h1 className="text-2xl font-bold text-[#172B4D]">{venue.title[locale]}</h1>
+          <p className="text-xs text-[#64748B]">Tự động khóa thời gian chuẩn bị + trị liệu + dọn phòng để chống trùng cả KTV và phòng.</p>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+          {DEMO_SPA_TREATMENTS.map((tr) => (
+            <button
+              key={tr.id}
+              type="button"
+              onClick={() => setTreatmentId(tr.id)}
+              className={`text-left rounded-2xl border p-4 ${treatmentId === tr.id ? 'border-[#0066FF] bg-[#EFF6FF]' : 'border-[#E2E8F0]'}`}
+            >
+              <div className="text-sm font-bold text-[#172B4D]">{tr.name[locale]}</div>
+              <div className="text-[11px] text-[#64748B] mt-1">
+                {tr.durationMinutes}p + {tr.prepMinutes}p chuẩn bị + {tr.cleanupMinutes}p dọn
+              </div>
+              <div className="text-sm font-bold text-[#10233F] tabular-nums mt-2">{fmt(tr.basePriceVnd)}</div>
+            </button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
+          <select value={staffId} onChange={(e) => setStaffId(e.target.value)} className="h-10 rounded-xl border border-[#E2E8F0] px-3 bg-white">
+            {DEMO_SPA_STAFF.map((s) => <option key={s.staffId} value={s.staffId}>{s.name}</option>)}
+          </select>
+          <select value={roomId} onChange={(e) => setRoomId(e.target.value)} className="h-10 rounded-xl border border-[#E2E8F0] px-3 bg-white">
+            <option value="room-zen-1">Phòng Zen 1</option>
+            <option value="room-zen-2">Phòng Zen 2</option>
+            <option value="room-wash-1">Phòng Gội Thảo Mộc</option>
+          </select>
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-10 rounded-xl border border-[#E2E8F0] px-3 tabular-nums" />
+          <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="h-10 rounded-xl border border-[#E2E8F0] px-3 tabular-nums" />
+        </div>
+
+        <div className={`rounded-xl p-4 text-xs font-medium ${avail.available ? 'bg-[#ECFDF5] text-[#0F766E]' : 'bg-[#FEF2F2] text-[#DC2626]'}`}>
+          {avail.available
+            ? `Khả dụng! Liệu trình kết thúc ${avail.endTime} (tổng khóa phòng/KTV ${avail.totalBlockMinutes} phút).`
+            : `Xung đột lịch: ${avail.reason === 'staff_collision' ? 'Chuyên viên bận khung giờ này' : 'Phòng trị liệu đang được sử dụng/dọn dẹp'}.`}
+        </div>
+
+        <button
+          type="button"
+          disabled={!avail.available}
+          onClick={handleBook}
+          className="h-11 px-6 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] disabled:opacity-40 text-white text-sm font-semibold"
+        >
+          Đặt lịch Spa (Demo) · {fmt(treatment.basePriceVnd)}
+        </button>
+      </div>
+    </div>
+  );
+}
+
+export function WorkshopsListPage() {
+  const { locale, lp } = useI18n();
+  const { format: fmt } = useCurrency();
+
+  return (
+    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <div className="space-y-1">
+        <div className="text-xs font-semibold text-[#0F766E] uppercase">DEMO WORKSHOPS</div>
+        <h1 className="text-2xl sm:text-3xl font-bold text-[#172B4D]">Workshop & Trải nghiệm thủ công</h1>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        {DEMO_WORKSHOPS.map((w) => (
+          <Link key={w.id} to={lp(`/workshops/${w.slug}`)} className="rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden hover:border-[#0066FF]">
+            <div className="aspect-[16/10] bg-[#F1F5F9]">
+              <SmartImage src={w.images[0]} alt={w.title[locale]} className="w-full h-full object-cover" />
+            </div>
+            <div className="p-4 space-y-1.5">
+              <div className="text-[11px] font-semibold text-[#0066FF] uppercase">{w.category} · {w.destinationSlug}</div>
+              <h2 className="text-sm font-bold text-[#172B4D]">{w.title[locale]}</h2>
+              <p className="text-xs text-[#64748B] line-clamp-2">{w.subtitle[locale]}</p>
+              <div className="text-sm font-bold text-[#10233F] tabular-nums pt-1">{fmt(w.pricePerPersonVnd)}/người</div>
+            </div>
+          </Link>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function WorkshopDetailPage() {
+  const { slug = '' } = useParams<{ slug: string }>();
+  const { locale, lp } = useI18n();
+  const { format: fmt } = useCurrency();
+  const navigate = useNavigate();
+  const showToast = useNTripStore((s) => s.showToast);
+  const enrollments = useNTripV2Store((s) => s.workshopEnrollments);
+  const createWorkshopEnrollment = useNTripV2Store((s) => s.createWorkshopEnrollment);
+
+  const ws = DEMO_WORKSHOPS.find((w) => w.slug === slug);
+  const [date, setDate] = useState(TOMORROW);
+  const [startTime, setStartTime] = useState(ws?.defaultTimes[0] ?? '09:00');
+  const [participants, setParticipants] = useState(2);
+
+  if (!ws) {
+    return <div className="max-w-3xl mx-auto px-4 py-16 text-center text-sm text-[#64748B]">Không tìm thấy workshop.</div>;
+  }
+
+  const check = checkWorkshopSession({ workshop: ws, date, startTime, participants, enrollments });
+
+  const handleEnroll = () => {
+    const isWaitlist = !check.available && check.canWaitlist;
+    if (!check.available && !check.canWaitlist) {
+      showToast('Suất học đã hết chỗ.');
+      return;
+    }
+    const rec = createWorkshopEnrollment({
+      workshopId: ws.id,
+      workshopSlug: ws.slug,
+      workshopTitle: ws.title[locale],
+      date,
+      startTime,
+      participants,
+      totalPriceVnd: ws.pricePerPersonVnd * participants,
+      status: isWaitlist ? 'WAITLISTED' : 'CONFIRMED',
+      customerName: 'Khách Demo',
+    });
+    showToast(isWaitlist ? `Đã vào danh sách chờ ${rec.reference}.` : `Đã đăng ký workshop ${rec.reference}.`);
+    navigate(lp('/my-activities'));
+  };
+
+  return (
+    <div className="max-w-[1000px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <Link to={lp('/workshops')} className="inline-flex items-center gap-1.5 text-sm text-[#64748B] hover:text-[#0066FF]">
+        <ArrowLeft className="h-4 w-4" /> Workshops
+      </Link>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-7 space-y-4">
+          <div className="aspect-[16/10] rounded-2xl overflow-hidden border border-[#E2E8F0]">
+            <SmartImage src={ws.images[0]} alt={ws.title[locale]} className="w-full h-full object-cover" />
+          </div>
+          <h1 className="text-2xl font-bold text-[#172B4D]">{ws.title[locale]}</h1>
+          <p className="text-sm text-[#64748B]">{ws.subtitle[locale]}</p>
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 text-xs space-y-1 text-[#64748B]">
+            <div>Host: <strong className="text-[#172B4D]">{ws.hostName}</strong></div>
+            <div>Điểm hẹn: <strong className="text-[#172B4D]">{ws.meetingPoint[locale]}</strong></div>
+            <div>Độ tuổi: <strong className="text-[#172B4D]">{ws.ageRestriction}</strong> · Tối đa {ws.maxParticipants} người/suất</div>
+            <div>Bao gồm: <strong className="text-[#172B4D]">{ws.materialsIncluded.map((m) => m[locale]).join(', ')}</strong></div>
+          </div>
+        </div>
+
+        <aside className="lg:col-span-5 rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-4 h-fit">
+          <div className="text-xl font-bold text-[#10233F] tabular-nums">{fmt(ws.pricePerPersonVnd)} <span className="text-xs font-normal text-[#64748B]">/ người</span></div>
+          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm tabular-nums" />
+          <div className="flex flex-wrap gap-2">
+            {ws.defaultTimes.map((tm) => (
+              <button key={tm} type="button" onClick={() => setStartTime(tm)} className={`px-3 py-1.5 rounded-xl text-xs font-semibold border ${startTime === tm ? 'border-[#0066FF] bg-[#EFF6FF] text-[#0066FF]' : 'border-[#E2E8F0]'}`}>
+                {tm}
+              </button>
+            ))}
+          </div>
+          <input type="number" min={1} max={ws.maxParticipants} value={participants} onChange={(e) => setParticipants(Math.max(1, Number(e.target.value) || 1))} className="w-full h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm tabular-nums" />
+          <div className="text-xs text-[#64748B]">
+            Còn trống: <strong className="text-[#172B4D] tabular-nums">{check.remainingSeats}/{ws.maxParticipants} chỗ</strong>
+          </div>
+          <div className="flex justify-between font-bold text-[#10233F] pt-2 border-t border-[#E2E8F0]">
+            <span>Tổng</span><span className="tabular-nums">{fmt(ws.pricePerPersonVnd * participants)}</span>
+          </div>
+          <button type="button" onClick={handleEnroll} className="w-full h-11 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white text-sm font-semibold">
+            {check.available ? 'Đăng ký suất học (Demo)' : check.canWaitlist ? 'Tham gia danh sách chờ (Waitlist)' : 'Hết chỗ'}
+          </button>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+export function LocalCategorySimplePage({ kind }: { kind: 'activities' | 'coworking' | 'luggage' | 'laundry' | 'events' }) {
+  const { lp } = useI18n();
+  const copy = {
+    activities: { title: 'Hoạt động địa phương & dã ngoại (Demo)', desc: 'Khám phá tour nửa ngày, trekking nhẹ và workshop sáng tạo.', link: '/workshops', cta: 'Xem Workshops' },
+    coworking: { title: 'Coworking & Cafe làm việc (Demo)', desc: 'Không gian Wi-Fi tốc độ cao, ổ cắm từng bàn, hỗ trợ gói ngày.', link: '/coffee/morning-mist-roasters-da-lat-demo/menu', cta: 'Đặt nước & chỗ ngồi' },
+    luggage: { title: 'Gửi hành lý ngắn hạn (Demo)', desc: 'Gửi vali sau giờ trả phòng, tính theo khung giờ (mô phỏng).', link: '/local', cta: 'Về Local Hub' },
+    laundry: { title: 'Giặt ủi du lịch giao tận nơi (Demo)', desc: 'Dịch vụ giặt sấy nhanh 24h cho khách lưu trú (mô phỏng).', link: '/local', cta: 'Về Local Hub' },
+    events: { title: 'Sự kiện & Phiên chợ địa phương (Demo)', desc: 'Lịch biểu diễn acoustic, triển lãm và ẩm thực cuối tuần.', link: '/workshops', cta: 'Khám phá trải nghiệm' },
+  }[kind];
+
+  return (
+    <div className="max-w-[900px] mx-auto px-4 sm:px-6 py-12 space-y-4">
+      <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 space-y-3">
+        <div className="text-xs font-semibold text-[#B45309]">DEMO CATEGORY</div>
+        <h1 className="text-2xl font-bold text-[#172B4D]">{copy.title}</h1>
+        <p className="text-sm text-[#64748B]">{copy.desc}</p>
+        <div className="pt-2">
+          <Link to={lp(copy.link)} className="inline-flex h-10 px-5 rounded-xl bg-[#0066FF] text-white text-xs font-semibold items-center">
+            {copy.cta}
+          </Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export function MyAppointmentsPage() {
+  const { format: fmt } = useCurrency();
+  const appts = useNTripV2Store((s) => s.spaAppointments);
+  const cancelSpaAppointment = useNTripV2Store((s) => s.cancelSpaAppointment);
+
+  return (
+    <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <h1 className="text-2xl font-bold text-[#172B4D]">Lịch hẹn Spa của tôi (Demo)</h1>
+      {appts.length === 0 ? (
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center text-sm text-[#64748B]">Chưa có lịch hẹn Spa nào.</div>
+      ) : (
+        <div className="space-y-3">
+          {appts.map((a) => (
+            <div key={a.id} className="rounded-2xl border border-[#E2E8F0] bg-white p-5 flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-1">
+                <div className="text-xs font-semibold text-[#0F766E] tabular-nums">{a.reference} · {a.status}</div>
+                <div className="text-base font-bold text-[#172B4D]">{a.treatmentName}</div>
+                <div className="text-xs text-[#64748B]"><CalendarClock className="inline h-3.5 w-3.5 mr-1" />{a.date} {a.startTime}–{a.endTime} · {a.staffName} · {a.roomId}</div>
+              </div>
+              <div className="text-right space-y-1">
+                <div className="text-sm font-bold tabular-nums">{fmt(a.priceVnd)}</div>
+                {a.status !== 'CANCELLED' && (
+                  <button type="button" onClick={() => cancelSpaAppointment(a.id)} className="text-xs font-semibold text-[#DC2626] hover:underline">
+                    Hủy lịch
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function MyTableReservationsPage() {
+  const reservations = useNTripV2Store((s) => s.tableReservations);
+  const cancelTableReservation = useNTripV2Store((s) => s.cancelTableReservation);
+
+  return (
+    <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <h1 className="text-2xl font-bold text-[#172B4D]">Lịch đặt bàn của tôi (Demo)</h1>
+      {reservations.length === 0 ? (
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center text-sm text-[#64748B]">Chưa có đặt bàn nào.</div>
+      ) : (
+        <div className="space-y-3">
+          {reservations.map((r) => (
+            <div key={r.id} className="rounded-2xl border border-[#E2E8F0] bg-white p-5 flex items-center justify-between gap-3">
+              <div>
+                <div className="text-xs font-semibold text-[#0066FF] tabular-nums">{r.reference} · {r.status}</div>
+                <div className="text-base font-bold text-[#172B4D]">{r.venueName} — Bàn {r.tableLabel}</div>
+                <div className="text-xs text-[#64748B]">{r.date} {r.startTime} · {r.partySize} khách</div>
+              </div>
+              {r.status !== 'CANCELLED' && (
+                <button type="button" onClick={() => cancelTableReservation(r.id)} className="text-xs font-semibold text-[#DC2626] hover:underline">
+                  Hủy bàn
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function MyFoodOrdersPage() {
+  const { format: fmt } = useCurrency();
+  const orders = useNTripV2Store((s) => s.foodOrders);
+
+  return (
+    <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <h1 className="text-2xl font-bold text-[#172B4D]">Đơn đồ uống & ẩm thực (Demo)</h1>
+      {orders.length === 0 ? (
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center text-sm text-[#64748B]">Chưa có đơn đặt món nào.</div>
+      ) : (
+        <div className="space-y-3">
+          {orders.map((o) => (
+            <div key={o.id} className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-2">
+              <div className="flex justify-between">
+                <div>
+                  <div className="text-xs font-semibold text-[#0066FF] tabular-nums">{o.reference} · {o.fulfillmentMode} · {o.status}</div>
+                  <div className="text-base font-bold text-[#172B4D]">{o.venueName}</div>
+                </div>
+                <div className="text-base font-bold text-[#10233F] tabular-nums">{fmt(o.totalVnd)}</div>
+              </div>
+              <div className="text-xs text-[#64748B]">
+                {o.lines.map((l) => `${l.quantity}× ${l.name} (${l.sizeLabel}, ngọt ${l.sweetness})`).join(' · ')}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

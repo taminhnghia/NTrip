@@ -1343,6 +1343,19 @@ export const vi = {
     timelineRangeLabel: 'Khung xem lịch phòng',
     totalEstBasis: 'Ước tính trọn gói cho khung giờ đã chọn',
   },
+  v2: {
+    affiliateNav: 'Affiliate',
+    comboBuilderNav: 'Ghép Combo',
+    globalSearchPlaceholder: 'Tìm nhanh: "cà phê sữa đá gần tôi", "thuê xe điện", "spa 2 người", "combo Đà Lạt"...',
+    globalSearchCta: 'Tìm thông minh',
+    groupTravelNav: 'Du lịch nhóm',
+    localNav: 'Dịch vụ địa phương',
+    mobilityNav: 'Di chuyển & Thuê xe',
+    rewardsNav: 'Điểm thưởng',
+    tripWalletNav: 'Ví chuyến đi',
+    vouchersNav: 'Ví Voucher',
+    workshopsNav: 'Workshop',
+  },
 };
 
 type DeepString<T> = {

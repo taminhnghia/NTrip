@@ -79,6 +79,9 @@ export function revalidateCartItems(input: {
   const failedItems: OrderValidationReport['failedItems'] = [];
   const issues: ItemRevalidationIssue[] = [];
 
+  const simulatedTours: TourReservationRecord[] = [...input.tourReservations];
+  const simulatedVehicles: VehicleReservationRecord[] = [...input.vehicleReservations];
+
   for (const item of input.items) {
     if (item.serviceType === 'TOUR' || item.serviceType === 'LOCAL_EXPERIENCE') {
       const tour = DEMO_TOURS.find((t) => t.id === item.serviceId);
@@ -95,7 +98,7 @@ export function revalidateCartItems(input: {
         adults: Number(item.metadata.adults ?? item.travellers ?? 1),
         children: Number(item.metadata.children ?? 0),
         infants: Number(item.metadata.infants ?? 0),
-        reservations: input.tourReservations,
+        reservations: simulatedTours,
       });
       if (!check.available) {
         const issue: ItemRevalidationIssue = { cartItemId: item.id, title: item.title, code: 'tour_unavailable', detail: `Unavailable (${check.reason}; ${check.remainingSpots} spot(s) left).` };
@@ -103,6 +106,18 @@ export function revalidateCartItems(input: {
         failedItems.push({ item, issue });
         continue;
       }
+      simulatedTours.push({
+        id: `sim-t-${item.id}`,
+        reference: 'SIM',
+        tourId: item.serviceId,
+        date: item.date,
+        time: item.startTime || tour.baseSlotTimes[0] || '09:00',
+        adults: Number(item.metadata.adults ?? item.travellers ?? 1),
+        children: Number(item.metadata.children ?? 0),
+        infants: Number(item.metadata.infants ?? 0),
+        status: 'CONFIRMED',
+        childReservationId: `sim-${item.id}`,
+      });
       availableItems.push(item);
       continue;
     }
@@ -121,7 +136,7 @@ export function revalidateCartItems(input: {
         vehicle,
         startIso,
         endIso,
-        existingReservations: input.vehicleReservations,
+        existingReservations: simulatedVehicles,
         requestedUnits: item.quantity,
       });
       if (!check.available) {
@@ -129,6 +144,18 @@ export function revalidateCartItems(input: {
         issues.push(issue);
         failedItems.push({ item, issue });
         continue;
+      }
+      for (let q = 0; q < Math.max(1, item.quantity); q += 1) {
+        simulatedVehicles.push({
+          id: `sim-v-${item.id}-${q}`,
+          reference: 'SIM',
+          vehicleId: item.serviceId,
+          startIso,
+          endIso,
+          turnaroundBufferMinutes: vehicle.turnaroundBufferMinutes,
+          status: 'CONFIRMED',
+          childReservationId: `sim-${item.id}`,
+        });
       }
       availableItems.push(item);
       continue;
@@ -333,6 +360,14 @@ export function buildTravelOrder(input: {
       bookingStatus,
       paymentStatus,
       fulfillmentStatus: voucherId ? 'VOUCHER_ISSUED' : isPending ? 'PENDING_DISPATCH' : 'ACTIVE',
+      refundStatus: 'NONE',
+      supplierConfirmationStatus: isPending ? 'PENDING' : 'NOT_REQUIRED',
+      netPaidVnd:
+        input.paymentMethod === 'DEMO_PAY_AT_VENUE'
+          ? 0
+          : input.paymentMethod === 'DEMO_DEPOSIT'
+            ? Math.round(item.payableNowVnd)
+            : Math.round(item.totalPriceVnd),
       cancellationPolicy: item.cancellationPolicy,
       confirmationMode: item.confirmationMode,
       refundableAmountVnd: 0,
@@ -409,6 +444,66 @@ export function buildTravelOrder(input: {
   };
 }
 
+/**
+ * Recalculates parent TravelOrder totals strictly from actual child reservations (integer VND).
+ */
+export function recalculateParentOrderTotals(order: TravelOrder, children: ChildReservation[]): TravelOrder {
+  const siblings = children.filter((c) => c.orderId === order.id);
+  if (siblings.length === 0) return order;
+
+  const active = siblings.filter((c) => c.bookingStatus !== 'CANCELLED' && c.bookingStatus !== 'REFUNDED');
+  const allCancelled = siblings.every((c) => c.bookingStatus === 'CANCELLED' || c.bookingStatus === 'REFUNDED');
+  const anyCancelled = siblings.some((c) => c.bookingStatus === 'CANCELLED' || c.bookingStatus === 'REFUNDED');
+  const anyPending = active.some((c) => c.bookingStatus === 'PENDING_CONFIRMATION');
+
+  const subtotalVnd = Math.round(active.reduce((s, c) => s + c.subtotalVnd, 0));
+  const serviceFeesVnd = Math.round(active.reduce((s, c) => s + c.feeVnd, 0));
+  const refundableDepositsVnd = Math.round(active.reduce((s, c) => s + c.refundableDepositVnd, 0));
+  const discountVnd = Math.min(order.discountVnd, subtotalVnd);
+  const totalPayableVnd = Math.max(0, subtotalVnd + serviceFeesVnd - discountVnd);
+  const refundsPendingVnd = Math.round(
+    siblings
+      .filter((c) => c.refundStatus === 'REQUESTED' || c.refundStatus === 'APPROVED' || c.refundStatus === 'PROCESSING')
+      .reduce((s, c) => s + c.refundableAmountVnd, 0)
+  );
+  const refundsCompletedVnd = Math.round(
+    siblings.filter((c) => c.refundStatus === 'COMPLETED').reduce((s, c) => s + c.refundableAmountVnd, 0)
+  );
+  const netPaidVnd = Math.max(
+    0,
+    Math.round(
+      siblings.reduce(
+        (s, c) => s + (c.netPaidVnd ?? (c.paymentStatus === 'PAY_AT_VENUE' || c.paymentStatus === 'UNPAID' ? 0 : c.payableNowVnd)),
+        0
+      )
+    )
+  );
+
+  return {
+    ...order,
+    subtotalVnd,
+    serviceFeesVnd,
+    refundableDepositsVnd,
+    discountVnd,
+    totalPayableVnd,
+    refundsPendingVnd,
+    refundsCompletedVnd,
+    netPaidVnd,
+    overallStatus: allCancelled
+      ? 'CANCELLED'
+      : anyCancelled
+        ? 'PARTIALLY_CANCELLED'
+        : anyPending
+          ? 'PARTIALLY_PENDING'
+          : 'CONFIRMED',
+  };
+}
+
+/**
+ * Truthful V2 cancellation for a single child reservation.
+ * NEVER sets paymentStatus='REFUNDED' immediately when refundableAmountVnd > 0!
+ * Checks collected funds first, caps refund strictly, and sets REFUND_PENDING + refundStatus='REQUESTED'.
+ */
 export function cancelSingleChildReservation(
   reservation: ChildReservation,
   nowMs: number = Date.now()
@@ -416,19 +511,48 @@ export function cancelSingleChildReservation(
   if (reservation.bookingStatus === 'CANCELLED' || reservation.bookingStatus === 'REFUNDED') {
     return reservation;
   }
+  const collected =
+    reservation.netPaidVnd ??
+    (reservation.paymentStatus === 'PAY_AT_VENUE' || reservation.paymentStatus === 'UNPAID'
+      ? 0
+      : reservation.payableNowVnd);
   const refundCalc = computeRefundByPolicy(
     reservation.cancellationPolicy,
-    reservation.payableNowVnd,
+    Math.max(0, Math.round(collected)),
     reservation.date || new Date(nowMs).toISOString(),
     nowMs
   );
+  const cappedRefund = Math.max(0, Math.min(Math.round(collected), Math.round(refundCalc.refundableAmountVnd)));
+  const hasPendingRefund = cappedRefund > 0;
+
   return {
     ...reservation,
-    bookingStatus: refundCalc.refundableAmountVnd > 0 ? 'REFUNDED' : 'CANCELLED',
-    paymentStatus: refundCalc.refundableAmountVnd > 0 ? 'REFUNDED' : reservation.paymentStatus,
+    bookingStatus: 'CANCELLED',
+    paymentStatus: hasPendingRefund ? 'REFUND_PENDING' : reservation.paymentStatus,
+    refundStatus: hasPendingRefund ? 'REQUESTED' : 'NONE',
     fulfillmentStatus: 'CANCELLED',
-    refundableAmountVnd: refundCalc.refundableAmountVnd,
-    cancellationNote: refundCalc.note,
+    refundableAmountVnd: cappedRefund,
+    cancellationNote: hasPendingRefund
+      ? `${refundCalc.note} Refund REQUESTED (pending processing — DEMO simulation).`
+      : refundCalc.note,
+    updatedAt: new Date(nowMs).toISOString(),
+  };
+}
+
+/** Advances a child reservation refund strictly through REQUESTED -> APPROVED -> PROCESSING -> COMPLETED */
+export function completeChildRefund(reservation: ChildReservation, nowMs: number = Date.now()): ChildReservation {
+  if (reservation.refundStatus === 'COMPLETED' || reservation.refundableAmountVnd <= 0) return reservation;
+  const paidBefore =
+    reservation.netPaidVnd ??
+    (reservation.paymentStatus === 'PAY_AT_VENUE' || reservation.paymentStatus === 'UNPAID'
+      ? 0
+      : reservation.payableNowVnd);
+  const nextNetPaid = Math.max(0, Math.round(paidBefore - reservation.refundableAmountVnd));
+  return {
+    ...reservation,
+    refundStatus: 'COMPLETED',
+    paymentStatus: nextNetPaid === 0 ? 'REFUNDED' : 'PARTIALLY_REFUNDED',
+    netPaidVnd: nextNetPaid,
     updatedAt: new Date(nowMs).toISOString(),
   };
 }

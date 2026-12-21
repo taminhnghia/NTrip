@@ -26,7 +26,6 @@ const TripsPage = lazy(() => import('@/pages/AccountPages').then((m) => ({ defau
 const BookingDetailPage = lazy(() => import('@/pages/AccountPages').then((m) => ({ default: m.BookingDetailPage })));
 const WishlistPage = lazy(() => import('@/pages/AccountPages').then((m) => ({ default: m.WishlistPage })));
 const ComparePage = lazy(() => import('@/pages/AccountPages').then((m) => ({ default: m.ComparePage })));
-const NotificationsPage = lazy(() => import('@/pages/AccountPages').then((m) => ({ default: m.NotificationsPage })));
 
 const DestinationsListPage = lazy(() => import('@/pages/DestinationPages').then((m) => ({ default: m.DestinationsListPage })));
 const DestinationDetailPage = lazy(() => import('@/pages/DestinationPages').then((m) => ({ default: m.DestinationDetailPage })));
@@ -79,6 +78,43 @@ const StayCollectionDetailPage = lazy(() => import('@/pages/FlexibleStayPages').
 const RoomDetailPage = lazy(() => import('@/pages/FlexibleStayPages').then((m) => ({ default: m.RoomDetailPage })));
 const MyStaysPage = lazy(() => import('@/pages/FlexibleStayPages').then((m) => ({ default: m.MyStaysPage })));
 const MyStayDetailPage = lazy(() => import('@/pages/FlexibleStayPages').then((m) => ({ default: m.MyStayDetailPage })));
+
+// V2.0 lazy-loaded route modules
+const MobilityHubPage = lazy(() => import('@/pages/MobilityV2Pages').then((m) => ({ default: m.MobilityHubPage })));
+const MobilityCategoryListPage = lazy(() => import('@/pages/MobilityV2Pages').then((m) => ({ default: m.MobilityCategoryListPage })));
+const RentalAvailabilityPage = lazy(() => import('@/pages/MobilityV2Pages').then((m) => ({ default: m.RentalAvailabilityPage })));
+const RentalCheckoutV2Page = lazy(() => import('@/pages/MobilityV2Pages').then((m) => ({ default: m.RentalCheckoutV2Page })));
+const MyRentalDetailV2Page = lazy(() => import('@/pages/MobilityV2Pages').then((m) => ({ default: m.MyRentalDetailV2Page })));
+const TransfersCategoryV2Page = lazy(() => import('@/pages/MobilityV2Pages').then((m) => ({ default: m.TransfersCategoryV2Page })));
+const MyTransfersPage = lazy(() => import('@/pages/MobilityV2Pages').then((m) => ({ default: m.MyTransfersPage })));
+const MyTransferDetailPage = lazy(() => import('@/pages/MobilityV2Pages').then((m) => ({ default: m.MyTransferDetailPage })));
+
+const LocalMarketplaceHubPage = lazy(() => import('@/pages/LocalV2Pages').then((m) => ({ default: m.LocalMarketplaceHubPage })));
+const NearMeV2Page = lazy(() => import('@/pages/LocalV2Pages').then((m) => ({ default: m.NearMeV2Page })));
+const VenuesDirectoryPage = lazy(() => import('@/pages/LocalV2Pages').then((m) => ({ default: m.VenuesDirectoryPage })));
+const VenueDetailV2Page = lazy(() => import('@/pages/LocalV2Pages').then((m) => ({ default: m.VenueDetailV2Page })));
+const PartnerServiceDetailV2Page = lazy(() => import('@/pages/LocalV2Pages').then((m) => ({ default: m.PartnerServiceDetailV2Page })));
+const CoffeeMenuV2Page = lazy(() => import('@/pages/LocalV2Pages').then((m) => ({ default: m.CoffeeMenuV2Page })));
+const RestaurantMenuReservationPage = lazy(() => import('@/pages/LocalV2Pages').then((m) => ({ default: m.RestaurantMenuReservationPage })));
+const SpaTreatmentsV2Page = lazy(() => import('@/pages/LocalV2Pages').then((m) => ({ default: m.SpaTreatmentsV2Page })));
+const WorkshopsListPage = lazy(() => import('@/pages/LocalV2Pages').then((m) => ({ default: m.WorkshopsListPage })));
+const WorkshopDetailPage = lazy(() => import('@/pages/LocalV2Pages').then((m) => ({ default: m.WorkshopDetailPage })));
+const LocalCategorySimplePage = lazy(() => import('@/pages/LocalV2Pages').then((m) => ({ default: m.LocalCategorySimplePage })));
+const MyAppointmentsPage = lazy(() => import('@/pages/LocalV2Pages').then((m) => ({ default: m.MyAppointmentsPage })));
+const MyTableReservationsPage = lazy(() => import('@/pages/LocalV2Pages').then((m) => ({ default: m.MyTableReservationsPage })));
+const MyFoodOrdersPage = lazy(() => import('@/pages/LocalV2Pages').then((m) => ({ default: m.MyFoodOrdersPage })));
+
+const ComboBuilderPage = lazy(() => import('@/pages/CommerceV2Pages').then((m) => ({ default: m.ComboBuilderPage })));
+const GroupTravelPage = lazy(() => import('@/pages/CommerceV2Pages').then((m) => ({ default: m.GroupTravelPage })));
+const TripWalletV2Page = lazy(() => import('@/pages/CommerceV2Pages').then((m) => ({ default: m.TripWalletV2Page })));
+
+const AffiliateHubPage = lazy(() => import('@/pages/GrowthV2Pages').then((m) => ({ default: m.AffiliateHubPage })));
+const AffiliateRegisterPage = lazy(() => import('@/pages/GrowthV2Pages').then((m) => ({ default: m.AffiliateRegisterPage })));
+const AffiliateSectionPage = lazy(() => import('@/pages/GrowthV2Pages').then((m) => ({ default: m.AffiliateSectionPage })));
+const RewardsV2Page = lazy(() => import('@/pages/GrowthV2Pages').then((m) => ({ default: m.RewardsV2Page })));
+const VoucherWalletPage = lazy(() => import('@/pages/GrowthV2Pages').then((m) => ({ default: m.VoucherWalletPage })));
+const ReferralRedirectGuardPage = lazy(() => import('@/pages/GrowthV2Pages').then((m) => ({ default: m.ReferralRedirectGuardPage })));
+const NotificationsV2Page = lazy(() => import('@/pages/GrowthV2Pages').then((m) => ({ default: m.NotificationsV2Page })));
 
 function LocaleShell() {
   const { locale } = useParams<{ locale: string }>();
@@ -135,23 +171,51 @@ function LocaleShell() {
           <Route path="tours/:slug" element={<TourDetailPage />} />
           <Route path="tickets" element={<TicketsListPage />} />
           <Route path="tickets/:slug" element={<TicketDetailPage />} />
+          <Route path="mobility" element={<MobilityHubPage />} />
           <Route path="rentals" element={<RentalsListPage />} />
           <Route path="rentals/motorbikes" element={<RentalsListPage mode="motorbikes" />} />
           <Route path="rentals/cars" element={<RentalsListPage mode="cars" />} />
+          <Route path="rentals/bicycles" element={<MobilityCategoryListPage filter="bicycles" />} />
+          <Route path="rentals/electric" element={<MobilityCategoryListPage filter="electric" />} />
+          <Route path="rentals/with-driver" element={<MobilityCategoryListPage filter="with_driver" />} />
+          <Route path="rentals/:slug/availability" element={<RentalAvailabilityPage />} />
+          <Route path="rentals/:slug/checkout" element={<RentalCheckoutV2Page />} />
           <Route path="rentals/:slug" element={<RentalDetailPage />} />
           <Route path="transfers" element={<TransfersListPage />} />
+          <Route path="transfers/airport" element={<TransfersCategoryV2Page mode="airport" />} />
+          <Route path="transfers/private" element={<TransfersCategoryV2Page mode="private" />} />
+          <Route path="transfers/intercity" element={<TransfersCategoryV2Page mode="intercity" />} />
           <Route path="transfers/:slug" element={<TransferDetailPage />} />
+          <Route path="local" element={<LocalMarketplaceHubPage />} />
+          <Route path="near-me" element={<NearMeV2Page />} />
+          <Route path="venues" element={<VenuesDirectoryPage />} />
+          <Route path="venues/:slug" element={<VenueDetailV2Page />} />
+          <Route path="workshops" element={<WorkshopsListPage />} />
+          <Route path="workshops/:slug" element={<WorkshopDetailPage />} />
+          <Route path="activities" element={<LocalCategorySimplePage kind="activities" />} />
+          <Route path="coworking" element={<LocalCategorySimplePage kind="coworking" />} />
+          <Route path="luggage-storage" element={<LocalCategorySimplePage kind="luggage" />} />
+          <Route path="laundry" element={<LocalCategorySimplePage kind="laundry" />} />
+          <Route path="events" element={<LocalCategorySimplePage kind="events" />} />
           <Route path="restaurants" element={<RestaurantsListPage />} />
+          <Route path="restaurants/:slug/menu" element={<RestaurantMenuReservationPage />} />
           <Route path="restaurants/:slug" element={<RestaurantDetailPage />} />
           <Route path="wellness" element={<WellnessListPage />} />
+          <Route path="wellness/:slug/treatments" element={<SpaTreatmentsV2Page />} />
           <Route path="wellness/:slug" element={<WellnessDetailPage />} />
           <Route path="food" element={<ExperienceHubPage kind="food" />} />
+          <Route path="food/:slug" element={<RestaurantMenuReservationPage />} />
           <Route path="coffee" element={<ExperienceHubPage kind="coffee" />} />
+          <Route path="coffee/:slug/menu" element={<CoffeeMenuV2Page />} />
           <Route path="coffee/:slug" element={<CoffeeDetailPage />} />
           <Route path="local-products" element={<LocalProductsListPage />} />
           <Route path="local-products/:slug" element={<LocalProductDetailPage />} />
           <Route path="packages" element={<PackagesListPage />} />
           <Route path="packages/:slug" element={<PackageDetailPage />} />
+          <Route path="combo-builder" element={<ComboBuilderPage />} />
+          <Route path="group-travel" element={<GroupTravelPage />} />
+          <Route path="trip-wallet" element={<TripWalletV2Page />} />
+          <Route path="partners/:slug/services/:serviceSlug" element={<PartnerServiceDetailV2Page />} />
           <Route path="partners/:slug" element={<PartnerDetailPage />} />
           <Route path="cart" element={<SmartCartPage />} />
           <Route path="service-checkout" element={<ServiceCheckoutPage />} />
@@ -159,6 +223,12 @@ function LocaleShell() {
           <Route path="service-bookings/:id" element={<ServiceBookingDetailPage />} />
           <Route path="my-tickets" element={<MyTicketsPage />} />
           <Route path="my-rentals" element={<MyRentalsPage />} />
+          <Route path="my-rentals/:id" element={<MyRentalDetailV2Page />} />
+          <Route path="my-transfers" element={<MyTransfersPage />} />
+          <Route path="my-transfers/:id" element={<MyTransferDetailPage />} />
+          <Route path="my-appointments" element={<MyAppointmentsPage />} />
+          <Route path="my-reservations" element={<MyTableReservationsPage />} />
+          <Route path="my-food-orders" element={<MyFoodOrdersPage />} />
           <Route path="my-activities" element={<MyActivitiesPage />} />
           <Route path="my-bookings" element={<MyStaysPage />} />
           <Route path="my-bookings/:bookingId" element={<MyStayDetailPage />} />
@@ -172,15 +242,27 @@ function LocaleShell() {
           <Route path="bookings" element={<TripsPage />} />
           <Route path="bookings/:id" element={<BookingDetailPage />} />
           <Route path="messages" element={<InfoPage title="Messages (Demo)" body="Direct host messaging is simulated in Demo mode and will connect to a real-time chat backend in Production." />} />
-          <Route path="rewards" element={<InfoPage title="NTrip Rewards (Demo)" body="Earn simulated demo reward points on every demo booking completed inside this browser." />} />
+          <Route path="rewards" element={<RewardsV2Page tab="overview" />} />
+          <Route path="rewards/history" element={<RewardsV2Page tab="history" />} />
+          <Route path="rewards/tiers" element={<RewardsV2Page tab="tiers" />} />
+          <Route path="vouchers" element={<VoucherWalletPage />} />
+          <Route path="referral" element={<ReferralRedirectGuardPage />} />
           <Route path="creator" element={<CreatorStudioPage />} />
           <Route path="creator/videos" element={<CreatorVideosPage />} />
           <Route path="creator/upload" element={<CreatorUploadPage />} />
           <Route path="creator/analytics" element={<CreatorAnalyticsPage />} />
-          <Route path="affiliate" element={<InfoPage title="Affiliate Program (Preview)" body="Track referrals and travel content commissions in future production releases. This preview explains program eligibility without active payouts." />} />
+          <Route path="affiliate" element={<AffiliateHubPage />} />
+          <Route path="affiliate/register" element={<AffiliateRegisterPage />} />
+          <Route path="affiliate/dashboard" element={<AffiliateSectionPage section="dashboard" />} />
+          <Route path="affiliate/links" element={<AffiliateSectionPage section="links" />} />
+          <Route path="affiliate/products" element={<AffiliateSectionPage section="products" />} />
+          <Route path="affiliate/orders" element={<AffiliateSectionPage section="orders" />} />
+          <Route path="affiliate/commissions" element={<AffiliateSectionPage section="commissions" />} />
+          <Route path="affiliate/payouts" element={<AffiliateSectionPage section="payouts" />} />
+          <Route path="affiliate/reports" element={<AffiliateSectionPage section="reports" />} />
           <Route path="partner" element={<PartnerPage />} />
           <Route path="profile" element={<ProfilePage />} />
-          <Route path="notifications" element={<NotificationsPage />} />
+          <Route path="notifications" element={<NotificationsV2Page />} />
           <Route path="support" element={<InfoPage title="Support & FAQ" body="Find answers about NTrip Demo bookings, currency conversion, language switching, and future production integrations." showFaq />} />
           <Route path="about" element={<InfoPage title="About NTrip" body="NTrip is an independent smart travel platform focused on short-term stays, authentic local experiences, visual discovery, and itinerary planning. See it. Love it. Go." />} />
           <Route path="contact" element={<InfoPage title="Contact NTrip" body="Demo environment contact channel. Production support email, hotline, and ticketing endpoints are configured via environment variables." />} />

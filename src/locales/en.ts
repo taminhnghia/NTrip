@@ -1345,4 +1345,17 @@ export const en: TranslationDict = {
     timelineRangeLabel: 'Timeline range',
     totalEstBasis: 'Estimated total for selected window',
   },
+  v2: {
+    affiliateNav: 'Affiliate',
+    comboBuilderNav: 'Combo Builder',
+    globalSearchPlaceholder: 'Smart search: "iced coffee near me", "electric bike", "spa 2 guests", "Da Lat combo"...',
+    globalSearchCta: 'Smart Search',
+    groupTravelNav: 'Group Travel',
+    localNav: 'Local Services',
+    mobilityNav: 'Mobility & Rentals',
+    rewardsNav: 'Rewards',
+    tripWalletNav: 'Trip Wallet',
+    vouchersNav: 'Voucher Wallet',
+    workshopsNav: 'Workshops',
+  },
 };

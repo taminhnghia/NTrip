@@ -5,6 +5,8 @@ import { DEMO_DEALS } from '@/data/contentData';
 import {
   buildTravelOrder,
   cancelSingleChildReservation,
+  completeChildRefund,
+  recalculateParentOrderTotals,
   type CreateTravelOrderResult,
 } from '@/services/travelOrderService';
 import type {
@@ -70,6 +72,7 @@ export interface MarketplaceStoreState {
     removeSubmittedFromCart?: boolean;
   }) => CreateTravelOrderResult;
   cancelChildReservation: (childId: string) => ChildReservation | null;
+  advanceChildRefundStatus: (childId: string, next: 'APPROVED' | 'PROCESSING' | 'COMPLETED') => ChildReservation | null;
   simulateSupplierConfirm: (childId: string) => void;
   markVoucherUsed: (voucherId: string) => void;
   resetMarketplace: () => void;
@@ -210,20 +213,9 @@ export const useMarketplaceStore = create<MarketplaceStoreState>()(
           const nextTickets = s.attractionTickets.map((t) =>
             t.reservationId === childId ? { ...t, usageStatus: 'CANCELLED' as const } : t
           );
-          const nextOrders = s.travelOrders.map((ord) => {
-            if (ord.id !== target.orderId) return ord;
-            const siblings = nextChildren.filter((c) => c.orderId === ord.id);
-            const allCancelled = siblings.every((c) => c.bookingStatus === 'CANCELLED' || c.bookingStatus === 'REFUNDED');
-            const anyCancelled = siblings.some((c) => c.bookingStatus === 'CANCELLED' || c.bookingStatus === 'REFUNDED');
-            return {
-              ...ord,
-              overallStatus: allCancelled
-                ? ('CANCELLED' as const)
-                : anyCancelled
-                  ? ('PARTIALLY_CANCELLED' as const)
-                  : ord.overallStatus,
-            };
-          });
+          const nextOrders = s.travelOrders.map((ord) =>
+            ord.id === target.orderId ? recalculateParentOrderTotals(ord, nextChildren) : ord
+          );
 
           return {
             childReservations: nextChildren,
@@ -235,6 +227,34 @@ export const useMarketplaceStore = create<MarketplaceStoreState>()(
         });
 
         return cancelled;
+      },
+
+      advanceChildRefundStatus: (childId, next) => {
+        const state = get();
+        const target = state.childReservations.find((r) => r.id === childId);
+        if (!target || !target.refundStatus || target.refundStatus === 'NONE' || target.refundStatus === 'COMPLETED') {
+          return null;
+        }
+        const allowed: Record<string, string[]> = {
+          REQUESTED: ['APPROVED'],
+          APPROVED: ['PROCESSING'],
+          PROCESSING: ['COMPLETED'],
+        };
+        if (!allowed[target.refundStatus]?.includes(next)) return null;
+
+        const updated =
+          next === 'COMPLETED'
+            ? completeChildRefund(target)
+            : { ...target, refundStatus: next, updatedAt: new Date().toISOString() };
+
+        set((s) => {
+          const nextChildren = s.childReservations.map((r) => (r.id === childId ? updated : r));
+          const nextOrders = s.travelOrders.map((ord) =>
+            ord.id === target.orderId ? recalculateParentOrderTotals(ord, nextChildren) : ord
+          );
+          return { childReservations: nextChildren, travelOrders: nextOrders };
+        });
+        return updated;
       },
 
       simulateSupplierConfirm: (childId) => {
@@ -331,7 +351,29 @@ export const useMarketplaceStore = create<MarketplaceStoreState>()(
     }),
     {
       name: MARKETPLACE_PERSIST_KEY,
-      version: 1,
+      version: 2,
+      migrate: (persisted: unknown, fromVersion: number) => {
+        const raw = (persisted as Partial<MarketplaceStoreState>) ?? {};
+        if (fromVersion < 2 && Array.isArray(raw.childReservations)) {
+          const nextChildren = raw.childReservations.map((c) => ({
+            ...c,
+            refundStatus: c.refundStatus ?? (c.bookingStatus === 'REFUNDED' ? 'COMPLETED' : 'NONE'),
+            supplierConfirmationStatus:
+              c.supplierConfirmationStatus ??
+              (c.bookingStatus === 'PENDING_CONFIRMATION' ? 'PENDING' : 'NOT_REQUIRED'),
+            netPaidVnd:
+              c.netPaidVnd ??
+              (c.paymentStatus === 'PAY_AT_VENUE' || c.paymentStatus === 'UNPAID' || c.paymentStatus === 'REFUNDED'
+                ? 0
+                : c.payableNowVnd),
+          }));
+          const nextOrders = Array.isArray(raw.travelOrders)
+            ? raw.travelOrders.map((o) => recalculateParentOrderTotals(o, nextChildren))
+            : [];
+          return { ...raw, childReservations: nextChildren, travelOrders: nextOrders };
+        }
+        return raw;
+      },
     }
   )
 );

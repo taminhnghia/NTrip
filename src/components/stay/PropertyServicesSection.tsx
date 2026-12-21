@@ -2,8 +2,76 @@ import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { Building2, Clock, Handshake, Sparkles, Users } from 'lucide-react';
 import { buildPropertyServiceCapabilities } from '@/data/propertyCapabilitiesData';
+import { DEMO_VEHICLES } from '@/data/vehiclesData';
+import { DEMO_TRANSFERS } from '@/data/transfersData';
+import { DEMO_VENUES } from '@/data/diningWellnessData';
 import { useI18n } from '@/hooks/useI18n';
-import type { Property } from '@/types';
+import type { Property, PropertyServiceCapability } from '@/types';
+
+/**
+ * Resolves a contextual deep link for each property service capability.
+ * NEVER falls back blindly to #flex-stay-widget!
+ * Carries propertyId, supplierId, serviceId, guestOnly, and optional referral context.
+ */
+export function resolvePropertyServiceRoute(
+  property: Property,
+  svc: PropertyServiceCapability,
+  referralCode?: string
+): string {
+  const qs = new URLSearchParams({
+    propertyId: property.id,
+    propertySlug: property.slug,
+    supplierId: svc.supplierId,
+    serviceId: svc.serviceId,
+    dest: property.destinationSlug,
+    guestOnly: svc.guestEligibility === 'staying_guests_only' ? '1' : '0',
+  });
+  if (referralCode) qs.set('ref', referralCode);
+
+  const matchDest = <T extends { destinationSlug: string; slug: string }>(list: T[]) =>
+    list.find((x) => x.destinationSlug === property.destinationSlug) ?? list[0];
+
+  switch (svc.category) {
+    case 'MOTORBIKE_RENTAL': {
+      const v = matchDest(DEMO_VEHICLES.filter((x) => x.kind === 'motorbike'));
+      return v ? `/rentals/${v.slug}?${qs.toString()}` : `/rentals/motorbikes?${qs.toString()}`;
+    }
+    case 'CAR_RENTAL': {
+      const v = matchDest(DEMO_VEHICLES.filter((x) => x.kind === 'car'));
+      return v ? `/rentals/${v.slug}?${qs.toString()}` : `/rentals/cars?${qs.toString()}`;
+    }
+    case 'AIRPORT_TRANSFER': {
+      const tr = matchDest(DEMO_TRANSFERS);
+      return tr ? `/transfers/${tr.slug}?${qs.toString()}` : `/transfers/airport?${qs.toString()}`;
+    }
+    case 'SPA': {
+      const spa = matchDest(DEMO_VENUES.filter((x) => x.kind === 'wellness'));
+      return spa ? `/wellness/${spa.slug}/treatments?${qs.toString()}` : `/wellness?${qs.toString()}`;
+    }
+    case 'CAFE': {
+      const cafe = matchDest(DEMO_VENUES.filter((x) => x.kind === 'coffee'));
+      return cafe ? `/coffee/${cafe.slug}/menu?${qs.toString()}` : `/coffee?${qs.toString()}`;
+    }
+    case 'RESTAURANT': {
+      const rest = matchDest(DEMO_VENUES.filter((x) => x.kind === 'restaurant'));
+      return rest ? `/restaurants/${rest.slug}/menu?${qs.toString()}` : `/restaurants?${qs.toString()}`;
+    }
+    case 'WORKSHOP':
+      return `/workshops?${qs.toString()}`;
+    case 'LAUNDRY':
+      return `/laundry?${qs.toString()}`;
+    case 'LUGGAGE_STORAGE':
+      return `/luggage-storage?${qs.toString()}`;
+    case 'COWORKING':
+      return `/coworking?${qs.toString()}`;
+    case 'EVENT_SPACE':
+      return `/events?${qs.toString()}`;
+    case 'BREAKFAST':
+      return `/stays/${property.slug}?${qs.toString()}#flex-stay-widget`;
+    default:
+      return `/local?${qs.toString()}`;
+  }
+}
 
 export function PropertyServicesSection({ property }: { property: Property }) {
   const { locale, t, fmtPrice, lp } = useI18n();
@@ -26,6 +94,7 @@ export function PropertyServicesSection({ property }: { property: Property }) {
         {services.map((svc) => {
           const isActive = svc.publicationStatus === 'active' && svc.available;
           const isOwned = svc.fulfillmentMode === 'property_owned';
+          const targetHref = resolvePropertyServiceRoute(property, svc);
           return (
             <div
               key={svc.serviceId}
@@ -73,7 +142,7 @@ export function PropertyServicesSection({ property }: { property: Property }) {
                 </div>
                 {isActive ? (
                   <Link
-                    to={lp(`/stays/${property.slug}#flex-stay-widget`)}
+                    to={lp(targetHref)}
                     className="font-semibold text-[#0066FF] hover:underline whitespace-nowrap"
                   >
                     {t('v15.svcRequestCta')}

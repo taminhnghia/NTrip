@@ -1345,4 +1345,17 @@ export const ja: TranslationDict = {
     timelineRangeLabel: 'タイムライン表示',
     totalEstBasis: '選択時間帯の見積もり合計',
   },
+  v2: {
+    affiliateNav: 'アフィリエイト',
+    comboBuilderNav: 'コンボ作成',
+    globalSearchPlaceholder: 'スマート検索：「近くのカフェ」「電動バイク」「スパ 2名」「ダラット コンボ」...',
+    globalSearchCta: 'スマート検索',
+    groupTravelNav: 'グループ旅行',
+    localNav: 'ローカル体験',
+    mobilityNav: '移動・レンタル',
+    rewardsNav: 'リワード',
+    tripWalletNav: 'トリップウォレット',
+    vouchersNav: 'クーポン',
+    workshopsNav: 'ワークショップ',
+  },
 };

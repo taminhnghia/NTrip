@@ -58,8 +58,13 @@ console.log('\nNTrip V1.5.0 (Phase 04C) — Smart Stay, Dynamic Pricing & Financ
 const prop1 = PROPERTIES[0]; // prop-1
 const room1 = prop1.roomTypes[0];
 
-test('01. Version is 1.5.0 and AppLayout footer renders dynamic V1.5 label', () => {
-  assert.equal(APP_CONFIG.version, '1.5.0');
+test('01. Version matches package.json (>= 1.5.0) and AppLayout footer renders dynamic label', () => {
+  const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8')) as { version: string };
+  assert.equal(APP_CONFIG.version, pkg.version);
+  assert.ok(/^\d+\.\d+\.\d+$/.test(APP_CONFIG.version), 'Version must be valid semver');
+  const major = Number(APP_CONFIG.version.split('.')[0]);
+  const minor = Number(APP_CONFIG.version.split('.')[1]);
+  assert.ok(major > 1 || (major === 1 && minor >= 5), 'Version must be >= 1.5.0');
   const layoutSrc = fs.readFileSync('src/layouts/AppLayout.tsx', 'utf8');
   assert.ok(layoutSrc.includes('APP_CONFIG.version'), 'Footer must reference APP_CONFIG.version');
   assert.ok(layoutSrc.includes('NTrip V'), 'Footer must display NTrip V version prefix');
