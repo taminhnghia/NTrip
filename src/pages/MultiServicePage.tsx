@@ -25,6 +25,8 @@ import type { UnifiedCatalogService } from '@/types/v40';
 
 interface BuilderItem extends MultiServiceItemInputV35 {
   providerId: string;
+  branchId: string;
+  cancellationPolicy: UnifiedCatalogService['cancellationPolicy'];
   category: StructuredBundleItem['category'];
   confirmationMode: StructuredBundleItem['confirmationMode'];
   offsetMinutesFromBase: number;
@@ -51,19 +53,19 @@ function catalogToBuilderItem(
     catalogServiceId: svc.serviceId,
     serviceId: svc.serviceId,
     providerId: svc.providerId,
+    branchId: svc.branchId,
+    cancellationPolicy: svc.cancellationPolicy,
     venueId: svc.venueId,
     category: mapCatalogCategoryToBundle(svc.category),
     confirmationMode: svc.confirmationMode,
     title: svc.name[locale] || svc.name.en,
     offsetMinutesFromBase: Math.round((startMs - baseMs) / 60000),
     preferredStartMs: startMs,
-    // AUTHORITATIVE resource occupancy duration (e.g., 1320m 1-night stay, 1440m 24h motorbike!)
     durationMinutes: svc.resourceOccupancyMinutes,
     prepMinutes: svc.prepMinutes,
     transitionMinutes: svc.cleanupMinutes,
-    // Pickup/check-in hours only restrict start window for non-blocking overnight/24h services
-    openingHourStart: svc.blocksGuest ? svc.openingHourStart : 0,
-    openingHourEnd: svc.blocksGuest ? svc.openingHourEnd : 24,
+    openingHourStart: svc.openingHourStart,
+    openingHourEnd: svc.openingHourEnd,
     guestIndex,
     blocksGuest: svc.blocksGuest,
     executionMode: svc.blocksGuest ? 'sequential' : 'parallel',
@@ -88,6 +90,9 @@ export function MultiServicePage() {
   const redeemedPromoCodes = useNTripV35Store((s) => s.redeemedPromoCodes);
   const structuredOrders = useNTripV35Store((s) => s.structuredOrders);
   const submitStructuredOrder = useNTripV35Store((s) => s.submitStructuredOrder);
+  const issueQuote = useNTripV35Store((s) => s.issueQuote);
+  const createHoldForQuote = useNTripV35Store((s) => s.createHoldForQuote);
+  const releaseHoldById = useNTripV35Store((s) => s.releaseHoldById);
   const trackAnalyticsEvent = useNTripV35Store((s) => s.trackAnalyticsEvent);
 
   const bookableCatalog = useMemo(
@@ -124,6 +129,9 @@ export function MultiServicePage() {
     });
   });
   const [draftKey, setDraftKey] = useState<string>(() => `ms-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+  const [activeQuoteId, setActiveQuoteId] = useState<string | null>(null);
+  const [activeHoldId, setActiveHoldId] = useState<string | null>(null);
+  const [quoteExpiresAtMs, setQuoteExpiresAtMs] = useState<number | null>(null);
 
   const resourcesById = useMemo<Record<string, SharedResource>>(() => {
     const map: Record<string, SharedResource> = {};
@@ -232,7 +240,7 @@ export function MultiServicePage() {
         bookingItemId: `${draftKey}-${slot.itemId}`,
         providerId: orig.providerId,
         venueId: orig.venueId,
-        branchId: destinationSlug,
+        branchId: orig.branchId,
         serviceId: orig.serviceId,
         variantId: orig.serviceId,
         title: slot.title,
@@ -252,13 +260,57 @@ export function MultiServicePage() {
         requiredResources: slot.resources,
         selectedResources: slot.resources,
         priceSnapshotVnd: Math.max(0, Math.round(slot.priceVnd)),
-        cancellationPolicy: 'free_24h',
+        cancellationPolicy: orig.cancellationPolicy,
         confirmationMode: orig.confirmationMode,
         status: 'DRAFT',
         dependencies: [],
         specialRequests,
       };
     });
+
+  const handleLockQuoteAndHold = () => {
+    if (!isOnline) {
+      showToast(t('v35.msOfflineNotice'));
+      return;
+    }
+    if (isPastDate || !result.allValid) {
+      showToast(isPastDate ? t('v35.msConflictPast') : t('v35.msResolveFirstToast'));
+      return;
+    }
+    if (activeHoldId) releaseHoldById(activeHoldId);
+    const qRes = issueQuote({
+      sessionId: draftKey,
+      items: result.slots.map((slot, idx) => ({
+        itemKey: slot.itemId,
+        serviceId: items[idx].catalogServiceId,
+        quantity: 1,
+        guestIndex: slot.guestIndex,
+        startMs: slot.startMs,
+        endMs: slot.endMs,
+        selectedResources: slot.resources,
+      })),
+      guestCount,
+      currency,
+      discountTotalVnd: promoEval?.eligible ? promoEval.discountVnd : 0,
+      discountFundingSource: promoEval?.eligible ? 'voucher' : undefined,
+      promoCode: promoEval?.eligible ? promoEval.code : undefined,
+      creatorId: creatorCode.trim() || undefined,
+      referralCode: creatorCode.trim() || undefined,
+    });
+    if (!qRes.ok || !qRes.quote) {
+      showToast(qRes.reason || 'QUOTE_FAILED');
+      return;
+    }
+    const hRes = createHoldForQuote({ quoteId: qRes.quote.quoteId });
+    if (!hRes.ok || !hRes.hold) {
+      showToast(hRes.reason || 'HOLD_FAILED');
+      return;
+    }
+    setActiveQuoteId(qRes.quote.quoteId);
+    setActiveHoldId(hRes.hold.holdId);
+    setQuoteExpiresAtMs(qRes.quote.expiresAtMs);
+    showToast(t('v45.quoteLockedToast'));
+  };
 
   const handleConfirmStructuredOrder = () => {
     if (!isOnline) {
@@ -273,6 +325,42 @@ export function MultiServicePage() {
       showToast(t('v35.msResolveFirstToast'));
       return;
     }
+    // Enforce explicit Quote & Hold lock (07C) — never silently regenerate!
+    let quoteIdToUse = activeQuoteId;
+    let holdIdToUse = activeHoldId;
+    if (!quoteIdToUse || !holdIdToUse) {
+      const qRes = issueQuote({
+        sessionId: draftKey,
+        items: result.slots.map((slot, idx) => ({
+          itemKey: slot.itemId,
+          serviceId: items[idx].catalogServiceId,
+          quantity: 1,
+          guestIndex: slot.guestIndex,
+          startMs: slot.startMs,
+          endMs: slot.endMs,
+          selectedResources: slot.resources,
+        })),
+        guestCount,
+        currency,
+        discountTotalVnd: promoEval?.eligible ? promoEval.discountVnd : 0,
+        discountFundingSource: promoEval?.eligible ? 'voucher' : undefined,
+        promoCode: promoEval?.eligible ? promoEval.code : undefined,
+        creatorId: creatorCode.trim() || undefined,
+        referralCode: creatorCode.trim() || undefined,
+      });
+      if (!qRes.ok || !qRes.quote) {
+        showToast(qRes.reason || 'QUOTE_FAILED');
+        return;
+      }
+      const hRes = createHoldForQuote({ quoteId: qRes.quote.quoteId });
+      if (!hRes.ok || !hRes.hold) {
+        showToast(hRes.reason || 'HOLD_FAILED');
+        return;
+      }
+      quoteIdToUse = qRes.quote.quoteId;
+      holdIdToUse = hRes.hold.holdId;
+    }
+
     trackAnalyticsEvent({ type: 'checkout_start', destinationSlug, valueVnd: finalPayableTotalVnd });
     const res = submitStructuredOrder({
       idempotencyKey: draftKey,
@@ -283,11 +371,17 @@ export function MultiServicePage() {
       destinationSlug,
       bookingDateIso: serviceDate,
       paymentMode,
+      guestCount,
       creatorId: creatorCode.trim() || undefined,
       referralCode: creatorCode.trim() || undefined,
       promoCode: promoEval?.eligible ? promoEval.code : undefined,
       validationContext: {
+        quoteId: quoteIdToUse,
+        holdId: holdIdToUse,
+        requireQuoteAndHold: true,
+        enforceCatalogCheck: true,
         enforceFutureDate: true,
+        expectedGuestCount: guestCount,
         isOffline: !isOnline,
         enforceGuestNonOverlap: true,
       },
@@ -297,6 +391,9 @@ export function MultiServicePage() {
       showToast(res.reason || t('v35.msResolveFirstToast'));
       return;
     }
+    setActiveQuoteId(null);
+    setActiveHoldId(null);
+    setQuoteExpiresAtMs(null);
     setDraftKey(`ms-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
     setPromoCode('');
     showToast(t('v35.msOrderConfirmedToast'));
@@ -332,7 +429,7 @@ export function MultiServicePage() {
       payableLaterVnd: Math.max(0, finalPayableTotalVnd - depositNow),
       totalPriceVnd: finalPayableTotalVnd,
       confirmationMode: items.some((i) => i.confirmationMode === 'PROVIDER_APPROVAL') ? 'SUPPLIER_CONFIRMATION' : 'INSTANT',
-      cancellationPolicy: 'free_24h',
+      cancellationPolicy: items[0]?.cancellationPolicy || 'free_24h',
       metadata: {
         source: 'multi_service_v40',
         serviceDate,
@@ -352,7 +449,7 @@ export function MultiServicePage() {
       <div className="space-y-2">
         <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#0066FF]">
           <Layers className="h-4 w-4" />
-          {t('v35.msEyebrow')} · V4.0
+          {t('v35.msEyebrow')} · V4.5
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold text-[#10233F] tracking-tight">{t('v35.msTitle')}</h1>
         <p className="text-sm text-[#64748B] max-w-2xl">{t('v35.msSubtitle')}</p>
@@ -547,11 +644,19 @@ export function MultiServicePage() {
 
       {/* Actions */}
       <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-5">
-        <div className="space-y-0.5">
+        <div className="space-y-1">
           <p className="text-xs text-[#64748B] max-w-xl">{t('v35.msDemoFooter')}</p>
           <p className="text-sm font-bold text-[#10233F] tabular-nums">{t('v35.msSubtotalDemo')}: {fmt(finalPayableTotalVnd)}</p>
+          {activeQuoteId && quoteExpiresAtMs && (
+            <p className="text-[11px] font-medium text-[#0F766E] tabular-nums">
+              {t('v45.quoteActiveLabel')}: {activeQuoteId} · {new Date(quoteExpiresAtMs).toTimeString().slice(0, 5)}
+            </p>
+          )}
         </div>
-        <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <button type="button" onClick={handleLockQuoteAndHold} disabled={!result.allValid || isPastDate || !isOnline} className="inline-flex items-center gap-2 rounded-xl border border-[#00B8A9] text-[#0F766E] hover:bg-[#CCFBF1]/40 disabled:border-[#CBD5E1] disabled:text-[#94A3B8] px-4 py-3 text-xs font-semibold transition-colors">
+            {activeQuoteId ? t('v45.quoteRefreshBtn') : t('v45.quoteLockBtn')}
+          </button>
           <button type="button" onClick={handleAddBundleToCart} disabled={!result.allValid || isPastDate} className="inline-flex items-center gap-2 rounded-xl border border-[#0066FF] text-[#0066FF] hover:bg-[#EFF6FF] disabled:border-[#CBD5E1] disabled:text-[#94A3B8] px-4 py-3 text-sm font-semibold transition-colors">
             <ShoppingBag className="h-4 w-4" />
             {t('v35.msAddToCartBtn')}

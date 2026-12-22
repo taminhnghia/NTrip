@@ -29,6 +29,18 @@ import {
 import { halfOpenOverlapsMs } from '@/services/resourceAvailabilityService';
 import { buildInitialUnifiedCatalog } from '@/services/v40CatalogService';
 import { evaluatePromotion } from '@/services/v40PromotionsService';
+import {
+  DEFAULT_HOLD_TTL_MS,
+  DEFAULT_QUOTE_TTL_MS,
+  V45_SCHEMA_VERSION,
+  allocateDiscountProportionally,
+  broadcastInventoryChange,
+  checkMaintenanceConflict,
+  createAuthoritativeHold,
+  createAuthoritativeQuote,
+  migratePersistedV35ToV45,
+  validateAuthoritativeQuote,
+} from '@/services/v45OneCoreService';
 import type { CurrencyCode } from '@/types';
 import type { ResourceBlock, SharedResource } from '@/types/v2';
 import type {
@@ -56,6 +68,16 @@ import type {
   RewardsLedgerEntryV40,
   UnifiedCatalogService,
 } from '@/types/v40';
+import type {
+  AuthoritativeHoldRecordV45,
+  AuthoritativeQuoteRecordV45,
+  DiscountFundingSourceV45,
+  LocalReferralAttributionV45,
+  LocalReferralLinkV45,
+  MaintenanceBlockV45,
+  PersonalDayItemV45,
+  TravelPreferencesV45,
+} from '@/types/v45';
 
 function buildInitialResources(): SharedResource[] {
   const resources: SharedResource[] = [];
@@ -153,13 +175,19 @@ export interface SubmitStructuredOrderInput {
   referralCode?: string;
   sourceChannel?: CreatorAttributionRecord['sourceChannel'];
   promoCode?: string;
+  discountFundingSource?: DiscountFundingSourceV45;
+  guestCount?: number;
   validationContext?: CheckoutValidationContextV40;
   items: StructuredBundleItem[];
 }
 
 export interface NTripV35StoreState {
+  schemaVersion: number;
   resourceInventory: SharedResource[];
   resourceBlocks: ResourceBlock[];
+  maintenanceBlocks: MaintenanceBlockV45[];
+  quotes: AuthoritativeQuoteRecordV45[];
+  holds: AuthoritativeHoldRecordV45[];
   unifiedCatalog: UnifiedCatalogService[];
   structuredOrders: StructuredMasterOrder[];
   ledgerEntries: FinancialLedgerEntry[];
@@ -171,7 +199,11 @@ export interface NTripV35StoreState {
   rewardsLedgerDemo: RewardsLedgerEntryV40[];
   demoPartners: DemoPartnerRecord[];
   creatorAttributions: CreatorAttributionRecord[];
+  referralLinks: LocalReferralLinkV45[];
+  referralAttributions: LocalReferralAttributionV45[];
   groupTrips: GroupTripV35[];
+  personalDayItems: PersonalDayItemV45[];
+  travelPreferences: TravelPreferencesV45;
   conciergeCuratedVenueIds: Record<string, string[]>;
   analyticsEvents: AnalyticsEventV40[];
   auditLogs: AuditLogEntryV40[];
@@ -204,6 +236,58 @@ export interface NTripV35StoreState {
   }) => { ok: boolean; reason?: string };
   upsertCatalogService: (service: UnifiedCatalogService) => void;
   updateResourceCapacity: (resourceId: string, capacity: number, active?: boolean) => boolean;
+  archiveResource: (resourceId: string) => { ok: boolean; reason?: string };
+  addMaintenanceBlock: (input: Omit<MaintenanceBlockV45, 'blockId' | 'createdAtIso'>) => MaintenanceBlockV45;
+  removeMaintenanceBlock: (blockId: string) => void;
+  issueQuote: (input: {
+    sessionId: string;
+    items: Array<{
+      itemKey: string;
+      serviceId: string;
+      quantity: number;
+      guestIndex: number;
+      startMs: number;
+      endMs?: number;
+      selectedResources?: StructuredBundleItem['selectedResources'];
+      modifiersTotalVnd?: number;
+      feesVnd?: number;
+      taxVnd?: number;
+    }>;
+    guestCount: number;
+    currency: CurrencyCode;
+    discountTotalVnd?: number;
+    discountFundingSource?: DiscountFundingSourceV45;
+    promoCode?: string;
+    creatorId?: string;
+    referralCode?: string;
+    ttlMs?: number;
+    nowMs?: number;
+  }) => { ok: boolean; reason?: string; quote?: AuthoritativeQuoteRecordV45 };
+  createHoldForQuote: (input: {
+    quoteId: string;
+    ttlMs?: number;
+    nowMs?: number;
+  }) => { ok: boolean; reason?: string; hold?: AuthoritativeHoldRecordV45 };
+  releaseHoldById: (holdId: string) => boolean;
+  replaceHoldForQuote: (input: {
+    oldHoldId: string;
+    newQuoteId: string;
+    ttlMs?: number;
+    nowMs?: number;
+  }) => { ok: boolean; reason?: string; hold?: AuthoritativeHoldRecordV45 };
+  createReferralLink: (input: {
+    sourcePartnerId: string;
+    sourcePartnerName: string;
+    targetServiceId: string;
+    targetProviderId: string;
+    commissionRatePercent?: number;
+  }) => LocalReferralLinkV45;
+  recordReferralClick: (code: string) => boolean;
+  addPersonalDayItem: (item: Omit<PersonalDayItemV45, 'id' | 'orderIndex'>) => PersonalDayItemV45;
+  reorderPersonalDayItem: (fromIdx: number, toIdx: number) => void;
+  removePersonalDayItem: (id: string) => void;
+  updatePreferences: (patch: Partial<TravelPreferencesV45>) => void;
+  resetPersonalization: () => void;
   registerDemoPartner: (input: {
     businessName: string;
     category: PartnerCategoryV35;
@@ -311,8 +395,12 @@ function mapPartnerCategoryToCatalog(cat: PartnerCategoryV35): CatalogServiceCat
 export const useNTripV35Store = create<NTripV35StoreState>()(
   persist(
     (set, get) => ({
+      schemaVersion: V45_SCHEMA_VERSION,
       resourceInventory: buildInitialResources(),
       resourceBlocks: [],
+      maintenanceBlocks: [],
+      quotes: [],
+      holds: [],
       unifiedCatalog: buildInitialUnifiedCatalog(),
       structuredOrders: [],
       ledgerEntries: [],
@@ -324,7 +412,15 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
       rewardsLedgerDemo: [],
       demoPartners: [],
       creatorAttributions: [],
+      referralLinks: [],
+      referralAttributions: [],
       groupTrips: [],
+      personalDayItems: [],
+      travelPreferences: {
+        favoriteCategories: [],
+        favoriteDestinations: [],
+        preferredTimeSlot: 'flexible',
+      },
       conciergeCuratedVenueIds: {},
       analyticsEvents: [],
       auditLogs: [],
@@ -355,10 +451,48 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
           return { ok: false, reason: 'HOLD_EXPIRED' };
         }
 
+        // 0. V4.5 optional strict Quote & Hold verification
+        let matchedQuote: AuthoritativeQuoteRecordV45 | undefined;
+        let matchedHold: AuthoritativeHoldRecordV45 | undefined;
+        if (ctx?.requireQuoteAndHold) {
+          if (!ctx.quoteId) return { ok: false, reason: 'MISSING_QUOTE' };
+          if (!ctx.holdId) return { ok: false, reason: 'MISSING_HOLD' };
+        }
+        if (ctx?.quoteId) {
+          matchedQuote = state.quotes.find((q) => q.quoteId === ctx.quoteId);
+          const qCheck = validateAuthoritativeQuote({
+            quote: matchedQuote,
+            catalog: state.unifiedCatalog,
+            nowMs,
+            expectedFinalPayableVnd: ctx.expectedSubtotalVnd,
+          });
+          if (!qCheck.ok) return { ok: false, reason: qCheck.reason };
+        }
+        if (ctx?.holdId) {
+          matchedHold = state.holds.find((h) => h.holdId === ctx.holdId);
+          if (!matchedHold) return { ok: false, reason: 'MISSING_HOLD' };
+          if (matchedHold.status === 'EXPIRED' || matchedHold.expiresAtMs <= nowMs) {
+            return { ok: false, reason: 'HOLD_EXPIRED' };
+          }
+          if (matchedHold.status !== 'ACTIVE') {
+            return { ok: false, reason: 'HOLD_NOT_ACTIVE' };
+          }
+          if (matchedQuote && matchedHold.quoteId !== matchedQuote.quoteId) {
+            return { ok: false, reason: 'HOLD_QUOTE_MISMATCH' };
+          }
+        }
+
         // 1. Validate EVERY item BEFORE creating any order, block, ledger entry, or commission
         const resourcesById: Record<string, SharedResource | undefined> = {};
         for (const r of state.resourceInventory) resourcesById[r.id] = r;
-        const tempBlocks: ResourceBlock[] = [...state.resourceBlocks];
+        const catalogById = new Map(state.unifiedCatalog.map((c) => [c.serviceId, c]));
+        // Exclude this checkout's own hold blocks & expired holds during final re-validation
+        const tempBlocks: ResourceBlock[] = state.resourceBlocks.filter((b) => {
+          if (b.status === 'CANCELLED') return false;
+          if (matchedHold && b.refId === matchedHold.holdId) return false;
+          if (b.status === 'HOLD' && b.expiresAtMs !== undefined && b.expiresAtMs <= nowMs) return false;
+          return true;
+        });
         const guestWindows = new Map<number, Array<{ startMs: number; endMs: number }>>();
 
         for (const item of input.items) {
@@ -368,14 +502,36 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
           if (!Number.isFinite(item.priceSnapshotVnd) || item.priceSnapshotVnd < 0) {
             return { ok: false, reason: 'INVALID_PRICE' };
           }
-          if (!Number.isFinite(item.quantity) || Math.trunc(item.quantity) <= 0) {
+          // Strict integer quantity (rejects fractional 1.5!)
+          if (!Number.isFinite(item.quantity) || !Number.isInteger(item.quantity) || item.quantity <= 0) {
             return { ok: false, reason: 'INVALID_QUANTITY' };
+          }
+          // Strict guest index assignment
+          if (!Number.isInteger(item.guestIndex) || item.guestIndex < 0) {
+            return { ok: false, reason: 'INVALID_GUEST_ASSIGNMENT' };
           }
           if (!Number.isFinite(item.startMs) || !Number.isFinite(item.endMs) || item.endMs <= item.startMs) {
             return { ok: false, reason: 'INVALID_INTERVAL' };
           }
           if (ctx?.enforceFutureDate && item.startMs < nowMs) {
             return { ok: false, reason: 'PAST_DATE_REJECTED' };
+          }
+
+          // Catalog publication & mandatory resource verification (07A #3, #11, #12)
+          const catalogSvc = catalogById.get(item.serviceId);
+          if (catalogSvc) {
+            if (ctx?.enforceCatalogCheck !== false && (catalogSvc.isArchived || catalogSvc.publicationStatus !== 'PUBLISHED')) {
+              return { ok: false, reason: `SERVICE_UNPUBLISHED:${item.serviceId}` };
+            }
+            if (catalogSvc.requiredResources.length > 0 && item.selectedResources.length === 0) {
+              return { ok: false, reason: `MISSING_MANDATORY_RESOURCES:${item.serviceId}` };
+            }
+            if (ctx?.enforceCatalogCheck && item.branchId && catalogSvc.branchId && item.branchId !== catalogSvc.branchId) {
+              return { ok: false, reason: `BRANCH_MISMATCH:${item.serviceId}` };
+            }
+            if (ctx?.enforceCatalogCheck && item.providerId !== catalogSvc.providerId) {
+              return { ok: false, reason: `PROVIDER_MISMATCH:${item.serviceId}` };
+            }
           }
 
           // Intra-bundle incompatible guest-blocking check
@@ -388,8 +544,23 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
             guestWindows.set(item.guestIndex, gWin);
           }
 
-          // Authoritative resource availability, ownership, kind & capacity check
+          // Authoritative resource availability, ownership, branch, kind, maintenance & capacity check
           if (item.selectedResources.length > 0) {
+            for (const req of item.selectedResources) {
+              const maint = checkMaintenanceConflict({
+                resourceId: req.resourceId,
+                startMs: item.prepStartMs,
+                endMs: item.cleanupEndMs,
+                maintenanceBlocks: state.maintenanceBlocks,
+              });
+              if (maint) {
+                return { ok: false, reason: `MAINTENANCE_CONFLICT:${req.resourceId}` };
+              }
+              const resObj = resourcesById[req.resourceId];
+              if (ctx?.enforceCatalogCheck && resObj?.branchId && item.branchId && resObj.branchId !== item.branchId) {
+                return { ok: false, reason: `BRANCH_MISMATCH:${req.resourceId}` };
+              }
+            }
             const durMin = Math.round((item.endMs - item.startMs) / 60000);
             const rc = validateMultiResourceBooking({
               requirements: item.selectedResources,
@@ -423,8 +594,10 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
           }
         }
 
-        // 2. Optional promotion validation
+        // 2. Optional promotion validation (uses consistent guestCount!)
         const rawTotalChargeVnd = input.items.reduce((s, it) => s + Math.max(0, Math.round(it.priceSnapshotVnd)), 0);
+        const authoritativeGuestCount =
+          input.guestCount ?? ctx?.expectedGuestCount ?? Math.max(...input.items.map((it) => it.guestIndex)) + 1;
         let discountVnd = 0;
         let redeemedCode: string | undefined;
         if (input.promoCode && input.promoCode.trim()) {
@@ -433,7 +606,7 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
             subtotalVnd: rawTotalChargeVnd,
             categories: input.items.map((it) => (it.category === 'stay' ? 'accommodation' : it.category === 'decoration' ? 'event' : it.category === 'laundry' || it.category === 'shopping' ? 'other' : it.category) as CatalogServiceCategoryV40),
             providerIds: input.items.map((it) => it.providerId),
-            guestCount: Math.max(...input.items.map((it) => it.guestIndex)) + 1,
+            guestCount: authoritativeGuestCount,
             itemCount: input.items.length,
             isFirstBooking: state.structuredOrders.length === 0,
             alreadyRedeemedCodes: state.redeemedPromoCodes,
@@ -447,7 +620,7 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
         }
         const totalChargeVnd = Math.max(0, rawTotalChargeVnd - discountVnd);
 
-        // 3. Build sub-orders with deterministic PROPORTIONAL deposit allocation
+        // 3. Build sub-orders with EXACT-SUM discount allocation & PROPORTIONAL deposit allocation
         const nowIso = new Date(nowMs).toISOString();
         const masterOrderId = `MO-${nowMs}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
 
@@ -457,9 +630,18 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
           groups.set(gk, [...(groups.get(gk) ?? []), item]);
         }
         const groupEntries = Array.from(groups.entries());
-        const groupCharges = groupEntries.map(([, gItems]) =>
+        const groupGrossCharges = groupEntries.map(([, gItems]) =>
           gItems.reduce((s, it) => s + Math.max(0, Math.round(it.priceSnapshotVnd)), 0)
         );
+        const discountAllocs = allocateDiscountProportionally({
+          items: groupEntries.map(([gk], idx) => ({ targetId: gk, grossVnd: groupGrossCharges[idx] })),
+          totalDiscountVnd: discountVnd,
+          fundingSource: input.discountFundingSource ?? 'voucher',
+          promoCode: redeemedCode,
+        });
+        // Net sub-order charges ALWAYS sum strictly to master totalChargeVnd!
+        const groupCharges = discountAllocs.map((a) => a.netVnd);
+
         const totalCollectedTarget =
           input.paymentMode === 'PAY_AT_VENUE'
             ? 0
@@ -533,12 +715,13 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
           });
 
           // Fail-closed ledger appends — abort ENTIRE transaction if ANY append fails!
+          // Record gross charge here; order-level VOUCHER/DISCOUNT credit adjusts net totalChargesVnd once.
           const chgRes = appendLedgerEntry(nextLedger, {
             idempotencyKey: `${key}:chg:${subOrderId}`,
             masterOrderId,
             subOrderId,
             type: 'SERVICE_CHARGE',
-            amountVnd: subCharge,
+            amountVnd: groupGrossCharges[idx],
             direction: 'DEBIT',
             description: `Demo service charge (${groupItems.length} item(s))`,
             nowIso,
@@ -695,8 +878,44 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
               }
             : null;
 
+        // Record partner referral attribution without duplication if referralCode matches a Local Network link
+        const nextReferralLinks = [...state.referralLinks];
+        const nextReferralAttributions = [...state.referralAttributions];
+        if (input.referralCode) {
+          const rIdx = nextReferralLinks.findIndex((l) => l.code.toUpperCase() === input.referralCode!.toUpperCase());
+          const attrKey = `${input.referralCode.toUpperCase()}::${masterOrderId}`;
+          if (rIdx >= 0 && !nextReferralAttributions.some((a) => a.attributionKey === attrKey)) {
+            const link = nextReferralLinks[rIdx];
+            nextReferralLinks[rIdx] = { ...link, conversions: link.conversions + 1 };
+            nextReferralAttributions.unshift({
+              attributionKey: attrKey,
+              referralCode: link.code,
+              sourcePartnerId: link.sourcePartnerId,
+              masterOrderId,
+              grossEligibleVnd: totalChargeVnd,
+              commissionVnd: Math.round((totalChargeVnd * link.commissionRatePercent) / 100),
+              status: 'ESTIMATED',
+              createdAtIso: nowIso,
+              isDemo: true,
+            });
+          }
+        }
+
+        // Convert active hold/quote and remove temporary hold blocks atomically
+        const remainingBlocks = matchedHold
+          ? state.resourceBlocks.filter((b) => b.refId !== matchedHold!.holdId)
+          : state.resourceBlocks;
+        const nextQuotes = matchedQuote
+          ? state.quotes.map((q) => (q.quoteId === matchedQuote!.quoteId ? { ...q, status: 'CONVERTED' as const } : q))
+          : state.quotes;
+        const nextHolds = matchedHold
+          ? state.holds.map((h) => (h.holdId === matchedHold!.holdId ? { ...h, status: 'CONVERTED' as const } : h))
+          : state.holds;
+
         set({
-          resourceBlocks: [...newBlocks, ...state.resourceBlocks],
+          resourceBlocks: [...newBlocks, ...remainingBlocks],
+          quotes: nextQuotes,
+          holds: nextHolds,
           structuredOrders: [finalOrder, ...state.structuredOrders],
           ledgerEntries: nextLedger,
           commissionLedger: [...newCommissions, ...state.commissionLedger],
@@ -705,6 +924,8 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
           rewardsPointsDemo: state.rewardsPointsDemo + earnedPoints,
           rewardsLedgerDemo: rewardEntry ? [rewardEntry, ...state.rewardsLedgerDemo] : state.rewardsLedgerDemo,
           creatorAttributions: newAttributions,
+          referralLinks: nextReferralLinks,
+          referralAttributions: nextReferralAttributions,
           analyticsEvents: [
             makeAnalytics('booking_completed', {
               destinationSlug: input.destinationSlug,
@@ -717,10 +938,11 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
             ...state.analyticsEvents,
           ].slice(0, 500),
           auditLogs: [
-            makeAudit('customer', 'ORDER_SUBMITTED', masterOrderId, `${subOrders.length} sub-orders, charge=${totalChargeVnd}, collected=${totalCollectedTarget}`),
+            makeAudit('customer', 'ORDER_SUBMITTED', masterOrderId, `${subOrders.length} sub-orders, net=${totalChargeVnd}, collected=${totalCollectedTarget}`),
             ...state.auditLogs,
           ].slice(0, 300),
         });
+        broadcastInventoryChange(masterOrderId, 'ORDER_SUBMITTED');
 
         return { ok: true, order: finalOrder };
       },
@@ -1090,13 +1312,15 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
 
       upsertCatalogService: (service) =>
         set((s) => {
-          const exists = s.unifiedCatalog.some((c) => c.serviceId === service.serviceId);
+          const existing = s.unifiedCatalog.find((c) => c.serviceId === service.serviceId);
+          const nextRev = existing ? (existing.catalogRevision ?? 1) + 1 : (service.catalogRevision ?? 1);
+          const nextSvc: UnifiedCatalogService = { ...service, catalogRevision: nextRev };
           return {
-            unifiedCatalog: exists
-              ? s.unifiedCatalog.map((c) => (c.serviceId === service.serviceId ? service : c))
-              : [service, ...s.unifiedCatalog],
+            unifiedCatalog: existing
+              ? s.unifiedCatalog.map((c) => (c.serviceId === service.serviceId ? nextSvc : c))
+              : [nextSvc, ...s.unifiedCatalog],
             auditLogs: [
-              makeAudit(service.providerId, exists ? 'CATALOG_UPDATED' : 'CATALOG_CREATED', service.serviceId, service.name.en),
+              makeAudit(service.providerId, existing ? 'CATALOG_UPDATED' : 'CATALOG_CREATED', service.serviceId, `${service.name.en} rev=${nextRev}`),
               ...s.auditLogs,
             ].slice(0, 300),
           };
@@ -1117,8 +1341,160 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
             ...state.auditLogs,
           ].slice(0, 300),
         });
+        broadcastInventoryChange(resourceId, 'CAPACITY_UPDATED');
         return true;
       },
+
+      archiveResource: (resourceId) => {
+        const state = get();
+        const exists = state.resourceInventory.some((r) => r.id === resourceId);
+        if (!exists) return { ok: false, reason: 'NOT_FOUND' };
+        const hasActiveBlock = state.resourceBlocks.some(
+          (b) => b.resourceId === resourceId && b.status === 'CONFIRMED' && b.endMs > Date.now()
+        );
+        if (hasActiveBlock) {
+          return { ok: false, reason: 'ACTIVE_RESERVATIONS_EXIST' };
+        }
+        set({
+          resourceInventory: state.resourceInventory.map((r) =>
+            r.id === resourceId ? { ...r, active: false, capacity: 0 } : r
+          ),
+          auditLogs: [makeAudit('partner', 'RESOURCE_ARCHIVED', resourceId, 'Archived safely without deleting history'), ...state.auditLogs].slice(0, 300),
+        });
+        broadcastInventoryChange(resourceId, 'ARCHIVED');
+        return { ok: true };
+      },
+
+      addMaintenanceBlock: (input) => {
+        const block: MaintenanceBlockV45 = {
+          ...input,
+          blockId: `mnt-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          createdAtIso: new Date().toISOString(),
+        };
+        set((s) => ({
+          maintenanceBlocks: [block, ...s.maintenanceBlocks],
+          auditLogs: [makeAudit(input.providerId, 'MAINTENANCE_BLOCK_ADDED', input.resourceId, input.reason), ...s.auditLogs].slice(0, 300),
+        }));
+        broadcastInventoryChange(input.resourceId, 'MAINTENANCE_ADDED');
+        return block;
+      },
+
+      removeMaintenanceBlock: (blockId) =>
+        set((s) => ({ maintenanceBlocks: s.maintenanceBlocks.filter((m) => m.blockId !== blockId) })),
+
+      issueQuote: (input) => {
+        const state = get();
+        const res = createAuthoritativeQuote({
+          ...input,
+          catalog: state.unifiedCatalog,
+          ttlMs: input.ttlMs ?? DEFAULT_QUOTE_TTL_MS,
+        });
+        if (!res.ok || !res.quote) return { ok: false, reason: res.reason };
+        set({ quotes: [res.quote, ...state.quotes].slice(0, 100) });
+        return { ok: true, quote: res.quote };
+      },
+
+      createHoldForQuote: ({ quoteId, ttlMs, nowMs }) => {
+        const state = get();
+        const quote = state.quotes.find((q) => q.quoteId === quoteId);
+        if (!quote) return { ok: false, reason: 'MISSING_QUOTE' };
+        const resourcesById: Record<string, SharedResource> = {};
+        for (const r of state.resourceInventory) resourcesById[r.id] = r;
+        const holdRes = createAuthoritativeHold({
+          quote,
+          resourcesById,
+          existingBlocks: state.resourceBlocks,
+          maintenanceBlocks: state.maintenanceBlocks,
+          ttlMs: ttlMs ?? DEFAULT_HOLD_TTL_MS,
+          nowMs,
+        });
+        if (!holdRes.ok || !holdRes.hold) return { ok: false, reason: holdRes.reason };
+        set({
+          holds: [holdRes.hold, ...state.holds].slice(0, 100),
+          resourceBlocks: [...(holdRes.newBlocks ?? []), ...state.resourceBlocks],
+        });
+        broadcastInventoryChange(quoteId, 'HOLD_CREATED');
+        return { ok: true, hold: holdRes.hold };
+      },
+
+      releaseHoldById: (holdId) => {
+        const state = get();
+        const hold = state.holds.find((h) => h.holdId === holdId);
+        if (!hold) return false;
+        set({
+          holds: state.holds.map((h) => (h.holdId === holdId ? { ...h, status: 'RELEASED' as const } : h)),
+          resourceBlocks: state.resourceBlocks.filter((b) => b.refId !== holdId),
+        });
+        broadcastInventoryChange(holdId, 'HOLD_RELEASED');
+        return true;
+      },
+
+      replaceHoldForQuote: ({ oldHoldId, newQuoteId, ttlMs, nowMs }) => {
+        get().releaseHoldById(oldHoldId);
+        return get().createHoldForQuote({ quoteId: newQuoteId, ttlMs, nowMs });
+      },
+
+      createReferralLink: (input) => {
+        const code = `NT-${input.sourcePartnerId.slice(-4).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
+        const link: LocalReferralLinkV45 = {
+          referralId: `ref-${Date.now()}`,
+          code,
+          sourcePartnerId: input.sourcePartnerId,
+          sourcePartnerName: input.sourcePartnerName,
+          targetServiceId: input.targetServiceId,
+          targetProviderId: input.targetProviderId,
+          commissionRatePercent: Math.max(0, Math.min(25, input.commissionRatePercent ?? 5)),
+          clicks: 0,
+          conversions: 0,
+          createdAtIso: new Date().toISOString(),
+          isDemo: true,
+        };
+        set((s) => ({ referralLinks: [link, ...s.referralLinks] }));
+        return link;
+      },
+
+      recordReferralClick: (code) => {
+        const state = get();
+        const target = state.referralLinks.find((l) => l.code.toUpperCase() === code.trim().toUpperCase());
+        if (!target) return false;
+        set({
+          referralLinks: state.referralLinks.map((l) => (l.referralId === target.referralId ? { ...l, clicks: l.clicks + 1 } : l)),
+          analyticsEvents: [makeAnalytics('referral_click', { serviceId: target.targetServiceId }), ...state.analyticsEvents].slice(0, 500),
+        });
+        return true;
+      },
+
+      addPersonalDayItem: (item) => {
+        const rec: PersonalDayItemV45 = {
+          ...item,
+          id: `pd-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          orderIndex: get().personalDayItems.length,
+        };
+        set((s) => ({ personalDayItems: [...s.personalDayItems, rec] }));
+        return rec;
+      },
+
+      reorderPersonalDayItem: (fromIdx, toIdx) =>
+        set((s) => {
+          const list = [...s.personalDayItems];
+          if (fromIdx < 0 || toIdx < 0 || fromIdx >= list.length || toIdx >= list.length) return s;
+          const [moved] = list.splice(fromIdx, 1);
+          list.splice(toIdx, 0, moved);
+          return { personalDayItems: list.map((it, idx) => ({ ...it, orderIndex: idx })) };
+        }),
+
+      removePersonalDayItem: (id) =>
+        set((s) => ({ personalDayItems: s.personalDayItems.filter((it) => it.id !== id) })),
+
+      updatePreferences: (patch) =>
+        set((s) => ({ travelPreferences: { ...s.travelPreferences, ...patch } })),
+
+      resetPersonalization: () =>
+        set({
+          savedCatalogIds: [],
+          followedCreatorIds: [],
+          travelPreferences: { favoriteCategories: [], favoriteDestinations: [], preferredTimeSlot: 'flexible' },
+        }),
 
       registerDemoPartner: (input) => {
         const partnerId = `ptr-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`;
@@ -1336,8 +1712,12 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
 
       resetV35: () =>
         set({
+          schemaVersion: V45_SCHEMA_VERSION,
           resourceInventory: buildInitialResources(),
           resourceBlocks: [],
+          maintenanceBlocks: [],
+          quotes: [],
+          holds: [],
           unifiedCatalog: buildInitialUnifiedCatalog(),
           structuredOrders: [],
           ledgerEntries: [],
@@ -1349,7 +1729,15 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
           rewardsLedgerDemo: [],
           demoPartners: [],
           creatorAttributions: [],
+          referralLinks: [],
+          referralAttributions: [],
           groupTrips: [],
+          personalDayItems: [],
+          travelPreferences: {
+            favoriteCategories: [],
+            favoriteDestinations: [],
+            preferredTimeSlot: 'flexible',
+          },
           conciergeCuratedVenueIds: {},
           analyticsEvents: [],
           auditLogs: [],
@@ -1360,6 +1748,8 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
     }),
     {
       name: V35_PERSIST_KEY,
+      version: V45_SCHEMA_VERSION,
+      migrate: (persisted) => migratePersistedV35ToV45(persisted as Record<string, unknown>),
       storage: createJSONStorage(() => safeStorage),
     }
   )

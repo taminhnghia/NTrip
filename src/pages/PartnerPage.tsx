@@ -41,9 +41,20 @@ export function PartnerPage() {
   const completeSubOrder = useNTripV35Store((s) => s.completeSubOrder);
   const resourceInventory = useNTripV35Store((s) => s.resourceInventory);
   const updateResourceCapacity = useNTripV35Store((s) => s.updateResourceCapacity);
+  const archiveResource = useNTripV35Store((s) => s.archiveResource);
+  const maintenanceBlocks = useNTripV35Store((s) => s.maintenanceBlocks);
+  const addMaintenanceBlock = useNTripV35Store((s) => s.addMaintenanceBlock);
+  const removeMaintenanceBlock = useNTripV35Store((s) => s.removeMaintenanceBlock);
+  const unifiedCatalog = useNTripV35Store((s) => s.unifiedCatalog);
+  const referralLinks = useNTripV35Store((s) => s.referralLinks);
+  const createReferralLink = useNTripV35Store((s) => s.createReferralLink);
 
   const [activeTab, setActiveTab] = useState<'onboarding' | 'portal'>('onboarding');
   const [role, setRole] = useState<PartnerRoleV35>('Owner');
+  const [maintResourceId, setMaintResourceId] = useState<string>(() => resourceInventory[0]?.id || '');
+  const [maintDate, setMaintDate] = useState<string>(() => new Date(Date.now() + 86400000).toISOString().slice(0, 10));
+  const [maintReason, setMaintReason] = useState<string>('Routine maintenance');
+  const [refTargetSvcId, setRefTargetSvcId] = useState<string>(() => unifiedCatalog[0]?.serviceId || '');
 
   // Existing onboarding state
   const [businessName, setBusinessName] = useState('');
@@ -424,10 +435,132 @@ export function PartnerPage() {
                     >
                       {res.active ? 'ACTIVE' : 'PAUSED'}
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const r = archiveResource(res.id);
+                        showToast(r.ok ? t('v45.partnerArchivedToast') : r.reason || 'ARCHIVE_BLOCKED');
+                      }}
+                      className="rounded-lg border border-[#CBD5E1] px-2.5 py-1 text-[#475569] hover:border-[#DC2626] hover:text-[#DC2626] font-semibold"
+                    >
+                      {t('v45.partnerArchiveBtn')}
+                    </button>
                   </div>
                 </div>
               ))}
             </div>
+          </section>
+
+          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-4">
+            <h2 className="text-base font-bold text-[#10233F]">{t('v45.partnerMaintTitle')}</h2>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <select
+                value={maintResourceId}
+                onChange={(e) => setMaintResourceId(e.target.value)}
+                className="rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2"
+              >
+                {resourceInventory.map((r) => (
+                  <option key={r.id} value={r.id}>{r.id}</option>
+                ))}
+              </select>
+              <input
+                type="date"
+                value={maintDate}
+                onChange={(e) => setMaintDate(e.target.value)}
+                className="rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2 tabular-nums"
+              />
+              <input
+                value={maintReason}
+                onChange={(e) => setMaintReason(e.target.value)}
+                placeholder={t('v45.partnerMaintReason')}
+                className="flex-1 min-w-[160px] rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  const res = resourceInventory.find((r) => r.id === maintResourceId);
+                  if (!res) return;
+                  const startMs = new Date(`${maintDate}T08:00:00+07:00`).getTime();
+                  addMaintenanceBlock({
+                    resourceId: res.id,
+                    providerId: res.supplierId,
+                    startMs,
+                    endMs: startMs + 4 * 3600000,
+                    reason: maintReason.trim() || 'Maintenance',
+                    kind: 'maintenance',
+                  });
+                  showToast('MAINTENANCE_ADDED');
+                }}
+                className="rounded-xl bg-[#10233F] text-white px-4 py-2 font-semibold"
+              >
+                {t('v45.partnerMaintAddBtn')}
+              </button>
+            </div>
+            {maintenanceBlocks.length === 0 ? (
+              <p className="text-xs text-[#64748B]">{t('v45.partnerMaintEmpty')}</p>
+            ) : (
+              <ul className="space-y-2 text-xs">
+                {maintenanceBlocks.map((m) => (
+                  <li key={m.blockId} className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-2 flex items-center justify-between gap-2">
+                    <span><strong>{m.resourceId}</strong> · {m.reason} · {new Date(m.startMs).toISOString().slice(0, 10)}</span>
+                    <button
+                      type="button"
+                      onClick={() => removeMaintenanceBlock(m.blockId)}
+                      className="text-[#DC2626] font-semibold hover:underline"
+                    >
+                      Remove
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-4">
+            <h2 className="text-base font-bold text-[#10233F]">{t('v45.partnerRefTitle')}</h2>
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <select
+                value={refTargetSvcId}
+                onChange={(e) => setRefTargetSvcId(e.target.value)}
+                className="flex-1 min-w-[200px] rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2"
+              >
+                {unifiedCatalog.map((svc) => (
+                  <option key={svc.serviceId} value={svc.serviceId}>{svc.name[locale]}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                onClick={() => {
+                  const svc = unifiedCatalog.find((c) => c.serviceId === refTargetSvcId);
+                  if (!svc) return;
+                  const srcPartner = demoPartners[0];
+                  createReferralLink({
+                    sourcePartnerId: srcPartner?.partnerId || 'partner-host-demo',
+                    sourcePartnerName: srcPartner?.businessName || 'Demo Host Partner',
+                    targetServiceId: svc.serviceId,
+                    targetProviderId: svc.providerId,
+                    commissionRatePercent: 5,
+                  });
+                  showToast('REFERRAL_CREATED');
+                }}
+                className="rounded-xl bg-[#0066FF] text-white px-4 py-2 font-semibold"
+              >
+                {t('v45.partnerRefCreateBtn')}
+              </button>
+            </div>
+            {referralLinks.length === 0 ? (
+              <p className="text-xs text-[#64748B]">{t('v45.partnerRefEmpty')}</p>
+            ) : (
+              <ul className="space-y-2 text-xs tabular-nums">
+                {referralLinks.map((rl) => (
+                  <li key={rl.referralId} className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-mono font-bold text-[#0066FF]">{rl.code}</span>
+                    <span className="text-[#475569]">{rl.sourcePartnerName} → {rl.targetServiceId}</span>
+                    <span className="text-[#64748B]">{rl.clicks} clicks · {rl.conversions} conv · {rl.commissionRatePercent}%</span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         </div>
       )}

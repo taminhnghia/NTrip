@@ -1,5 +1,13 @@
 # CHANGELOG — NTrip
 
+## v4.5.0 — Mega Sprint 07: One NTrip — Unified Commerce, Intelligence & Local Network (2026-12-22)
+### Added & Fixed
+- **P0 Audit Fixes & Hygiene (`public/assets/aistudio/`, `useNTripV35Store.ts`, `MultiServicePage.tsx`)**: Removed unreferenced prompt text file; fixed `branchId`, `cancellationPolicy`, consistent `guestCount`, strict integer `quantity`/`guestIndex`, mandatory resource enforcement, and `catalogRevision` staleness checks.
+- **One NTrip Core & Authoritative Quote/Hold Engine (`src/types/v45.ts`, `src/services/v45OneCoreService.ts`)**: Added 13 repository contracts, 15m quote / 10m hold lifecycle, dynamic calendar-aware Stay/Mobility intervals, maintenance blocking, largest-remainder exact-sum discount allocation, `migratePersistedV35ToV45` (`version: 2`), `BroadcastChannel` sync, and disabled server adapter stubs.
+- **Customer & Partner Experiences**: Added `/personal-day` planner (`PersonalDayPage.tsx`), upgraded `/discover` to Discover 3.0 (Vietnamese accent-insensitive search, occasion chips, Distance view toggle), added safe archive/maintenance/referral links in `/partner`, unified order view & personalization reset in `/center`, and live `reconcilePlatformFinancials()` banner in `/admin`.
+- **i18n, PWA & Version**: Added `v45.*` keys identically across `vi`/`en`/`zh`/`ja`, bumped version to `4.5.0` and SW cache to `ntrip-static-v450`.
+- **Tests & Docs**: Added `src/tests/ntripV45.test.ts` (50 acceptance tests), `e2e/ntrip-v45.journeys.spec.ts` (Journeys A–J; local Chromium E2E `BLOCKED`, configured in CI), and `docs/NTRIP_V45_*.md`.
+
 ## v2.5.0 — Mega Sprint 03: Stability, Navi Concierge 2.0, Universal Search, Smart Planner & Safe PWA (2026-12-21)
 ### Added & Fixed
 - **V2.1 Stability & Safe Storage (`src/utils/safeStorage.ts`, all 4 persisted stores)**: Fixed stale-read bug after `QuotaExceededError` via per-key `memoryFallbackKeys` `Set`; wired `safeStorage` into `useNTripStore`, `useMarketplaceStore`, `useFlexibleStayStore`, and `useNTripV2Store`. Added `playwright.config.ts`, `@playwright/test`, upgraded `@smoke` spec, and added `e2e/ntrip-v25.journeys.spec.ts`.

@@ -133,6 +133,9 @@ const AdminPortalPage = lazy(() => import('@/pages/AdminPortalPage').then((m) =>
 const DiscoverV4Page = lazy(() => import('@/pages/DiscoverV4Page').then((m) => ({ default: m.DiscoverV4Page })));
 const ExperienceCenterPage = lazy(() => import('@/pages/ExperienceCenterPage').then((m) => ({ default: m.ExperienceCenterPage })));
 
+// V4.5 lazy-loaded route modules
+const PersonalDayPage = lazy(() => import('@/pages/PersonalDayPage').then((m) => ({ default: m.PersonalDayPage })));
+
 function LocaleShell() {
   const { locale } = useParams<{ locale: string }>();
   const location = useLocation();
@@ -162,6 +165,7 @@ function LocaleShell() {
           <Route path="multi-service" element={<MultiServicePage />} />
           <Route path="concierge" element={<LocalConciergePage />} />
           <Route path="discover" element={<DiscoverV4Page />} />
+          <Route path="personal-day" element={<PersonalDayPage />} />
           <Route path="center" element={<ExperienceCenterPage />} />
           <Route path="admin" element={<AdminPortalPage />} />
           <Route path="stays" element={<StaysPage />} />

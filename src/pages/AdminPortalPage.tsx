@@ -6,6 +6,7 @@ import { useMarketplaceStore } from '@/stores/useMarketplaceStore';
 import { useNTripV2Store } from '@/stores/useNTripV2Store';
 import { useNTripV35Store } from '@/stores/useNTripV35Store';
 import { summarizeLedger } from '@/services/unifiedBookingEngine';
+import { reconcilePlatformFinancials } from '@/services/v45OneCoreService';
 import { useI18n } from '@/hooks/useI18n';
 import { useCurrency } from '@/hooks/useCurrency';
 
@@ -32,6 +33,17 @@ export function AdminPortalPage() {
   const analyticsEvents = useNTripV35Store((s) => s.analyticsEvents);
   const auditLogs = useNTripV35Store((s) => s.auditLogs);
   const demoPartners = useNTripV35Store((s) => s.demoPartners);
+  const referralAttributions = useNTripV35Store((s) => s.referralAttributions);
+
+  const reconciliation = useMemo(
+    () =>
+      reconcilePlatformFinancials({
+        orders: structuredOrders,
+        ledgerEntries,
+        commissionLedger,
+      }),
+    [structuredOrders, ledgerEntries, commissionLedger]
+  );
 
   const metrics = useMemo(() => {
     const ledger = summarizeLedger(ledgerEntries);
@@ -101,7 +113,7 @@ export function AdminPortalPage() {
         <div className="space-y-2">
           <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#0066FF]">
             <ShieldCheck className="h-4 w-4" />
-            PUBLIC_DEMO · V4.0 Real Local Snapshot
+            PUBLIC_DEMO · V4.5 Control Tower
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-[#10233F] tracking-tight">{t('v35.adminTitle')}</h1>
           <p className="text-sm text-[#64748B] max-w-2xl">{t('v35.adminSubtitle')}</p>
@@ -135,6 +147,25 @@ export function AdminPortalPage() {
           </div>
         ))}
       </div>
+
+      {/* Authoritative Reconciliation Check (07Q) */}
+      <section
+        className={`rounded-2xl border p-4 text-xs flex flex-wrap items-center justify-between gap-3 ${
+          reconciliation.balanced
+            ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+            : 'border-rose-200 bg-rose-50 text-rose-900'
+        }`}
+      >
+        <div className="font-bold">
+          {reconciliation.balanced ? t('v45.reconBalanced') : t('v45.reconDiscrepancy')}
+        </div>
+        <div className="tabular-nums flex flex-wrap gap-x-4 gap-y-1">
+          <span>Sub-orders: {fmt(reconciliation.subOrderChargesSumVnd)}</span>
+          <span>Ledger: {fmt(reconciliation.ledgerChargesVnd)}</span>
+          <span>Referrals: {referralAttributions.length}</span>
+          <span>Comm remaining: {fmt(reconciliation.commissionRemainingVnd)}</span>
+        </div>
+      </section>
 
       {/* Measurable Conversion Funnel */}
       <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">

@@ -89,6 +89,8 @@ export interface UnifiedCatalogService {
   district: string;
   distanceKmEstimate: number;
   ratingDemo?: number; // clearly labeled seeded demo metric
+  catalogRevision?: number; // V4.5 revision guard for quotes/checkout
+  isArchived?: boolean; // V4.5 archive-instead-of-delete flag
   isDemo: true;
 }
 
@@ -263,6 +265,10 @@ export interface CustomerSupportRequestV40 {
 }
 
 export interface CheckoutValidationContextV40 {
+  quoteId?: string;
+  holdId?: string;
+  requireQuoteAndHold?: boolean;
+  enforceCatalogCheck?: boolean;
   quoteExpiresAtMs?: number;
   holdExpiresAtMs?: number;
   nowMs?: number;
@@ -270,6 +276,7 @@ export interface CheckoutValidationContextV40 {
   enforceGuestNonOverlap?: boolean;
   isOffline?: boolean;
   expectedSubtotalVnd?: number;
+  expectedGuestCount?: number;
   appliedPromoCode?: string;
 }
 

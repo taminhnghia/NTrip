@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Award, Bookmark, HelpCircle, Layers, RefreshCw } from 'lucide-react';
+import { Award, Bookmark, HelpCircle, Layers, RefreshCw, RotateCcw } from 'lucide-react';
 import { useNTripV35Store } from '@/stores/useNTripV35Store';
 import { useNTripStore } from '@/stores/useNTripStore';
+import { useFlexibleStayStore } from '@/stores/useFlexibleStayStore';
+import { useMarketplaceStore } from '@/stores/useMarketplaceStore';
+import { useNTripV2Store } from '@/stores/useNTripV2Store';
 import { useI18n } from '@/hooks/useI18n';
 import { useCurrency } from '@/hooks/useCurrency';
 
@@ -11,6 +14,13 @@ export function ExperienceCenterPage() {
   const { format: fmt } = useCurrency();
   const showToast = useNTripStore((s) => s.showToast);
 
+  const legacyStays = useNTripStore((s) => s.bookings);
+  const flexBookings = useFlexibleStayStore((s) => s.flexBookings);
+  const childReservations = useMarketplaceStore((s) => s.childReservations);
+  const foodOrders = useNTripV2Store((s) => s.foodOrders);
+  const spaAppointments = useNTripV2Store((s) => s.spaAppointments);
+  const transferReservations = useNTripV2Store((s) => s.transferReservations);
+
   const structuredOrders = useNTripV35Store((s) => s.structuredOrders);
   const unifiedCatalog = useNTripV35Store((s) => s.unifiedCatalog);
   const savedCatalogIds = useNTripV35Store((s) => s.savedCatalogIds);
@@ -18,6 +28,33 @@ export function ExperienceCenterPage() {
   const refundRecords = useNTripV35Store((s) => s.refundRecords);
   const supportRequests = useNTripV35Store((s) => s.supportRequests);
   const createSupportRequest = useNTripV35Store((s) => s.createSupportRequest);
+  const resetPersonalization = useNTripV35Store((s) => s.resetPersonalization);
+
+  const unifiedOrders = useMemo(() => {
+    const rows: Array<{ id: string; kind: string; date: string; status: string; amountVnd: number; to: string }> = [];
+    for (const o of structuredOrders) {
+      rows.push({ id: o.masterOrderId, kind: 'Structured Order', date: o.bookingDateIso, status: o.orderStatus, amountVnd: o.totalChargesVnd, to: '/timeline' });
+    }
+    for (const b of legacyStays) {
+      rows.push({ id: b.id, kind: 'Stay', date: b.checkIn, status: b.bookingStatus, amountVnd: b.priceSnapshot.totalPayableVnd, to: `/bookings/${b.id}` });
+    }
+    for (const fb of flexBookings) {
+      rows.push({ id: fb.id, kind: 'Flexible Stay', date: fb.startLocalIso.slice(0, 10), status: fb.status, amountVnd: fb.priceSnapshot.totalPayableVnd, to: `/my-bookings/${fb.id}` });
+    }
+    for (const sb of childReservations) {
+      rows.push({ id: sb.id, kind: sb.serviceType, date: sb.date || sb.createdAt.slice(0, 10), status: sb.bookingStatus, amountVnd: sb.totalVnd, to: `/service-bookings/${sb.id}` });
+    }
+    for (const fo of foodOrders) {
+      rows.push({ id: fo.id, kind: 'Cafe/Food', date: fo.scheduledDate || fo.createdAt.slice(0, 10), status: fo.status, amountVnd: fo.totalVnd, to: '/my-food-orders' });
+    }
+    for (const sa of spaAppointments) {
+      rows.push({ id: sa.id, kind: 'Spa', date: sa.date, status: sa.status, amountVnd: sa.priceVnd, to: '/my-appointments' });
+    }
+    for (const tf of transferReservations) {
+      rows.push({ id: tf.id, kind: 'Transfer', date: tf.pickupDatetimeIso.slice(0, 10), status: tf.status, amountVnd: tf.totalPriceVnd, to: `/my-transfers/${tf.id}` });
+    }
+    return rows.sort((a, b) => b.date.localeCompare(a.date));
+  }, [structuredOrders, legacyStays, flexBookings, childReservations, foodOrders, spaAppointments, transferReservations]);
 
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
@@ -68,24 +105,37 @@ export function ExperienceCenterPage() {
       </div>
 
       <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
-        <div className="flex items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-[#10233F]">{t('v40.centerUpcoming')} ({structuredOrders.length})</h2>
-          <Link to={lp('/timeline')} className="text-xs font-semibold text-[#0066FF] hover:underline">
-            {t('v35.footerTimeline')} →
-          </Link>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-bold text-[#10233F]">{t('v40.centerUpcoming')} ({unifiedOrders.length})</h2>
+          <div className="flex items-center gap-3">
+            <button
+              type="button"
+              onClick={() => {
+                resetPersonalization();
+                showToast(t('v45.prefsResetToast'));
+              }}
+              className="inline-flex items-center gap-1 text-xs font-medium text-[#64748B] hover:text-[#DC2626]"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              {t('v45.prefsResetBtn')}
+            </button>
+            <Link to={lp('/timeline')} className="text-xs font-semibold text-[#0066FF] hover:underline">
+              {t('v35.footerTimeline')} →
+            </Link>
+          </div>
         </div>
-        {structuredOrders.length === 0 ? (
+        {unifiedOrders.length === 0 ? (
           <p className="text-xs text-[#64748B]">{t('v35.partnerNoIncoming')}</p>
         ) : (
           <div className="space-y-2">
-            {structuredOrders.slice(0, 6).map((o) => (
-              <div key={o.masterOrderId} className="rounded-xl bg-[#F6F8FC] p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            {unifiedOrders.slice(0, 10).map((o) => (
+              <Link key={o.id} to={lp(o.to)} className="rounded-xl bg-[#F6F8FC] hover:bg-[#EFF6FF] p-3 flex flex-wrap items-center justify-between gap-2 text-xs transition-colors">
                 <div className="space-y-0.5">
-                  <div className="font-bold text-[#10233F]">{o.masterOrderId}</div>
-                  <div className="text-[#64748B] tabular-nums">{o.bookingDateIso} · {o.orderStatus} · {o.paymentStatus}</div>
+                  <div className="font-bold text-[#10233F]">{o.id} <span className="font-medium text-[#0066FF]">· {o.kind}</span></div>
+                  <div className="text-[#64748B] tabular-nums">{o.date} · {o.status}</div>
                 </div>
-                <span className="font-bold text-[#10233F] tabular-nums">{fmt(o.totalChargesVnd)}</span>
-              </div>
+                <span className="font-bold text-[#10233F] tabular-nums">{fmt(o.amountVnd)}</span>
+              </Link>
             ))}
           </div>
         )}
