@@ -26,10 +26,13 @@ export function calculateMenuLinePrice(input: {
   quantity: number;
   sizeLabel?: string;
   temperature?: 'hot' | 'iced';
+  strength?: 'light' | 'medium' | 'strong';
   sweetness?: FoodOrderLine['sweetness'];
   iceLevel?: FoodOrderLine['iceLevel'];
   milkOptionLabel?: string;
   toppingLabels?: string[];
+  branchName?: string;
+  localeSnapshot?: 'vi' | 'en' | 'zh' | 'ja';
   note?: string;
 }): FoodOrderLine {
   const { item } = input;
@@ -47,10 +50,13 @@ export function calculateMenuLinePrice(input: {
     quantity: qty,
     sizeLabel: input.sizeLabel,
     temperature: input.temperature,
+    strength: input.strength,
     sweetness: input.sweetness,
     iceLevel: input.iceLevel,
     milkOption: input.milkOptionLabel,
     toppings: input.toppingLabels ?? [],
+    branchName: input.branchName,
+    localeSnapshot: input.localeSnapshot,
     note: input.note?.trim() || undefined,
     unitTotalVnd,
     lineTotalVnd: unitTotalVnd * qty,

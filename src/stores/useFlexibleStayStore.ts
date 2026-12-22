@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { safeStorage } from '@/utils/safeStorage';
 import { addDays, format } from 'date-fns';
 import { PROPERTIES } from '@/data/propertiesSeed';
 import {
@@ -1360,6 +1361,7 @@ export const useFlexibleStayStore = create<FlexibleStayStoreState>()(
     {
       name: 'ntrip-flexible-stay-v1',
       version: 2,
+      storage: createJSONStorage(() => safeStorage),
       migrate: (persistedState: unknown, fromVersion: number) => {
         const raw = (persistedState as Partial<FlexibleStayStoreState>) ?? {};
         if (fromVersion < 2 && Array.isArray(raw.flexBookings)) {

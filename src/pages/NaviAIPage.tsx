@@ -1,217 +1,418 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { CalendarPlus, RotateCcw, Send, Sparkles, Trash2 } from 'lucide-react';
-import { PROPERTIES } from '@/data/propertiesSeed';
-import { generateNaviReply } from '@/services/naviService';
+import {
+  CalendarPlus,
+  MessageSquarePlus,
+  Send,
+  ShoppingBag,
+  Sparkles,
+  Star,
+  Trash2,
+  X,
+} from 'lucide-react';
+import {
+  generateNaviConciergeReply,
+  type NaviConciergeReply,
+  type NaviRecommendationCard,
+} from '@/services/naviConciergeV25';
+import { generateSmartItinerary } from '@/services/tripBudgetEngine';
 import { useI18n } from '@/hooks/useI18n';
+import { useCurrency } from '@/hooks/useCurrency';
 import { useNTripStore } from '@/stores/useNTripStore';
+import { useMarketplaceStore } from '@/stores/useMarketplaceStore';
 import { getDefaultStayDates } from '@/utils/date';
-import { PropertyCard } from '@/components/property/PropertyCard';
+import { SmartImage } from '@/components/common/SmartImage';
+
+interface NaviSession {
+  id: string;
+  title: string;
+  items: Array<
+    | { id: string; role: 'user'; content: string; createdAt: string }
+    | NaviConciergeReply
+  >;
+}
+
+const QUICK_ACTIONS = [
+  'Tìm phòng gần tôi nghỉ 3 tiếng dưới 250k',
+  'Cuối tuần này đi Đà Lạt 2 người 3 triệu',
+  'Quán cà phê yên tĩnh có ổ cắm',
+  'Thuê xe máy giao tận khách sạn lúc 8 giờ',
+  'Đặt bàn nhà hàng hải sản cho 10 người',
+  'Đặt spa cho hai người chiều nay',
+  'Workshop cà phê sáng chủ nhật',
+  'Hôm nay có gì vui quanh đây?',
+];
 
 export function NaviAIPage() {
-  const { locale, currency, t, lp } = useI18n();
+  const { locale, currency, lp } = useI18n();
+  const { format: fmt } = useCurrency();
   const navigate = useNavigate();
-  const messages = useNTripStore((s) => s.naviMessages);
-  const addNaviMessage = useNTripStore((s) => s.addNaviMessage);
-  const clearNaviMessages = useNTripStore((s) => s.clearNaviMessages);
   const upsertItinerary = useNTripStore((s) => s.upsertItinerary);
+  const showToast = useNTripStore((s) => s.showToast);
+  const addToCart = useMarketplaceStore((s) => s.addToCart);
 
+  const [sessions, setSessions] = useState<NaviSession[]>([
+    { id: 'sess-default', title: 'Cuộc trò chuyện mới', items: [] },
+  ]);
+  const [activeSessionId, setActiveSessionId] = useState('sess-default');
   const [input, setInput] = useState('');
+  const [disabledChips, setDisabledChips] = useState<Record<string, boolean>>({});
 
-  const samplePrompts = [
-    t('ai.prompt1'),
-    t('ai.prompt2'),
-    t('ai.prompt3'),
-    t('ai.prompt4'),
-  ];
+  const activeSession = sessions.find((s) => s.id === activeSessionId) ?? sessions[0];
 
   const handleSend = (text?: string) => {
     const prompt = (text ?? input).trim();
     if (!prompt) return;
-    addNaviMessage({
+
+    const userMsg = {
       id: `user-${Date.now()}`,
-      role: 'user',
+      role: 'user' as const,
       content: prompt,
       createdAt: new Date().toISOString(),
-    });
-    const reply = generateNaviReply(prompt, PROPERTIES, locale, currency);
-    addNaviMessage(reply);
+    };
+    const reply = generateNaviConciergeReply(prompt, locale, currency);
+
+    setSessions((prev) =>
+      prev.map((sess) => {
+        if (sess.id !== activeSession.id) return sess;
+        const nextTitle =
+          sess.items.length === 0 ? prompt.slice(0, 32) : sess.title;
+        return { ...sess, title: nextTitle, items: [...sess.items, userMsg, reply] };
+      })
+    );
     setInput('');
   };
 
-  const lastUserPrompt = [...messages].reverse().find((m) => m.role === 'user')?.content;
+  const handleNewSession = () => {
+    const id = `sess-${Date.now()}`;
+    setSessions((prev) => [{ id, title: 'Cuộc trò chuyện mới', items: [] }, ...prev]);
+    setActiveSessionId(id);
+  };
 
-  const openInPlanner = (title: string, dayPlan: Array<{ day: number; summary: string }>) => {
-    const dates = getDefaultStayDates();
-    upsertItinerary({
-      id: `trip-navi-${Date.now()}`,
-      title,
-      destinationSlug: 'da-lat',
-      startDate: dates.checkIn,
-      endDate: dates.checkOut,
-      travellers: 2,
-      budgetVnd: 5000000,
-      days: dayPlan.map((d) => ({
-        dayNumber: d.day,
-        date: dates.checkIn,
-        activities: [
-          {
-            id: `act-${Date.now()}-${d.day}`,
-            time: '09:00',
-            slot: 'morning',
-            type: 'attraction',
-            title: d.summary,
-            note: 'Navi Demo',
-            estimatedCostVnd: 500000,
-          },
-        ],
-      })),
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-      isSharedDemo: false,
+  const handleDeleteSession = (id: string) => {
+    setSessions((prev) => {
+      const next = prev.filter((s) => s.id !== id);
+      if (next.length === 0) {
+        const fresh = { id: `sess-${Date.now()}`, title: 'Cuộc trò chuyện mới', items: [] };
+        setActiveSessionId(fresh.id);
+        return [fresh];
+      }
+      if (activeSessionId === id) setActiveSessionId(next[0].id);
+      return next;
     });
+  };
+
+  const handleRenameSession = (id: string) => {
+    const target = sessions.find((s) => s.id === id);
+    if (!target) return;
+    const label = target.title === 'Cuộc trò chuyện mới' ? 'Chuyến đi Đà Lạt (Đã lưu)' : `${target.title} ★`;
+    setSessions((prev) => prev.map((s) => (s.id === id ? { ...s, title: label } : s)));
+  };
+
+  const handleAddCardToCart = (card: NaviRecommendationCard) => {
+    const dates = getDefaultStayDates();
+    addToCart({
+      serviceType:
+        card.entityKind === 'workshop'
+          ? 'LOCAL_EXPERIENCE'
+          : card.entityKind === 'vehicle'
+            ? 'MOTORBIKE_RENTAL'
+            : card.entityKind === 'spa'
+              ? 'WELLNESS'
+              : card.entityKind === 'coffee'
+                ? 'COFFEE_VOUCHER'
+                : card.entityKind === 'restaurant'
+                  ? 'RESTAURANT'
+                  : card.entityKind === 'tour'
+                    ? 'TOUR'
+                    : card.entityKind === 'ticket'
+                      ? 'ATTRACTION_TICKET'
+                      : 'PACKAGE',
+      serviceId: card.id,
+      serviceSlug: card.bookingPath.split('/').pop() || card.id,
+      title: card.title,
+      subtitle: `${card.location} · thêm từ Navi`,
+      image: card.image,
+      destinationSlug: card.destinationSlug,
+      supplierId: 'sup-navi-demo',
+      supplierName: 'NTrip Demo Catalog',
+      date: dates.checkIn,
+      quantity: 1,
+      travellers: 1,
+      unitPriceVnd: card.priceVnd,
+      baseSubtotalVnd: card.priceVnd,
+      serviceFeeVnd: 0,
+      depositRequiredVnd: 0,
+      payableNowVnd: card.priceVnd,
+      payableLaterVnd: 0,
+      totalPriceVnd: card.priceVnd,
+      confirmationMode: 'INSTANT',
+      cancellationPolicy: 'free_24h',
+      metadata: { source: 'navi_concierge_v25' },
+    });
+    showToast(`Đã thêm "${card.title}" vào giỏ dịch vụ.`);
+  };
+
+  const handleConvertToTrip = (reply: NaviConciergeReply) => {
+    const dates = getDefaultStayDates();
+    const trip = generateSmartItinerary({
+      destinationSlug: reply.intent.destinationSlug || 'da-lat',
+      startDate: dates.checkIn,
+      daysCount: reply.intent.durationDays || 2,
+      travellers: reply.intent.guests || 2,
+      budgetVnd: reply.intent.budgetVnd || 5000000,
+      pace: 'balanced',
+      locale,
+      title: reply.suggestedTripTitle,
+    });
+    upsertItinerary(trip);
+    showToast('Đã chuyển gợi ý sang Lập lịch trình.');
     navigate(lp('/planner'));
   };
 
   return (
-    <div className="max-w-5xl mx-auto px-4 sm:px-6 py-8">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
-        <div>
-          <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#00B8A9] mb-1">
-            <Sparkles className="h-4 w-4" />
-            {t('ai.demoBadge')}
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#10233F]">{t('ai.title')}</h1>
-          <p className="text-sm text-[#64748B] mt-1">{t('ai.subtitle')}</p>
-        </div>
-        <div className="flex gap-2">
-          {lastUserPrompt && (
-            <button
-              type="button"
-              onClick={() => handleSend(lastUserPrompt)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-semibold hover:bg-[#F6F8FC]"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              {t('ai.regenerate')}
-            </button>
-          )}
-          {messages.length > 0 && (
-            <button
-              type="button"
-              onClick={clearNaviMessages}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-white px-3.5 py-2 text-xs font-semibold text-[#DC2626] hover:bg-red-50"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              {t('ai.clear')}
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Suggested Prompts */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 mb-6">
-        {samplePrompts.map((p, idx) => (
+    <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-8">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Session History Sidebar */}
+        <aside className="lg:col-span-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 space-y-3">
           <button
-            key={idx}
             type="button"
-            onClick={() => handleSend(p)}
-            className="text-left rounded-2xl border border-[#E2E8F0] bg-white hover:border-[#0066FF] p-4 text-xs sm:text-sm font-medium text-[#172B4D] transition-colors"
+            onClick={handleNewSession}
+            className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] px-4 text-xs font-semibold text-white"
           >
-            {p}
+            <MessageSquarePlus className="h-4 w-4" />
+            Cuộc trò chuyện mới
           </button>
-        ))}
-      </div>
 
-      {/* Conversation */}
-      <div className="space-y-6 mb-8">
-        {messages.map((msg) => {
-          if (msg.role === 'user') {
-            return (
-              <div key={msg.id} className="flex justify-end">
-                <div className="max-w-xl rounded-2xl bg-[#0066FF] text-white px-5 py-3 text-sm leading-relaxed">
-                  {msg.content}
-                </div>
+          <div className="space-y-1.5 max-h-[300px] overflow-y-auto">
+            {sessions.map((sess) => (
+              <div
+                key={sess.id}
+                className={`flex items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs transition-colors ${
+                  sess.id === activeSession.id
+                    ? 'bg-[#EFF6FF] text-[#0066FF] font-semibold'
+                    : 'text-[#475569] hover:bg-[#F8FAFC]'
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => setActiveSessionId(sess.id)}
+                  className="flex-1 text-left truncate"
+                >
+                  {sess.title}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleRenameSession(sess.id)}
+                  aria-label="Đánh dấu cuộc trò chuyện"
+                  className="text-[11px] opacity-70 hover:opacity-100"
+                >
+                  ✎
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleDeleteSession(sess.id)}
+                  aria-label="Xóa cuộc trò chuyện"
+                  className="text-[#DC2626] opacity-70 hover:opacity-100"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
               </div>
-            );
-          }
+            ))}
+          </div>
 
-          const recommended = (msg.recommendedPropertyIds ?? [])
-            .map((id) => PROPERTIES.find((p) => p.id === id))
-            .filter(Boolean) as typeof PROPERTIES;
+          <p className="text-[11px] text-[#64748B] leading-relaxed border-t border-[#E2E8F0] pt-3">
+            Navi đang chạy bộ quy tắc cục bộ trên dữ liệu mẫu NTrip (chưa kết nối mô hình AI bên ngoài). Mọi thông tin ở lại trên thiết bị của bạn.
+          </p>
+        </aside>
 
-          return (
-            <div key={msg.id} className="bg-white rounded-3xl border border-[#E2E8F0] p-6 space-y-5">
-              <div className="flex items-start gap-3">
-                <div className="h-9 w-9 rounded-xl bg-[#10233F] text-[#00B8A9] flex items-center justify-center shrink-0">
-                  <Sparkles className="h-4 w-4" />
-                </div>
-                <p className="text-sm text-[#172B4D] leading-relaxed pt-1">{msg.content}</p>
-              </div>
+        {/* Main Chat Area */}
+        <section className="lg:col-span-9 space-y-6">
+          <div className="rounded-2xl border border-[#E2E8F0] bg-[#10233F] text-white p-6 space-y-2">
+            <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#00E0CE]">
+              <Sparkles className="h-4 w-4" />
+              Trợ lý du lịch Navi · Phiên bản trải nghiệm cục bộ
+            </div>
+            <h1 className="text-xl sm:text-2xl font-bold">
+              Chào bạn! Hôm nay Navi có thể giúp gì cho chuyến đi của bạn?
+            </h1>
+            <p className="text-xs sm:text-sm text-white/80">
+              Tìm phòng theo giờ, đặt cà phê, thuê xe máy, lập lịch trình, tính ngân sách — dựa hoàn toàn trên danh mục có thật của NTrip.
+            </p>
+          </div>
 
-              {recommended.length > 0 && (
-                <div>
-                  <h3 className="text-xs font-bold text-[#64748B] mb-3">{t('ai.recommendedProperties')}</h3>
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {recommended.map((p) => <PropertyCard key={p.id} property={p} />)}
+          {/* 8 Quick Actions */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {QUICK_ACTIONS.map((prompt) => (
+              <button
+                key={prompt}
+                type="button"
+                onClick={() => handleSend(prompt)}
+                className="text-left rounded-xl border border-[#E2E8F0] bg-white hover:border-[#0066FF] p-3 text-xs font-medium text-[#172B4D] transition-colors"
+              >
+                {prompt}
+              </button>
+            ))}
+          </div>
+
+          {/* Messages */}
+          <div className="space-y-5">
+            {activeSession.items.map((item) => {
+              if (item.role === 'user') {
+                return (
+                  <div key={item.id} className="flex justify-end">
+                    <div className="max-w-xl rounded-2xl bg-[#0066FF] text-white px-5 py-3 text-sm">
+                      {item.content}
+                    </div>
                   </div>
-                </div>
-              )}
+                );
+              }
 
-              {msg.suggestedDayPlan && msg.suggestedDayPlan.length > 0 && (
-                <div className="pt-4 border-t border-[#F1F5F9]">
-                  <div className="flex items-center justify-between gap-2 mb-3">
-                    <h3 className="text-xs font-bold text-[#64748B]">{t('ai.suggestedPlan')}</h3>
+              const chips = [
+                item.intent.destinationName ? `Điểm đến: ${item.intent.destinationName}` : null,
+                item.intent.relativeDateLabel ? `Thời điểm: ${item.intent.relativeDateLabel}` : null,
+                item.intent.durationDays ? `${item.intent.durationDays} ngày` : null,
+                item.intent.durationHours ? `${item.intent.durationHours} giờ` : null,
+                item.intent.guests ? `${item.intent.guests} khách` : null,
+                item.intent.budgetVnd ? `Ngân sách: ${fmt(item.intent.budgetVnd)}` : null,
+                ...item.intent.amenities.map((a) => `Tiện ích: ${a}`),
+              ].filter(Boolean) as string[];
+
+              return (
+                <div key={item.id} className="rounded-3xl border border-[#E2E8F0] bg-white p-5 sm:p-6 space-y-4">
+                  <div className="flex items-start gap-3">
+                    <div className="h-9 w-9 rounded-xl bg-[#10233F] text-[#00E0CE] flex items-center justify-center shrink-0">
+                      <Sparkles className="h-4 w-4" />
+                    </div>
+                    <div className="space-y-2 flex-1">
+                      <p className="text-sm text-[#172B4D] leading-relaxed">{item.content}</p>
+                      {chips.length > 0 && (
+                        <div className="flex flex-wrap gap-1.5">
+                          {chips.map((chip) => {
+                            const key = `${item.id}-${chip}`;
+                            if (disabledChips[key]) return null;
+                            return (
+                              <button
+                                key={key}
+                                type="button"
+                                onClick={() => setDisabledChips((prev) => ({ ...prev, [key]: true }))}
+                                className="inline-flex items-center gap-1 rounded-lg bg-[#EFF6FF] px-2.5 py-1 text-[11px] font-medium text-[#0066FF]"
+                                title="Bấm để bỏ điều kiện"
+                              >
+                                {chip}
+                                <X className="h-3 w-3" />
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {item.recommendations.length > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 pt-2">
+                      {item.recommendations.map((card) => (
+                        <div key={card.id} className="rounded-2xl border border-[#E2E8F0] overflow-hidden flex flex-col">
+                          <div className="aspect-[16/10] bg-[#F1F5F9]">
+                            <SmartImage src={card.image} alt={card.title} className="h-full w-full object-cover" />
+                          </div>
+                          <div className="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
+                            <div className="space-y-1">
+                              <div className="flex items-center justify-between text-[11px] text-[#64748B]">
+                                <span>{card.availabilityLabel}</span>
+                                <span className="inline-flex items-center gap-0.5 font-semibold text-[#172B4D] tabular-nums">
+                                  <Star className="h-3 w-3 fill-[#F59E0B] text-[#F59E0B]" />
+                                  {card.rating.toFixed(1)}
+                                </span>
+                              </div>
+                              <h3 className="text-sm font-bold text-[#172B4D] line-clamp-1">{card.title}</h3>
+                              <p className="text-xs text-[#64748B] line-clamp-1">{card.location}</p>
+                              <p className="text-[11px] text-[#0F766E]">{card.reason}</p>
+                              <div className="text-sm font-bold text-[#10233F] tabular-nums">
+                                {fmt(card.priceVnd)}{' '}
+                                <span className="text-[11px] font-normal text-[#64748B]">{card.priceUnitLabel}</span>
+                              </div>
+                            </div>
+                            <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[#F1F5F9]">
+                              <Link
+                                to={lp(card.detailPath)}
+                                className="flex-1 min-h-[34px] inline-flex items-center justify-center rounded-lg bg-[#0066FF] px-2.5 text-[11px] font-semibold text-white"
+                              >
+                                Xem & đặt
+                              </Link>
+                              {card.entityKind !== 'stay' && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleAddCardToCart(card)}
+                                  className="min-h-[34px] inline-flex items-center justify-center rounded-lg border border-[#E2E8F0] px-2.5 text-[11px] font-semibold text-[#172B4D] hover:bg-[#F8FAFC]"
+                                  title="Thêm vào giỏ"
+                                >
+                                  <ShoppingBag className="h-3.5 w-3.5" />
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {item.intent.clarificationOptions.length > 0 && item.intent.needsClarification && (
+                    <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#F1F5F9] text-xs">
+                      <span className="text-[#64748B]">Bạn muốn làm rõ hơn:</span>
+                      {item.intent.clarificationOptions.map((opt) => (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => handleSend(opt)}
+                          className="rounded-lg border border-[#0066FF] px-2.5 py-1 font-medium text-[#0066FF] hover:bg-[#EFF6FF]"
+                        >
+                          {opt}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center justify-end gap-2 pt-2 border-t border-[#F1F5F9]">
                     <button
                       type="button"
-                      onClick={() => openInPlanner(msg.parsedIntent?.destinationName ? `${msg.parsedIntent.destinationName} (Navi)` : 'NTrip Navi Plan', msg.suggestedDayPlan!)}
-                      className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0066FF] hover:underline"
+                      onClick={() => handleConvertToTrip(item)}
+                      className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#10233F] px-3.5 text-xs font-semibold text-white"
                     >
                       <CalendarPlus className="h-3.5 w-3.5" />
-                      {t('ai.addAllToPlanner')}
+                      Chuyển thành lịch trình
                     </button>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {msg.suggestedDayPlan.map((d) => (
-                      <div key={d.day} className="rounded-xl bg-[#F6F8FC] p-3 text-xs">
-                        <div className="font-bold text-[#10233F] mb-1">Day {d.day}</div>
-                        <p className="text-[#64748B] leading-relaxed">{d.summary}</p>
-                      </div>
-                    ))}
-                  </div>
                 </div>
-              )}
-            </div>
-          );
-        })}
+              );
+            })}
+          </div>
+
+          {/* Input */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleSend();
+            }}
+            className="sticky bottom-20 md:bottom-6 bg-white rounded-2xl border border-[#E2E8F0] shadow-lg p-2 flex items-center gap-2"
+          >
+            <input
+              type="text"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Ví dụ: Cuối tuần này đi Đà Lạt 2 người 3 triệu..."
+              className="flex-1 bg-transparent px-3 py-2 text-sm focus:outline-none"
+            />
+            <button
+              type="submit"
+              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white px-5 text-sm font-semibold whitespace-nowrap"
+            >
+              <Send className="h-4 w-4" />
+              <span>Gửi</span>
+            </button>
+          </form>
+        </section>
       </div>
-
-      {/* Input */}
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          handleSend();
-        }}
-        className="sticky bottom-20 md:bottom-6 bg-white rounded-2xl border border-[#E2E8F0] shadow-lg p-2 flex items-center gap-2"
-      >
-        <input
-          type="text"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          placeholder={t('ai.inputPlaceholder')}
-          className="flex-1 bg-transparent px-3 py-2 text-sm focus:outline-none"
-        />
-        <button
-          type="submit"
-          className="inline-flex items-center gap-1.5 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white px-5 py-2.5 text-sm font-semibold whitespace-nowrap"
-        >
-          <Send className="h-4 w-4" />
-          <span>{t('ai.send')}</span>
-        </button>
-      </form>
-
-      <p className="text-center text-xs text-[#64748B] mt-4">
-        <Link to={lp('/stays')} className="hover:text-[#0066FF] underline">{t('nav.stays')}</Link>
-      </p>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 {
   "name": "ntrip",
   "private": true,
-  "version": "2.1.0",
+  "version": "2.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
@@ -9,9 +9,16 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx src/tests/bookingIntegrity.test.ts && tsx src/tests/reelsV13.test.ts && tsx src/tests/marketplace.test.ts && tsx src/tests/flexibleStay.test.ts && tsx src/tests/phase04c.test.ts && tsx src/tests/ntripV2.test.ts && tsx src/tests/ntripV21.test.ts",
-    "test:run": "tsx src/tests/bookingIntegrity.test.ts && tsx src/tests/reelsV13.test.ts && tsx src/tests/marketplace.test.ts && tsx src/tests/flexibleStay.test.ts && tsx src/tests/phase04c.test.ts && tsx src/tests/ntripV2.test.ts && tsx src/tests/ntripV21.test.ts",
+    "test": "tsx src/tests/bookingIntegrity.test.ts && tsx src/tests/reelsV13.test.ts && tsx src/tests/marketplace.test.ts && tsx src/tests/flexibleStay.test.ts && tsx src/tests/phase04c.test.ts && tsx src/tests/ntripV2.test.ts && tsx src/tests/ntripV21.test.ts && tsx src/tests/ntripV25.test.ts",
+    "test:run": "tsx src/tests/bookingIntegrity.test.ts && tsx src/tests/reelsV13.test.ts && tsx src/tests/marketplace.test.ts && tsx src/tests/flexibleStay.test.ts && tsx src/tests/phase04c.test.ts && tsx src/tests/ntripV2.test.ts && tsx src/tests/ntripV21.test.ts && tsx src/tests/ntripV25.test.ts",
+    "test:booking": "tsx src/tests/bookingIntegrity.test.ts && tsx src/tests/flexibleStay.test.ts && tsx src/tests/phase04c.test.ts",
+    "test:regression": "npm run test:run",
     "test:v21": "tsx src/tests/ntripV21.test.ts",
+    "test:v25": "tsx src/tests/ntripV25.test.ts",
+    "test:smoke": "playwright test --grep @smoke",
+    "test:e2e": "playwright test",
+    "test:mobile": "playwright test --project=mobile",
+    "test:all": "npm run check:i18n && npm run lint && npm run test:run && npm run build",
     "check:i18n": "tsx src/tests/checkI18n.ts"
   },
   "dependencies": {
@@ -30,13 +37,14 @@
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "@types/express": "^4.17.21",
     "@types/node": "^22.14.0",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
     "tailwindcss": "^4.3.3",
     "tsx": "^4.21.0",
-    "typescript": "^7.0.2",
-    "@types/express": "^4.17.21"
+    "typescript": "^7.0.2"
   }
 }

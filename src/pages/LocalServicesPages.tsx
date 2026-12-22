@@ -477,12 +477,21 @@ export function PartnerDetailPage() {
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-8">
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-3">
-        <div className="text-xs font-medium text-[#B45309]">{t('mkt.demoSupplierNotice')}</div>
+        <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+          <span className="text-[#B45309]">{t('mkt.demoSupplierNotice')}</span>
+          <span className="text-[#CBD5E1]" aria-hidden="true">·</span>
+          <span className="text-[#0F766E]">Đối tác liên kết</span>
+          <span className="text-[#CBD5E1]" aria-hidden="true">·</span>
+          <span className="text-[#0066FF]">Mở cho mọi khách (không cần đặt phòng)</span>
+        </div>
         <h1 className="text-2xl sm:text-3xl font-bold text-[#172B4D]">{partner.name}</h1>
         <p className="text-sm text-[#64748B] max-w-2xl">{partner.description[locale]}</p>
         <div className="text-xs text-[#64748B] pt-2 border-t border-[#E2E8F0]">
           {partner.rating.toFixed(1)} ({partner.reviewCount}) · {partner.responseTimeLabel[locale]} · {partner.policies[locale]}
         </div>
+        <p className="text-[11px] text-[#64748B]">
+          Dữ liệu đối tác chỉ hiển thị ở chế độ trải nghiệm (Public Demo). Cổng quản trị đối tác NTrip Pro hoạt động độc lập và chưa kết nối backend thương mại.
+        </p>
         {tabs.length > 1 && (
           <div className="flex flex-wrap gap-2 pt-3">
             {tabs.map((tb) => (

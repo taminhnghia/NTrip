@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { safeStorage } from '@/utils/safeStorage';
 import { addDays, format } from 'date-fns';
 import { DEMO_DEALS } from '@/data/contentData';
 import {
@@ -352,6 +353,7 @@ export const useMarketplaceStore = create<MarketplaceStoreState>()(
     {
       name: MARKETPLACE_PERSIST_KEY,
       version: 2,
+      storage: createJSONStorage(() => safeStorage),
       migrate: (persisted: unknown, fromVersion: number) => {
         const raw = (persisted as Partial<MarketplaceStoreState>) ?? {};
         if (fromVersion < 2 && Array.isArray(raw.childReservations)) {

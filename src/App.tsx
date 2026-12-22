@@ -117,6 +117,7 @@ const RewardsV2Page = lazy(() => import('@/pages/GrowthV2Pages').then((m) => ({ 
 const VoucherWalletPage = lazy(() => import('@/pages/GrowthV2Pages').then((m) => ({ default: m.VoucherWalletPage })));
 const ReferralRedirectGuardPage = lazy(() => import('@/pages/GrowthV2Pages').then((m) => ({ default: m.ReferralRedirectGuardPage })));
 const NotificationsV2Page = lazy(() => import('@/pages/GrowthV2Pages').then((m) => ({ default: m.NotificationsV2Page })));
+const UniversalSearchPage = lazy(() => import('@/pages/UniversalSearchPage').then((m) => ({ default: m.UniversalSearchPage })));
 
 function LocaleShell() {
   const { locale } = useParams<{ locale: string }>();
@@ -140,6 +141,7 @@ function LocaleShell() {
         <Suspense fallback={<PageSkeleton />}>
           <Routes>
           <Route index element={<HomePage />} />
+          <Route path="search" element={<UniversalSearchPage />} />
           <Route path="stays" element={<StaysPage />} />
           <Route path="stays/search" element={<FlexibleStaysPage theme="search" />} />
           <Route path="stays/near-me" element={<NearMePage />} />

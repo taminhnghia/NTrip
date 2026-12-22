@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
   CalendarClock,
@@ -304,14 +304,25 @@ function CoffeeMenuV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number] })
   const { locale, lp } = useI18n();
   const { format: fmt } = useCurrency();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const showToast = useNTripStore((s) => s.showToast);
   const createFoodOrder = useNTripV2Store((s) => s.createFoodOrder);
 
-  const [selectedId, setSelectedId] = useState(DEMO_CAFE_MENU[0].id);
-  const [qty, setQty] = useState(1);
-  const [sizeLabel, setSizeLabel] = useState('M');
+  const repeatItemParam = searchParams.get('repeatItem');
+  const repeatSizeParam = searchParams.get('size');
+  const repeatStrengthParam = searchParams.get('strength');
+  const repeatQtyParam = Number(searchParams.get('qty') ?? '1');
+  const validRepeatStrength =
+    repeatStrengthParam === 'light' || repeatStrengthParam === 'medium' || repeatStrengthParam === 'strong'
+      ? repeatStrengthParam
+      : 'medium';
+
+  const initialItem = DEMO_CAFE_MENU.find((m) => m.id === repeatItemParam) ?? DEMO_CAFE_MENU[0];
+  const [selectedId, setSelectedId] = useState(initialItem.id);
+  const [qty, setQty] = useState(Number.isFinite(repeatQtyParam) && repeatQtyParam > 0 ? Math.min(20, repeatQtyParam) : 1);
+  const [sizeLabel, setSizeLabel] = useState(repeatSizeParam || initialItem.sizes?.[0]?.label.en || 'M');
   const [temperature, setTemperature] = useState<'hot' | 'iced'>('iced');
-  const [coffeeStrength, setCoffeeStrength] = useState<'light' | 'medium' | 'strong'>('medium');
+  const [coffeeStrength, setCoffeeStrength] = useState<'light' | 'medium' | 'strong'>(validRepeatStrength);
   const [sweetness, setSweetness] = useState<FoodOrderLine['sweetness']>('70%');
   const [iceLevel, setIceLevel] = useState<FoodOrderLine['iceLevel']>('normal');
   const [milkOption, setMilkOption] = useState('Condensed milk');
@@ -323,7 +334,7 @@ function CoffeeMenuV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number] })
 
   const item = DEMO_CAFE_MENU.find((m) => m.id === selectedId) ?? DEMO_CAFE_MENU[0];
   const strengthLabel = coffeeStrength === 'light' ? 'Độ đậm: Nhẹ' : coffeeStrength === 'strong' ? 'Độ đậm: Đậm' : 'Độ đậm: Vừa';
-  const combinedNote = [strengthLabel, note.trim()].filter(Boolean).join(' · ');
+  const combinedNote = note.trim();
   const previewLine = useMemo(
     () =>
       calculateMenuLinePrice({
@@ -335,9 +346,12 @@ function CoffeeMenuV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number] })
         iceLevel,
         milkOptionLabel: milkOption,
         toppingLabels: toppings,
-        note: combinedNote,
+        strength: coffeeStrength,
+        branchName: venue.title[locale],
+        localeSnapshot: locale,
+        note: combinedNote || strengthLabel,
       }),
-    [item, qty, sizeLabel, temperature, sweetness, iceLevel, milkOption, toppings, combinedNote]
+    [item, qty, sizeLabel, temperature, sweetness, iceLevel, milkOption, toppings, coffeeStrength, venue.title, locale, combinedNote, strengthLabel]
   );
 
   const subtotal = basket.reduce((s, l) => s + l.lineTotalVnd, 0);
@@ -1016,30 +1030,64 @@ export function MyTableReservationsPage() {
 }
 
 export function MyFoodOrdersPage() {
+  const { lp } = useI18n();
   const { format: fmt } = useCurrency();
+  const showToast = useNTripStore((s) => s.showToast);
   const orders = useNTripV2Store((s) => s.foodOrders);
+
+  const strengthText = (s?: 'light' | 'medium' | 'strong') =>
+    s === 'light' ? 'nhẹ' : s === 'strong' ? 'đậm' : s === 'medium' ? 'vừa' : '';
 
   return (
     <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8 space-y-6">
-      <h1 className="text-2xl font-bold text-[#172B4D]">Đơn đồ uống & ẩm thực (Demo)</h1>
+      <div className="space-y-1">
+        <h1 className="text-2xl font-bold text-[#172B4D]">Đơn đồ uống & ẩm thực (Demo)</h1>
+        <p className="text-xs text-[#64748B]">Chọn &ldquo;Đặt lại món&rdquo; sẽ mở lại thực đơn với tùy chọn đã lưu để bạn xác nhận lại giá và số lượng trước khi đặt.</p>
+      </div>
       {orders.length === 0 ? (
         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center text-sm text-[#64748B]">Chưa có đơn đặt món nào.</div>
       ) : (
         <div className="space-y-3">
-          {orders.map((o) => (
-            <div key={o.id} className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-2">
-              <div className="flex justify-between">
-                <div>
-                  <div className="text-xs font-semibold text-[#0066FF] tabular-nums">{o.reference} · {o.fulfillmentMode} · {o.status}</div>
-                  <div className="text-base font-bold text-[#172B4D]">{o.venueName}</div>
+          {orders.map((o) => {
+            const firstLine = o.lines[0];
+            const repeatParams = new URLSearchParams();
+            if (firstLine?.menuItemId) repeatParams.set('repeatItem', firstLine.menuItemId);
+            if (firstLine?.sizeLabel) repeatParams.set('size', firstLine.sizeLabel);
+            if (firstLine?.strength) repeatParams.set('strength', firstLine.strength);
+            if (firstLine?.quantity) repeatParams.set('qty', String(firstLine.quantity));
+            const repeatHref = `/coffee/${o.venueSlug}/menu${repeatParams.toString() ? `?${repeatParams.toString()}` : ''}`;
+
+            return (
+              <div key={o.id} className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <div className="text-xs font-semibold text-[#0066FF] tabular-nums">{o.reference} · {o.fulfillmentMode} · {o.status}</div>
+                    <div className="text-base font-bold text-[#172B4D]">{o.venueName}</div>
+                  </div>
+                  <div className="text-base font-bold text-[#10233F] tabular-nums">{fmt(o.totalVnd)}</div>
                 </div>
-                <div className="text-base font-bold text-[#10233F] tabular-nums">{fmt(o.totalVnd)}</div>
+                <div className="text-xs text-[#64748B] space-y-1">
+                  {o.lines.map((l, idx) => (
+                    <div key={`${o.id}-${idx}`}>
+                      {l.quantity}× <strong className="text-[#172B4D]">{l.name}</strong> ({l.sizeLabel}, ngọt {l.sweetness}
+                      {l.strength ? `, độ đậm ${strengthText(l.strength)}` : ''}
+                      {l.branchName ? ` · ${l.branchName}` : ''})
+                    </div>
+                  ))}
+                </div>
+                <div className="pt-2 border-t border-[#F1F5F9] flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-[11px] text-[#64748B]">Ngày dự kiến: {o.scheduledDate} {o.scheduledTime}</span>
+                  <Link
+                    to={lp(repeatHref)}
+                    onClick={() => showToast(`Đã tải tùy chọn từ ${o.reference} — vui lòng kiểm tra lại trước khi đặt.`)}
+                    className="inline-flex items-center justify-center min-h-[34px] rounded-xl border border-[#0066FF] px-3 text-xs font-semibold text-[#0066FF] hover:bg-[#EFF6FF]"
+                  >
+                    Đặt lại món
+                  </Link>
+                </div>
               </div>
-              <div className="text-xs text-[#64748B]">
-                {o.lines.map((l) => `${l.quantity}× ${l.name} (${l.sizeLabel}, ngọt ${l.sweetness})`).join(' · ')}
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>

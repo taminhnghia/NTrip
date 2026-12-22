@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { persist } from 'zustand/middleware';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import { safeStorage } from '@/utils/safeStorage';
 import type {
   AttributionRecord,
   AvailabilityResult,
@@ -1312,6 +1313,7 @@ export const useNTripStore = create<NTripStoreState>()(
     {
       name: PERSIST_KEY,
       version: 5,
+      storage: createJSONStorage(() => safeStorage),
       migrate: (persistedState: unknown) => {
         const ps = (persistedState ?? {}) as Partial<NTripStoreState>;
         const existingWishlistIds = Array.isArray(ps.wishlistIds) ? ps.wishlistIds : INITIAL_WISHLIST_IDS;

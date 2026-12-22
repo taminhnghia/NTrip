@@ -65,3 +65,53 @@ export function useOnlineStatus() {
   }, []);
   return isOnline;
 }
+
+export function usePWAUpdate() {
+  const [waitingWorker, setWaitingWorker] = useState<ServiceWorker | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator) || !import.meta.env.PROD) {
+      return;
+    }
+
+    let cancelled = false;
+    let refreshing = false;
+
+    const onControllerChange = () => {
+      if (refreshing) return;
+      refreshing = true;
+      window.location.reload();
+    };
+
+    navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
+
+    navigator.serviceWorker.getRegistration('/sw.js').then((reg) => {
+      if (cancelled || !reg) return;
+      if (reg.waiting) setWaitingWorker(reg.waiting);
+      reg.addEventListener('updatefound', () => {
+        const installing = reg.installing;
+        if (!installing) return;
+        installing.addEventListener('statechange', () => {
+          if (installing.state === 'installed' && navigator.serviceWorker.controller) {
+            setWaitingWorker(installing);
+          }
+        });
+      });
+    }).catch(() => {
+      // Ignored when SW registration is unavailable
+    });
+
+    return () => {
+      cancelled = true;
+      navigator.serviceWorker.removeEventListener('controllerchange', onControllerChange);
+    };
+  }, []);
+
+  const applyUpdate = () => {
+    if (waitingWorker) {
+      waitingWorker.postMessage({ type: 'SKIP_WAITING' });
+    }
+  };
+
+  return { updateAvailable: Boolean(waitingWorker), applyUpdate };
+}

@@ -1,5 +1,17 @@
 # CHANGELOG — NTrip
 
+## v2.5.0 — Mega Sprint 03: Stability, Navi Concierge 2.0, Universal Search, Smart Planner & Safe PWA (2026-12-21)
+### Added & Fixed
+- **V2.1 Stability & Safe Storage (`src/utils/safeStorage.ts`, all 4 persisted stores)**: Fixed stale-read bug after `QuotaExceededError` via per-key `memoryFallbackKeys` `Set`; wired `safeStorage` into `useNTripStore`, `useMarketplaceStore`, `useFlexibleStayStore`, and `useNTripV2Store`. Added `playwright.config.ts`, `@playwright/test`, upgraded `@smoke` spec, and added `e2e/ntrip-v25.journeys.spec.ts`.
+- **Navi Travel Concierge 2.0 (`src/services/naviConciergeV25.ts`, `src/pages/NaviAIPage.tsx`)**: Local rule-based Vietnamese intent engine with editable condition chips, actionable recommendation cards, multi-conversation history, Convert-to-Trip action, disabled `EXTERNAL_NAVI_ADAPTER` placeholder, and zero auto-booking.
+- **Universal Search (`src/services/universalSearchService.ts`, `src/pages/UniversalSearchPage.tsx`)**: Registered `/:locale/search` across 12 categories with city alias normalization, shareable URL params, and transparent organic reasons.
+- **Nearby Discovery (`src/components/property/DiscoverAroundHotel.tsx`)**: Mounted on `PropertyDetailPage` with straight-line proximity disclaimer and no forced GPS prompt.
+- **Smart Trip Planner & Centralized Budget (`src/services/tripBudgetEngine.ts`, `src/pages/PlannerPage.tsx`)**: 9 budget categories, linked-booking deduplication (`linkedPropertyId`), adjustable contingency %, Smart Auto-Build (1–7 days), List/Timeline/Budget tabs, and JSON clipboard export.
+- **Structured Coffee Modifiers & Repeat Order (`src/types/v2.ts`, `src/pages/LocalV2Pages.tsx`)**: Stored `strength`, `branchName`, `localeSnapshot` on `FoodOrderLine`, added `?repeatItem=` prefill and Repeat Order confirmation button in `MyFoodOrdersPage`, and added reusable `MobileBookingSheet`.
+- **Partner Ownership Badges (`src/pages/LocalServicesPages.tsx`)**: Added explicit partner-operated, public-access, and NTrip Pro separation notices on `PartnerDetailPage`.
+- **Safe PWA (`public/pwa-*.png`, `public/apple-touch-icon.png`, `public/manifest.webmanifest`, `public/sw.js`, `src/hooks/usePWA.ts`)**: Generated valid PNG icons (including padded maskable icon and 180×180 Apple touch icon), upgraded SW to `ntrip-static-v250` with `SKIP_WAITING` update prompt banner in `AppLayout`, and excluded `/api/*` and `/checkout` routes from caching.
+- **Tests & Verification**: Added `src/tests/ntripV25.test.ts` (9/9 passing; **162/162 total tests passing**), verified `check:i18n` (1,277 keys × 4 locales), `tsc --noEmit` (0 errors), and Vite build (`dist/build-meta.json` `2.5.0`). Browser Playwright execution remains `BLOCKED` in this container because Chromium binaries are not installed in `~/.cache/ms-playwright`.
+
 ## v1.5.0 — Phase 04C: Smart Stay, Dynamic Pricing & Booking Integrity (2026-12-21)
 ### Added
 - **Smart Stay Policies & Calendar Math (`src/types/smartStay.ts`, `src/services/stayPolicyService.ts`)**: 9 modes (adding `full_24h`, `weekly`, `monthly`, `custom`), `platform → property → room → ratePlan` policy inheritance (fixed `ratePlanOverride` merge without `ratePlan`), leap-year `addCalendarMonthsSafe` / `resolveMonthlyEndDate`, strict `resolveAndValidateStayWindow`, real `computeInstantAvailabilityStatus`, and 6 early check-in / late checkout pricing types.

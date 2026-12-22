@@ -197,10 +197,13 @@ export interface FoodOrderLine {
   quantity: number;
   sizeLabel?: string;
   temperature?: 'hot' | 'iced';
+  strength?: 'light' | 'medium' | 'strong';
   sweetness?: '0%' | '30%' | '50%' | '70%' | '100%';
   iceLevel?: 'none' | 'less' | 'normal' | 'extra';
   milkOption?: string;
   toppings: string[];
+  branchName?: string;
+  localeSnapshot?: Locale;
   note?: string;
   unitTotalVnd: number;
   lineTotalVnd: number;

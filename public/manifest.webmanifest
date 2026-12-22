@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "NTrip — Smart Travel & Stays",
+  "name": "NTrip — Du lịch thông minh & Đặt dịch vụ",
   "short_name": "NTrip",
-  "description": "See it. Love it. Go. Discover destinations, video previews, stays, itineraries, and Navi AI.",
+  "description": "Xem là thích. Thích là đi. Khám phá điểm đến, lưu trú, ẩm thực, thuê xe, lịch trình và đặt dịch vụ demo.",
   "start_url": "/vi",
   "scope": "/",
   "display": "standalone",
@@ -10,16 +10,22 @@
   "theme_color": "#0066FF",
   "icons": [
     {
-      "src": "/icon.svg",
+      "src": "/pwa-192x192.png",
       "sizes": "192x192",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/icon.svg",
+      "src": "/pwa-512x512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml",
+      "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

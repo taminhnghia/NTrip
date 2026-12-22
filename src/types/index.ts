@@ -850,6 +850,7 @@ export interface ItineraryActivity {
   note: string;
   estimatedCostVnd: number;
   propertySlug?: string;
+  linkedPropertyId?: string;
 }
 
 export interface ItineraryDay {

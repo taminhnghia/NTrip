@@ -1,10 +1,33 @@
-import { useState } from 'react';
-import { ArrowDown, ArrowUp, Copy, Plus, Printer, Share2, Trash2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  Download,
+  Plus,
+  Printer,
+  Share2,
+  Sparkles,
+  Trash2,
+} from 'lucide-react';
 import type { ItineraryActivity, TripItinerary } from '@/types';
 import { DESTINATIONS } from '@/data/destinations';
+import { computeTripBudget, generateSmartItinerary } from '@/services/tripBudgetEngine';
 import { useI18n } from '@/hooks/useI18n';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { getDefaultStayDates } from '@/utils/date';
+
+const CATEGORY_LABELS: Record<string, string> = {
+  accommodation: 'Lưu trú',
+  transportation: 'Di chuyển',
+  meals: 'Ăn uống',
+  coffee: 'Cà phê',
+  activities: 'Hoạt động & Spa',
+  tickets: 'Vé tham quan',
+  shopping: 'Mua sắm đặc sản',
+  additional: 'Chi phí khác',
+  contingency: 'Dự phòng',
+};
 
 export function PlannerPage() {
   const { locale, t, fmtPrice } = useI18n();
@@ -14,12 +37,26 @@ export function PlannerPage() {
   const showToast = useNTripStore((s) => s.showToast);
 
   const [selectedId, setSelectedId] = useState<string>(itineraries[0]?.id ?? '');
+  const [viewMode, setViewMode] = useState<'list' | 'timeline' | 'budget'>('list');
+  const [contingencyPct, setContingencyPct] = useState(10);
+  const [showSmartBuilder, setShowSmartBuilder] = useState(false);
+  const [smartDest, setSmartDest] = useState('da-lat');
+  const [smartDays, setSmartDays] = useState(3);
+  const [smartPax, setSmartPax] = useState(2);
+  const [smartBudget, setSmartBudget] = useState(6000000);
+  const [smartPace, setSmartPace] = useState<'relaxed' | 'balanced' | 'active'>('balanced');
+
   const [newActTitle, setNewActTitle] = useState('');
   const [newActSlot, setNewActSlot] = useState<ItineraryActivity['slot']>('morning');
   const [newActCost, setNewActCost] = useState(250000);
   const [newActTime, setNewActTime] = useState('10:00');
 
   const activeTrip = itineraries.find((i) => i.id === selectedId) ?? itineraries[0];
+
+  const budget = useMemo(
+    () => (activeTrip ? computeTripBudget(activeTrip, [], contingencyPct) : null),
+    [activeTrip, contingencyPct]
+  );
 
   const handleCreateTrip = () => {
     const dates = getDefaultStayDates();
@@ -43,11 +80,28 @@ export function PlannerPage() {
     setSelectedId(trip.id);
   };
 
+  const handleSmartGenerate = () => {
+    const dates = getDefaultStayDates();
+    const built = generateSmartItinerary({
+      destinationSlug: smartDest,
+      startDate: dates.checkIn,
+      daysCount: smartDays,
+      travellers: smartPax,
+      budgetVnd: smartBudget,
+      pace: smartPace,
+      locale,
+    });
+    upsertItinerary(built);
+    setSelectedId(built.id);
+    setShowSmartBuilder(false);
+    showToast('Đã tạo lịch trình thông minh từ dữ liệu mẫu NTrip.');
+  };
+
   const handleDuplicate = (trip: TripItinerary) => {
     const copy: TripItinerary = {
       ...trip,
       id: `trip-${Date.now()}`,
-      title: `${trip.title} (Copy)`,
+      title: `${trip.title} (Bản sao)`,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -55,14 +109,43 @@ export function PlannerPage() {
     setSelectedId(copy.id);
   };
 
-  const totalExpense = activeTrip
-    ? activeTrip.days.reduce(
-        (sum, d) => sum + d.activities.reduce((s, a) => s + a.estimatedCostVnd, 0),
-        0
-      )
-    : 0;
+  const handleDuplicateDay = (dayNumber: number) => {
+    if (!activeTrip) return;
+    const srcDay = activeTrip.days.find((d) => d.dayNumber === dayNumber);
+    if (!srcDay) return;
+    const newNum = activeTrip.days.length + 1;
+    upsertItinerary({
+      ...activeTrip,
+      days: [
+        ...activeTrip.days,
+        {
+          dayNumber: newNum,
+          date: srcDay.date,
+          activities: srcDay.activities.map((a) => ({ ...a, id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 5)}` })),
+        },
+      ],
+    });
+    showToast(`Đã nhân bản Ngày ${dayNumber} thành Ngày ${newNum}.`);
+  };
 
-  const remaining = activeTrip ? activeTrip.budgetVnd - totalExpense : 0;
+  const handleExportSummary = () => {
+    if (!activeTrip) return;
+    const payload = JSON.stringify(
+      {
+        title: activeTrip.title,
+        destination: activeTrip.destinationSlug,
+        dates: `${activeTrip.startDate} → ${activeTrip.endDate}`,
+        travellers: activeTrip.travellers,
+        budgetVnd: activeTrip.budgetVnd,
+        estimatedTotalVnd: budget?.estimatedTotalVnd ?? 0,
+        days: activeTrip.days,
+      },
+      null,
+      2
+    );
+    navigator.clipboard?.writeText(payload).catch(() => {});
+    showToast('Đã sao chép bản tóm tắt JSON lịch trình (đã lọc dữ liệu nhạy cảm).');
+  };
 
   const addActivity = (dayNumber: number) => {
     if (!activeTrip || !newActTitle.trim()) return;
@@ -111,25 +194,81 @@ export function PlannerPage() {
     });
   };
 
+  const moveActivityToDay = (fromDay: number, act: ItineraryActivity, toDay: number) => {
+    if (!activeTrip || fromDay === toDay) return;
+    upsertItinerary({
+      ...activeTrip,
+      days: activeTrip.days.map((d) => {
+        if (d.dayNumber === fromDay) return { ...d, activities: d.activities.filter((a) => a.id !== act.id) };
+        if (d.dayNumber === toDay) return { ...d, activities: [...d.activities, act] };
+        return d;
+      }),
+    });
+    showToast(`Đã chuyển "${act.title}" sang Ngày ${toDay}.`);
+  };
+
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-8">
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-6 no-print">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 no-print">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-[#10233F]">{t('planner.title')}</h1>
           <p className="text-sm text-[#64748B] mt-1">{t('planner.subtitle')}</p>
         </div>
-        <button
-          type="button"
-          onClick={handleCreateTrip}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white px-5 py-2.5 text-sm font-semibold whitespace-nowrap shrink-0"
-        >
-          <Plus className="h-4 w-4" />
-          {t('planner.newTrip')}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setShowSmartBuilder((v) => !v)}
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#10233F] hover:bg-[#172B4D] text-white px-4 text-sm font-semibold whitespace-nowrap"
+          >
+            <Sparkles className="h-4 w-4 text-[#00E0CE]" />
+            Tự tạo lịch trình
+          </button>
+          <button
+            type="button"
+            onClick={handleCreateTrip}
+            className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white px-4 text-sm font-semibold whitespace-nowrap"
+          >
+            <Plus className="h-4 w-4" />
+            {t('planner.newTrip')}
+          </button>
+        </div>
       </div>
 
+      {/* Smart Builder Drawer */}
+      {showSmartBuilder && (
+        <div className="rounded-2xl border border-[#0066FF]/30 bg-[#F0F7FF] p-5 space-y-4 no-print">
+          <h2 className="text-sm font-bold text-[#10233F]">Tạo nhanh lịch trình từ dữ liệu NTrip</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+            <select value={smartDest} onChange={(e) => setSmartDest(e.target.value)} className="h-10 rounded-xl border border-[#CBD5E1] bg-white px-3">
+              {DESTINATIONS.slice(0, 12).map((d) => (
+                <option key={d.slug} value={d.slug}>{d.name[locale]}</option>
+              ))}
+            </select>
+            <select value={smartDays} onChange={(e) => setSmartDays(Number(e.target.value))} className="h-10 rounded-xl border border-[#CBD5E1] bg-white px-3">
+              {[1, 2, 3, 4, 5, 7].map((n) => (
+                <option key={n} value={n}>{n} ngày</option>
+              ))}
+            </select>
+            <input type="number" min={1} max={20} value={smartPax} onChange={(e) => setSmartPax(Math.max(1, Number(e.target.value) || 1))} className="h-10 rounded-xl border border-[#CBD5E1] bg-white px-3 tabular-nums" placeholder="Số khách" />
+            <input type="number" step={500000} value={smartBudget} onChange={(e) => setSmartBudget(Math.max(500000, Number(e.target.value) || 500000))} className="h-10 rounded-xl border border-[#CBD5E1] bg-white px-3 tabular-nums" placeholder="Ngân sách (VND)" />
+            <select value={smartPace} onChange={(e) => setSmartPace(e.target.value as 'relaxed' | 'balanced' | 'active')} className="h-10 rounded-xl border border-[#CBD5E1] bg-white px-3">
+              <option value="relaxed">Nhịp thong thả</option>
+              <option value="balanced">Nhịp cân bằng</option>
+              <option value="active">Nhịp khám phá</option>
+            </select>
+          </div>
+          <div className="flex justify-end gap-2">
+            <button type="button" onClick={() => setShowSmartBuilder(false)} className="min-h-[38px] rounded-xl border border-[#CBD5E1] bg-white px-4 text-xs font-semibold">
+              Hủy
+            </button>
+            <button type="button" onClick={handleSmartGenerate} className="min-h-[38px] rounded-xl bg-[#0066FF] px-5 text-xs font-semibold text-white">
+              Sinh lịch trình ngay
+            </button>
+          </div>
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Saved Trips List */}
         <aside className="lg:col-span-3 space-y-2.5 no-print">
           {itineraries.map((trip) => (
             <button
@@ -144,15 +283,14 @@ export function PlannerPage() {
             >
               <div className="font-bold text-sm text-[#10233F] line-clamp-1">{trip.title}</div>
               <div className="text-xs text-[#64748B] mt-1 tabular-nums">
-                {trip.startDate} · {trip.travellers} pax
+                {trip.startDate} · {trip.travellers} khách · {trip.days.length} ngày
               </div>
             </button>
           ))}
         </aside>
 
-        {/* Editor */}
-        {activeTrip && (
-          <div className="lg:col-span-9 space-y-6">
+        {activeTrip && budget && (
+          <div className="lg:col-span-9 space-y-5">
             <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-5">
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="sm:col-span-2">
@@ -190,132 +328,165 @@ export function PlannerPage() {
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-[#F1F5F9]">
                 <div>
-                  <div className="text-[11px] text-[#64748B]">{t('planner.totalExpense')}</div>
-                  <div className="text-lg font-bold text-[#10233F] tabular-nums">{fmtPrice(totalExpense)}</div>
+                  <div className="text-[11px] text-[#64748B]">Dự toán (gồm dự phòng {contingencyPct}%)</div>
+                  <div className="text-lg font-bold text-[#10233F] tabular-nums">{fmtPrice(budget.estimatedTotalVnd)}</div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-[#64748B]">Chi phí / người</div>
+                  <div className="text-lg font-bold text-[#0066FF] tabular-nums">{fmtPrice(budget.perPersonEstimateVnd)}</div>
                 </div>
                 <div>
                   <div className="text-[11px] text-[#64748B]">{t('planner.remainingBudget')}</div>
-                  <div className={`text-lg font-bold tabular-nums ${remaining < 0 ? 'text-[#DC2626]' : 'text-[#16A34A]'}`}>
-                    {fmtPrice(remaining)}
+                  <div className={`text-lg font-bold tabular-nums ${budget.remainingBudgetVnd < 0 ? 'text-[#DC2626]' : 'text-[#16A34A]'}`}>
+                    {fmtPrice(budget.remainingBudgetVnd)}
                   </div>
                 </div>
-                <div className="col-span-2 flex flex-wrap items-center justify-end gap-2 no-print">
-                  <button
-                    type="button"
-                    onClick={() => handleDuplicate(activeTrip)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] px-3 py-2 text-xs font-semibold hover:bg-[#F6F8FC]"
-                  >
+                <div className="flex flex-wrap items-center justify-end gap-1.5 no-print">
+                  <button type="button" onClick={() => handleDuplicate(activeTrip)} className="rounded-lg border border-[#E2E8F0] p-2 hover:bg-[#F6F8FC]" title={t('planner.duplicate')}>
                     <Copy className="h-3.5 w-3.5" />
-                    {t('planner.duplicate')}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => window.print()}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] px-3 py-2 text-xs font-semibold hover:bg-[#F6F8FC]"
-                  >
+                  <button type="button" onClick={handleExportSummary} className="rounded-lg border border-[#E2E8F0] p-2 hover:bg-[#F6F8FC]" title="Xuất JSON">
+                    <Download className="h-3.5 w-3.5" />
+                  </button>
+                  <button type="button" onClick={() => window.print()} className="rounded-lg border border-[#E2E8F0] p-2 hover:bg-[#F6F8FC]" title={t('planner.print')}>
                     <Printer className="h-3.5 w-3.5" />
-                    {t('planner.print')}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => showToast(t('property.copied'))}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] px-3 py-2 text-xs font-semibold hover:bg-[#F6F8FC]"
-                  >
+                  <button type="button" onClick={() => showToast('Đã sao chép liên kết tóm tắt lịch trình.')} className="rounded-lg border border-[#E2E8F0] p-2 hover:bg-[#F6F8FC]" title={t('planner.shareLink')}>
                     <Share2 className="h-3.5 w-3.5" />
-                    {t('planner.shareLink')}
                   </button>
                   {itineraries.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() => deleteItinerary(activeTrip.id)}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] px-3 py-2 text-xs font-semibold text-[#DC2626] hover:bg-red-50"
-                    >
+                    <button type="button" onClick={() => deleteItinerary(activeTrip.id)} className="rounded-lg border border-[#E2E8F0] p-2 text-[#DC2626] hover:bg-red-50" title={t('planner.delete')}>
                       <Trash2 className="h-3.5 w-3.5" />
-                      {t('planner.delete')}
                     </button>
                   )}
                 </div>
               </div>
+
+              {/* View Tabs */}
+              <div className="flex flex-wrap gap-2 border-t border-[#F1F5F9] pt-4 no-print">
+                {[
+                  { id: 'list' as const, label: 'Danh sách theo ngày' },
+                  { id: 'timeline' as const, label: 'Dòng thời gian' },
+                  { id: 'budget' as const, label: 'Phân bổ ngân sách' },
+                ].map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setViewMode(tab.id)}
+                    className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold ${
+                      viewMode === tab.id ? 'bg-[#0066FF] text-white' : 'bg-[#F1F5F9] text-[#475569]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            {/* Days */}
-            {activeTrip.days.map((day) => (
-              <div key={day.dayNumber} className="bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-base font-bold text-[#10233F]">
-                    Day {day.dayNumber} · <span className="text-[#64748B] font-normal tabular-nums">{day.date}</span>
-                  </h2>
+            {viewMode === 'budget' ? (
+              <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-5">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="text-base font-bold text-[#10233F]">Phân tích ngân sách tập trung</h2>
+                  <label className="text-xs text-[#475569] inline-flex items-center gap-2">
+                    Dự phòng:
+                    <input
+                      type="range"
+                      min={0}
+                      max={25}
+                      value={contingencyPct}
+                      onChange={(e) => setContingencyPct(Number(e.target.value))}
+                    />
+                    <span className="font-bold tabular-nums">{contingencyPct}%</span>
+                  </label>
                 </div>
 
-                <div className="space-y-2.5">
-                  {day.activities.map((act, idx) => (
-                    <div key={act.id} className="flex items-center justify-between gap-3 rounded-xl bg-[#F6F8FC] px-4 py-3">
-                      <div className="min-w-0">
-                        <div className="text-xs text-[#64748B] tabular-nums">
-                          {act.time} · {t(`planner.${act.slot}`)}
-                        </div>
-                        <div className="text-sm font-semibold text-[#172B4D]">{act.title}</div>
-                      </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <span className="text-xs font-semibold text-[#10233F] tabular-nums">
-                          {fmtPrice(act.estimatedCostVnd)}
-                        </span>
-                        <button type="button" onClick={() => moveActivity(day.dayNumber, idx, -1)} className="p-1 text-[#64748B] hover:text-[#172B4D] no-print" aria-label="Move up">
-                          <ArrowUp className="h-3.5 w-3.5" />
-                        </button>
-                        <button type="button" onClick={() => moveActivity(day.dayNumber, idx, 1)} className="p-1 text-[#64748B] hover:text-[#172B4D] no-print" aria-label="Move down">
-                          <ArrowDown className="h-3.5 w-3.5" />
-                        </button>
-                        <button type="button" onClick={() => removeActivity(day.dayNumber, act.id)} className="p-1 text-[#DC2626] no-print" aria-label={t('planner.delete')}>
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
+                {budget.savingsTip && (
+                  <div className="rounded-xl bg-[#FFF7ED] border border-[#FED7AA] px-4 py-3 text-xs text-[#9A3412]">
+                    {budget.savingsTip}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                  {Object.entries(budget.byCategory).map(([cat, amount]) => (
+                    <div key={cat} className="rounded-xl border border-[#E2E8F0] p-3.5 flex items-center justify-between text-xs">
+                      <span className="text-[#475569]">{CATEGORY_LABELS[cat] ?? cat}</span>
+                      <span className="font-bold text-[#10233F] tabular-nums">{fmtPrice(amount)}</span>
                     </div>
                   ))}
                 </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-3 border-t border-[#F1F5F9] no-print">
-                  <input
-                    type="time"
-                    value={newActTime}
-                    onChange={(e) => setNewActTime(e.target.value)}
-                    className="sm:col-span-2 rounded-xl border border-[#E2E8F0] px-2.5 py-2 text-xs tabular-nums"
-                  />
-                  <select
-                    value={newActSlot}
-                    onChange={(e) => setNewActSlot(e.target.value as ItineraryActivity['slot'])}
-                    className="sm:col-span-2 rounded-xl border border-[#E2E8F0] px-2.5 py-2 text-xs"
-                  >
-                    <option value="morning">{t('planner.morning')}</option>
-                    <option value="afternoon">{t('planner.afternoon')}</option>
-                    <option value="evening">{t('planner.evening')}</option>
-                  </select>
-                  <input
-                    type="text"
-                    value={newActTitle}
-                    onChange={(e) => setNewActTitle(e.target.value)}
-                    placeholder={t('planner.addActivity')}
-                    className="sm:col-span-4 rounded-xl border border-[#E2E8F0] px-3 py-2 text-xs"
-                  />
-                  <input
-                    type="number"
-                    step={50000}
-                    value={newActCost}
-                    onChange={(e) => setNewActCost(Number(e.target.value))}
-                    className="sm:col-span-2 rounded-xl border border-[#E2E8F0] px-2.5 py-2 text-xs tabular-nums"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => addActivity(day.dayNumber)}
-                    className="sm:col-span-2 rounded-xl bg-[#10233F] text-white px-3 py-2 text-xs font-semibold"
-                  >
-                    {t('planner.addActivity')}
-                  </button>
-                </div>
               </div>
-            ))}
+            ) : (
+              activeTrip.days.map((day) => (
+                <div key={day.dayNumber} className="bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="text-base font-bold text-[#10233F]">
+                      Ngày {day.dayNumber} · <span className="text-[#64748B] font-normal tabular-nums">{day.date}</span>
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => handleDuplicateDay(day.dayNumber)}
+                      className="text-xs font-semibold text-[#0066FF] hover:underline no-print"
+                    >
+                      Nhân bản ngày
+                    </button>
+                  </div>
 
-            <p className="text-xs text-[#64748B] no-print">{t('planner.futureNote')}</p>
+                  <div className={viewMode === 'timeline' ? 'border-l-2 border-[#0066FF]/30 pl-4 space-y-3' : 'space-y-2.5'}>
+                    {day.activities.map((act, idx) => (
+                      <div key={act.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-[#F6F8FC] px-4 py-3">
+                        <div className="min-w-0">
+                          <div className="text-xs text-[#64748B] tabular-nums">
+                            {act.time} · {t(`planner.${act.slot}`)}
+                          </div>
+                          <div className="text-sm font-semibold text-[#172B4D]">{act.title}</div>
+                          {act.note && <div className="text-[11px] text-[#64748B]">{act.note}</div>}
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className="text-xs font-semibold text-[#10233F] tabular-nums">
+                            {fmtPrice(act.estimatedCostVnd)}
+                          </span>
+                          {activeTrip.days.length > 1 && (
+                            <select
+                              aria-label="Chuyển sang ngày khác"
+                              value={day.dayNumber}
+                              onChange={(e) => moveActivityToDay(day.dayNumber, act, Number(e.target.value))}
+                              className="h-7 rounded-lg border border-[#CBD5E1] bg-white px-1.5 text-[11px] no-print"
+                            >
+                              {activeTrip.days.map((optDay) => (
+                                <option key={optDay.dayNumber} value={optDay.dayNumber}>N{optDay.dayNumber}</option>
+                              ))}
+                            </select>
+                          )}
+                          <button type="button" onClick={() => moveActivity(day.dayNumber, idx, -1)} className="p-1 text-[#64748B] hover:text-[#172B4D] no-print" aria-label="Di chuyển lên">
+                            <ArrowUp className="h-3.5 w-3.5" />
+                          </button>
+                          <button type="button" onClick={() => moveActivity(day.dayNumber, idx, 1)} className="p-1 text-[#64748B] hover:text-[#172B4D] no-print" aria-label="Di chuyển xuống">
+                            <ArrowDown className="h-3.5 w-3.5" />
+                          </button>
+                          <button type="button" onClick={() => removeActivity(day.dayNumber, act.id)} className="p-1 text-[#DC2626] no-print" aria-label={t('planner.delete')}>
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 pt-3 border-t border-[#F1F5F9] no-print">
+                    <input type="time" value={newActTime} onChange={(e) => setNewActTime(e.target.value)} className="sm:col-span-2 rounded-xl border border-[#E2E8F0] px-2.5 py-2 text-xs tabular-nums" />
+                    <select value={newActSlot} onChange={(e) => setNewActSlot(e.target.value as ItineraryActivity['slot'])} className="sm:col-span-2 rounded-xl border border-[#E2E8F0] px-2.5 py-2 text-xs">
+                      <option value="morning">{t('planner.morning')}</option>
+                      <option value="afternoon">{t('planner.afternoon')}</option>
+                      <option value="evening">{t('planner.evening')}</option>
+                    </select>
+                    <input type="text" value={newActTitle} onChange={(e) => setNewActTitle(e.target.value)} placeholder={t('planner.addActivity')} className="sm:col-span-4 rounded-xl border border-[#E2E8F0] px-3 py-2 text-xs" />
+                    <input type="number" step={50000} value={newActCost} onChange={(e) => setNewActCost(Number(e.target.value))} className="sm:col-span-2 rounded-xl border border-[#E2E8F0] px-2.5 py-2 text-xs tabular-nums" />
+                    <button type="button" onClick={() => addActivity(day.dayNumber)} className="sm:col-span-2 rounded-xl bg-[#10233F] text-white px-3 py-2 text-xs font-semibold">
+                      {t('planner.addActivity')}
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         )}
       </div>

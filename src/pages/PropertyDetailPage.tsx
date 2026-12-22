@@ -38,6 +38,7 @@ import { RelatedReelsSection } from '@/components/reels/RelatedReelsSection';
 import { CrossSellSection } from '@/components/marketplace/CrossSellSection';
 import { StayBookingWidget } from '@/components/stay/StayBookingWidget';
 import { PropertyServicesSection } from '@/components/stay/PropertyServicesSection';
+import { DiscoverAroundHotel } from '@/components/property/DiscoverAroundHotel';
 
 export function PropertyDetailPage() {
   const { slug } = useParams<{ slug: string }>();
@@ -917,6 +918,12 @@ export function PropertyDetailPage() {
               ))}
             </div>
           </section>
+
+          <DiscoverAroundHotel
+            propertyId={property.id}
+            propertyName={property.name[locale]}
+            destinationSlug={property.destinationSlug}
+          />
 
           {/* Property FAQ */}
           <section id="sec-faq" className="scroll-mt-32 space-y-3">

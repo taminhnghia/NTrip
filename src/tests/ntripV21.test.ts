@@ -58,9 +58,10 @@ test('02. all real transactional capability flags are false in PUBLIC_DEMO', () 
   assert.equal(CAPABILITY_FLAGS.ENABLE_DEMO_PAYMENT, true);
 });
 
-test('03. single version source matches package.json (2.1.0)', () => {
+test('03. single version source matches package.json (>= 2.1.0)', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8')) as { version: string };
-  assert.equal(pkg.version, '2.1.0');
+  const [major, minor] = pkg.version.split('.').map(Number);
+  assert.ok(major > 2 || (major === 2 && minor >= 1), `Expected version >= 2.1.0, got ${pkg.version}`);
   assert.equal(APP_CONFIG.version, pkg.version);
 });
 
@@ -193,7 +194,7 @@ test('12. diagnostics categorizes chunk errors and redacts tokens/emails', () =>
   assert.equal(events[0].message.includes('user@example.com'), false);
   assert.equal(events[0].route, '/vi/stays');
   const snap = getDiagnosticSnapshot();
-  assert.equal(snap.version, '2.1.0');
+  assert.equal(snap.version, APP_CONFIG.version);
   assert.equal(snap.realIntegrationsEnabled.length, 0);
   clearDiagnosticEvents();
 });

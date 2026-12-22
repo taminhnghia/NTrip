@@ -1,7 +1,7 @@
 {
   "rewrites": [
     {
-      "source": "/((?!api/|assets/|src/assets/|build-meta\\.json$|manifest\\.webmanifest$|icon\\.svg$|robots\\.txt$|favicon\\.ico$).*)",
+      "source": "/((?!api/|assets/|src/assets/|build-meta\\.json$|manifest\\.webmanifest$|sw\\.js$|offline\\.html$|icon\\.svg$|brand-avatar\\.png$|og-thumbnail\\.jpg$|favicon-.*\\.png$|pwa-.*\\.png$|apple-touch-icon\\.png$|robots\\.txt$|favicon\\.ico$).*)",
       "destination": "/index.html"
     }
   ],
@@ -16,6 +16,12 @@
       "source": "/src/assets/(.*)",
       "headers": [
         { "key": "Cache-Control", "value": "public, max-age=604800, stale-while-revalidate=86400" }
+      ]
+    },
+    {
+      "source": "/sw.js",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
       ]
     },
     {

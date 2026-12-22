@@ -24,7 +24,7 @@ import { useNTripStore } from '@/stores/useNTripStore';
 import { useMarketplaceStore } from '@/stores/useMarketplaceStore';
 import { useFlexibleStayStore } from '@/stores/useFlexibleStayStore';
 import { useNTripV2Store } from '@/stores/useNTripV2Store';
-import { useOnlineStatus, usePWAInstall } from '@/hooks/usePWA';
+import { useOnlineStatus, usePWAInstall, usePWAUpdate } from '@/hooks/usePWA';
 import { NTripLogo } from '@/components/common/NTripLogo';
 
 export function AppLayout({ children }: { children: ReactNode }) {
@@ -44,6 +44,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const resetV2 = useNTripV2Store((s) => s.resetV2);
   const isOnline = useOnlineStatus();
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
+  const { updateAvailable, applyUpdate } = usePWAUpdate();
 
   const [scrolled, setScrolled] = useState(false);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
@@ -282,6 +283,23 @@ export function AppLayout({ children }: { children: ReactNode }) {
         <div className="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex items-center gap-2 rounded-xl bg-[#F59E0B] text-white px-4 py-2 text-xs font-semibold shadow-md">
           <WifiOff className="h-4 w-4" />
           <span>{t('common.offlineBanner')}</span>
+        </div>
+      )}
+
+      {/* PWA Update Banner */}
+      {updateAvailable && (
+        <div
+          role="status"
+          className="fixed bottom-24 md:bottom-6 left-4 right-4 md:left-auto md:right-20 z-50 flex items-center justify-between gap-3 rounded-2xl bg-[#10233F] text-white px-4 py-3 text-xs shadow-xl"
+        >
+          <span>Đã có phiên bản mới của NTrip. Tải lại để cập nhật.</span>
+          <button
+            type="button"
+            onClick={applyUpdate}
+            className="shrink-0 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] px-3 py-1.5 font-semibold text-white"
+          >
+            Cập nhật
+          </button>
         </div>
       )}
 
