@@ -2,8 +2,8 @@ import { expect, test } from '@playwright/test';
 
 const BASE = process.env.BASE_URL || 'http://localhost:3000';
 
-test.describe('NTrip V3.5 Interactive Journeys', () => {
-  test('@smoke home renders visible hero image, navigation, and version 3.5.0 footer', async ({ page }) => {
+test.describe('NTrip V4.0 Interactive Journeys', () => {
+  test('@smoke home renders visible hero image, navigation, and version 4.0.0 footer', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
 
@@ -18,7 +18,7 @@ test.describe('NTrip V3.5 Interactive Journeys', () => {
     const naturalWidth = await firstHero.evaluate((el: HTMLImageElement) => el.naturalWidth);
     expect(naturalWidth).toBeGreaterThan(0);
 
-    await expect(page.locator('footer')).toContainText('NTrip v3.5.0');
+    await expect(page.locator('footer')).toContainText('NTrip v4.0.0');
     expect(errors).toEqual([]);
   });
 
@@ -76,6 +76,18 @@ test.describe('NTrip V3.5 Interactive Journeys', () => {
     await page.goto(`${BASE}/vi/venues/does-not-exist-v35`);
     await expect(page.getByRole('heading')).toBeVisible();
     await expect(page.locator('body')).not.toBeEmpty();
+  });
+
+  test('discover 2.0 renders live catalog services and save toggle', async ({ page }) => {
+    await page.goto(`${BASE}/vi/discover`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByText(/Pine Cloud Coffee|Honda Vision/i).first()).toBeVisible();
+  });
+
+  test('experience center renders simulated points, refunds, and support form', async ({ page }) => {
+    await page.goto(`${BASE}/vi/center`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(page.getByText(/Điểm thưởng mô phỏng|Simulated/i).first()).toBeVisible();
   });
 
   test('responsive viewports have no horizontal overflow', async ({ page }) => {

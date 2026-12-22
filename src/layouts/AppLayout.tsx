@@ -373,6 +373,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   <li><Link to={lp('/pass')} className="hover:text-white">NTrip Pass</Link></li>
                   <li><Link to={lp('/multi-service')} className="hover:text-white">{t('v35.footerMultiService')}</Link></li>
                   <li><Link to={lp('/timeline')} className="hover:text-white">{t('v35.footerTimeline')}</Link></li>
+                  <li><Link to={lp('/discover')} className="hover:text-white">{t('v40.footerDiscover')}</Link></li>
+                  <li><Link to={lp('/center')} className="hover:text-white">{t('v40.footerCenter')}</Link></li>
                   <li><Link to={lp('/concierge')} className="hover:text-white">{t('v35.adminFooterLabel')}</Link></li>
                   <li><Link to={lp('/admin')} className="hover:text-white">{t('v35.adminNavLabel')}</Link></li>
                   <li><Link to={lp('/partner')} className="hover:text-white">{t('nav.partner')}</Link></li>

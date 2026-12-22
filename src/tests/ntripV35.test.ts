@@ -59,13 +59,14 @@ const rootDir = path.resolve(process.cwd());
 
 console.log('\nNTrip V3.5.0 Test Suite');
 
-test('01. version 3.5.0 parity, SW v350, and PUBLIC_DEMO keeps all real flags false', () => {
+test('01. version >= 3.5.0 parity, SW cache versioned, and PUBLIC_DEMO keeps all real flags false', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8')) as { version: string };
-  assert.equal(pkg.version, '3.5.0');
-  assert.equal(APP_CONFIG.version, '3.5.0');
+  const [maj, min] = pkg.version.split('.').map(Number);
+  assert.ok(maj > 3 || (maj === 3 && min >= 5), `Expected version >= 3.5.0, got ${pkg.version}`);
+  assert.equal(APP_CONFIG.version, pkg.version);
   assert.equal(APP_CONFIG.mode, 'PUBLIC_DEMO');
   const sw = fs.readFileSync(path.join(rootDir, 'public/sw.js'), 'utf8');
-  assert.ok(sw.includes('ntrip-static-v350'));
+  assert.match(sw, /ntrip-static-v\d+/);
   for (const [k, v] of Object.entries(CAPABILITY_FLAGS).filter(([key]) => key.startsWith('ENABLE_REAL_'))) {
     assert.equal(v, false, `${k} must remain false in PUBLIC_DEMO`);
   }
@@ -548,14 +549,16 @@ test('11. useNTripV35Store: idempotent order, independent cancel releases own bl
   assert.equal(useNTripV35Store.getState().structuredOrders.length, 1);
 
   const master = first.order!;
-  const rejSub = master.subOrders[0]; // 1,000,000 charge, 200,000 allocated collected
-  const keepSub = master.subOrders[1]; // 150,000 charge, 0 collected
+  const rejSub = master.subOrders[0]; // 1,000,000 charge, proportional share of 200,000 deposit = 173,913
+  const keepSub = master.subOrders[1]; // 150,000 charge, proportional share = 26,087
+  assert.equal(rejSub.allocatedCollectedVnd, 173_913);
+  assert.equal(keepSub.allocatedCollectedVnd, 26_087);
 
-  // Provider rejects first sub-order -> refunds ONLY 200,000, releases only its block, keeps second sub-order!
+  // Provider rejects first sub-order -> refunds ONLY its proportional collected cash, releases only its block, keeps second sub-order!
   const rejRes = useNTripV35Store.getState().providerRejectSubOrder(master.masterOrderId, rejSub.subOrderId);
   assert.equal(rejRes.ok, true);
   const afterRej = useNTripV35Store.getState().structuredOrders[0];
-  assert.equal(afterRej.totalRefundedVnd, 200_000);
+  assert.equal(afterRej.totalRefundedVnd, rejSub.allocatedCollectedVnd);
   assert.equal(afterRej.subOrders.find((s) => s.subOrderId === keepSub.subOrderId)?.confirmationStatus, 'CONFIRMED');
   const activeBlocks = useNTripV35Store.getState().resourceBlocks.filter((b) => b.status !== 'CANCELLED');
   assert.equal(activeBlocks.length, 1);

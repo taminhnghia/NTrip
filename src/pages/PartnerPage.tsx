@@ -39,6 +39,8 @@ export function PartnerPage() {
   const providerAcceptSubOrder = useNTripV35Store((s) => s.providerAcceptSubOrder);
   const providerRejectSubOrder = useNTripV35Store((s) => s.providerRejectSubOrder);
   const completeSubOrder = useNTripV35Store((s) => s.completeSubOrder);
+  const resourceInventory = useNTripV35Store((s) => s.resourceInventory);
+  const updateResourceCapacity = useNTripV35Store((s) => s.updateResourceCapacity);
 
   const [activeTab, setActiveTab] = useState<'onboarding' | 'portal'>('onboarding');
   const [role, setRole] = useState<PartnerRoleV35>('Owner');
@@ -392,6 +394,40 @@ export function PartnerPage() {
                 ))}
               </div>
             )}
+          </section>
+
+          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-4">
+            <h2 className="text-base font-bold text-[#10233F]">Live Resource Inventory</h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {Object.values(resourceInventory).map((res) => (
+                <div key={res.id} className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 flex items-center justify-between gap-3 text-xs">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-[#10233F] truncate">{res.id}</div>
+                    <div className="text-[#64748B]">{res.kind} · {res.supplierId}</div>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <input
+                      type="number"
+                      min={0}
+                      max={99}
+                      value={res.capacity}
+                      onChange={(e) => updateResourceCapacity(res.id, Math.max(0, Number(e.target.value)), res.active)}
+                      className="w-14 rounded-lg border border-[#CBD5E1] bg-white px-2 py-1 text-xs text-center tabular-nums"
+                      aria-label={`Capacity ${res.id}`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => updateResourceCapacity(res.id, res.capacity, !res.active)}
+                      className={`rounded-lg px-2.5 py-1 font-semibold ${
+                        res.active ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-rose-50 text-rose-700 border border-rose-200'
+                      }`}
+                    >
+                      {res.active ? 'ACTIVE' : 'PAUSED'}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
           </section>
         </div>
       )}

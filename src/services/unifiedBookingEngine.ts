@@ -27,6 +27,7 @@ import type {
   LedgerSummary,
   QuoteSnapshot,
 } from '@/types/v35';
+import type { CommissionAllocationRecord } from '@/types/v40';
 
 const ALLOWED_LIFECYCLE_TRANSITIONS: Record<AuthoritativeBookingStatus, AuthoritativeBookingStatus[]> = {
   DRAFT: ['QUOTED', 'HOLD', 'CANCELLED'],
@@ -315,19 +316,21 @@ export function isQuoteExpired(quote: QuoteSnapshot, nowMs = Date.now()): boolea
 // AUTHORITATIVE APPEND-ONLY FINANCIAL LEDGER (INTEGER VND)
 // ============================================================
 
-export function summarizeLedger(entries: FinancialLedgerEntry[]): LedgerSummary {
+export function summarizeLedger(entries: FinancialLedgerEntry[]): LedgerSummary & { receivableCancelledVnd: number } {
   let serviceCharges = 0;
   let discounts = 0;
   let taxesAndFees = 0;
   let totalCollectedVnd = 0;
   let refundPendingVnd = 0;
   let totalRefundedVnd = 0;
+  let receivableCancelledVnd = 0;
   let securityDepositHeldVnd = 0;
   let securityDepositReturnedVnd = 0;
   let commissionAccruedVnd = 0;
   let commissionReversedVnd = 0;
 
   for (const e of entries) {
+    if (!Number.isFinite(e.amountVnd) || e.amountVnd < 0) continue;
     const amt = Math.max(0, Math.round(e.amountVnd));
     switch (e.type) {
       case 'SERVICE_CHARGE':
@@ -347,11 +350,18 @@ export function summarizeLedger(entries: FinancialLedgerEntry[]): LedgerSummary 
         totalCollectedVnd += amt;
         break;
       case 'REFUND_REQUEST':
+      case 'REFUND_APPROVED':
         refundPendingVnd += amt;
+        break;
+      case 'REFUND_FAILED':
+        refundPendingVnd = Math.max(0, refundPendingVnd - amt);
         break;
       case 'REFUND_COMPLETED':
         totalRefundedVnd += amt;
         refundPendingVnd = Math.max(0, refundPendingVnd - amt);
+        break;
+      case 'RECEIVABLE_CANCELLED':
+        receivableCancelledVnd += amt;
         break;
       case 'SECURITY_DEPOSIT':
         securityDepositHeldVnd += amt;
@@ -370,7 +380,7 @@ export function summarizeLedger(entries: FinancialLedgerEntry[]): LedgerSummary 
   }
 
   const totalChargesVnd = Math.max(0, serviceCharges + taxesAndFees - discounts);
-  const outstandingBalanceVnd = Math.max(0, totalChargesVnd - totalCollectedVnd);
+  const outstandingBalanceVnd = Math.max(0, totalChargesVnd - totalCollectedVnd - receivableCancelledVnd);
   const netRetainedVnd = Math.max(0, totalCollectedVnd - totalRefundedVnd);
   const netCommissionVnd = Math.max(0, commissionAccruedVnd - commissionReversedVnd);
 
@@ -382,12 +392,124 @@ export function summarizeLedger(entries: FinancialLedgerEntry[]): LedgerSummary 
     outstandingBalanceVnd,
     refundPendingVnd,
     totalRefundedVnd,
+    receivableCancelledVnd,
     securityDepositHeldVnd,
     securityDepositReturnedVnd,
     netRetainedVnd,
     commissionAccruedVnd,
     commissionReversedVnd,
     netCommissionVnd,
+  };
+}
+
+/**
+ * Deterministic proportional deposit allocation across sub-orders (integer VND).
+ * Uses largest-remainder method so allocated amounts ALWAYS sum exactly to
+ * Math.min(totalCharge, totalDeposit). Never dumps all deposits onto the first provider.
+ */
+export function allocateDepositProportionally(subOrderChargesVnd: number[], totalDepositVnd: number): number[] {
+  const n = subOrderChargesVnd.length;
+  if (n === 0) return [];
+  const safeCharges = subOrderChargesVnd.map((c) => (Number.isFinite(c) && c > 0 ? Math.round(c) : 0));
+  const totalCharge = safeCharges.reduce((s, c) => s + c, 0);
+  if (totalCharge === 0 || !Number.isFinite(totalDepositVnd) || totalDepositVnd <= 0) {
+    return safeCharges.map(() => 0);
+  }
+  const target = Math.min(totalCharge, Math.round(totalDepositVnd));
+  const raw = safeCharges.map((c, idx) => {
+    const exact = (target * c) / totalCharge;
+    const floorVal = Math.floor(exact);
+    return { idx, floorVal, frac: exact - floorVal, cap: c };
+  });
+  let allocated = raw.reduce((s, r) => s + r.floorVal, 0);
+  const ordered = [...raw].sort((a, b) => (b.frac !== a.frac ? b.frac - a.frac : a.idx - b.idx));
+  const out = raw.map((r) => r.floorVal);
+  for (const item of ordered) {
+    if (allocated >= target) break;
+    if (out[item.idx] < item.cap) {
+      out[item.idx] += 1;
+      allocated += 1;
+    }
+  }
+  return out;
+}
+
+/**
+ * Applies explicit cancellation policy math capped strictly at eligible collected cash.
+ */
+export function applyCancellationPolicyRefund(input: {
+  collectedVnd: number;
+  totalChargeVnd: number;
+  policy: UnifiedBookableService['cancellationPolicy'];
+  hoursBeforeStart: number;
+  isProviderFault?: boolean;
+}): { refundEligibleVnd: number; penaltyVnd: number; cancelledReceivableVnd: number } {
+  const collected = Math.max(0, Math.round(input.collectedVnd));
+  const total = Math.max(collected, Math.round(input.totalChargeVnd));
+  const uncollected = Math.max(0, total - collected);
+
+  if (input.isProviderFault) {
+    return { refundEligibleVnd: collected, penaltyVnd: 0, cancelledReceivableVnd: uncollected };
+  }
+
+  let refundRatio = 1;
+  switch (input.policy) {
+    case 'free_24h':
+      refundRatio = input.hoursBeforeStart >= 24 ? 1 : 0;
+      break;
+    case 'free_48h':
+      refundRatio = input.hoursBeforeStart >= 48 ? 1 : 0.5;
+      break;
+    case 'partial_50':
+      refundRatio = input.hoursBeforeStart >= 24 ? 0.5 : 0;
+      break;
+    case 'non_refundable':
+      refundRatio = 0;
+      break;
+  }
+
+  const refundEligibleVnd = Math.min(collected, Math.round(collected * refundRatio));
+  const penaltyVnd = Math.max(0, collected - refundEligibleVnd);
+  return { refundEligibleVnd, penaltyVnd, cancelledReceivableVnd: uncollected };
+}
+
+/**
+ * Partial-reversal-safe commission transition engine (V4.0 P0).
+ * Supports multiple successive partial cancellations and provider rejections,
+ * prevents duplicate reversals via reversalKey, and never exceeds originalCommissionVnd.
+ */
+export function reverseCommissionAllocation(input: {
+  record: CommissionAllocationRecord;
+  reversalAmountVnd: number;
+  reversalKey: string;
+  nowIso?: string;
+}): { ok: boolean; reason?: 'duplicate_reversal' | 'already_fully_reversed'; record: CommissionAllocationRecord; actualReversedVnd: number } {
+  const { record, reversalKey } = input;
+  if (record.reversedKeys.includes(reversalKey)) {
+    return { ok: false, reason: 'duplicate_reversal', record, actualReversedVnd: 0 };
+  }
+  const available = Math.max(0, record.originalCommissionVnd - record.reversedCommissionVnd);
+  if (available === 0) {
+    return { ok: false, reason: 'already_fully_reversed', record, actualReversedVnd: 0 };
+  }
+  const req = Number.isFinite(input.reversalAmountVnd) ? Math.max(0, Math.round(input.reversalAmountVnd)) : 0;
+  const actualReversedVnd = Math.min(available, req);
+  const totalReversed = record.reversedCommissionVnd + actualReversedVnd;
+  const remaining = Math.max(0, record.originalCommissionVnd - totalReversed);
+  const nextStatus = remaining === 0 ? 'REVERSED' : totalReversed > 0 ? 'PARTIALLY_REVERSED' : record.status;
+
+  return {
+    ok: true,
+    actualReversedVnd,
+    record: {
+      ...record,
+      reversedCommissionVnd: totalReversed,
+      remainingCommissionVnd: remaining,
+      eligibleCommissionVnd: Math.min(record.eligibleCommissionVnd, remaining),
+      status: nextStatus,
+      reversedKeys: [...record.reversedKeys, reversalKey],
+      updatedAtIso: input.nowIso ?? new Date().toISOString(),
+    },
   };
 }
 
