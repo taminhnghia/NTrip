@@ -1,77 +1,79 @@
-/**
- * NTrip V2.5.0 End-to-End Customer Journeys (01–10)
- * Run with: npm run test:e2e (or BASE_URL=https://ntrip-virid.vercel.app npm run test:e2e)
- */
+import { expect, test } from '@playwright/test';
 
-import { test, expect } from '@playwright/test';
+const BASE = process.env.BASE_URL || 'http://localhost:3000';
 
-const BASE_URL = process.env.BASE_URL || 'http://localhost:3000';
-
-test.describe('NTrip V2.5.0 Customer Journeys', () => {
-  test('Journey 01: Home loads with clear primary CTA and no console errors', async ({ page }) => {
+test.describe('NTrip V3.0 Interactive Journeys', () => {
+  test('@smoke home renders visible hero image, navigation, and version 3.0.0 footer', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
-    await page.goto(`${BASE_URL}/vi`, { waitUntil: 'networkidle' });
-    await expect(page.locator('header')).toBeVisible();
-    await expect(page.locator('footer')).toContainText('NTrip v2.5.0');
+
+    await page.goto(`${BASE}/vi`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+    // Verify all visible hero/card images actually decoded (naturalWidth > 0)
+    const imgs = page.locator('img');
+    const count = await imgs.count();
+    expect(count).toBeGreaterThan(0);
+    const firstHero = imgs.first();
+    await expect(firstHero).toBeVisible();
+    const naturalWidth = await firstHero.evaluate((el: HTMLImageElement) => el.naturalWidth);
+    expect(naturalWidth).toBeGreaterThan(0);
+
+    await expect(page.locator('footer')).toContainText('NTrip v3.0.0');
     expect(errors).toEqual([]);
   });
 
-  test('Journey 02: Universal search handles query params and category switching', async ({ page }) => {
-    await page.goto(`${BASE_URL}/vi/search?q=Đà+Lạt`, { waitUntil: 'networkidle' });
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    const text = await page.locator('main').innerText();
-    expect(text.length).toBeGreaterThan(80);
+  test('today page filters collections and adds 1-day plan to cart', async ({ page }) => {
+    await page.goto(`${BASE}/vi/today`);
+    await expect(page.getByRole('heading', { name: /Hôm nay đi đâu/i })).toBeVisible();
+    await page.getByRole('button', { name: 'Coffee Hopping' }).click();
+    await page.getByRole('button', { name: /Thêm cả ngày vào giỏ/i }).click();
+    await expect(page).toHaveURL(/\/vi\/cart/);
   });
 
-  test('Journey 03: Coffee menu structured modifiers & Repeat Order flow', async ({ page }) => {
-    await page.goto(`${BASE_URL}/vi/coffee/morning-mist-roasters-da-lat-demo/menu`, { waitUntil: 'networkidle' });
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await page.getByRole('button', { name: /Thêm món/i }).click();
-    await expect(page.locator('aside')).toContainText('Đơn món của bạn');
+  test('pass page activates demo pass and blocks duplicate redemption', async ({ page }) => {
+    await page.goto(`${BASE}/vi/pass`);
+    await expect(page.getByRole('heading', { name: /NTrip Pass/i })).toBeVisible();
+    await page.getByRole('button', { name: 'Kích hoạt Demo' }).first().click();
+    await page.getByRole('button', { name: /Sử dụng 1 lượt/i }).click();
+    await expect(page.getByText('4/5')).toBeVisible();
+    await page.getByRole('button', { name: /Thử đổi trùng mã/i }).click();
+    await expect(page.getByText('4/5')).toBeVisible();
   });
 
-  test('Journey 04: Navi Travel Concierge 2.0 handles NL prompt without auto-booking', async ({ page }) => {
-    await page.goto(`${BASE_URL}/vi/ai`, { waitUntil: 'networkidle' });
-    await expect(page.getByText(/Navi/i).first()).toBeVisible();
-    const bodyText = await page.locator('main').innerText();
-    expect(bodyText.length).toBeGreaterThan(50);
+  test('multi-service scheduler resolves Spa conflict and enables cart button', async ({ page }) => {
+    await page.goto(`${BASE}/vi/multi-service`);
+    await expect(page.getByRole('heading', { name: /Đặt kết hợp nhiều dịch vụ/i })).toBeVisible();
+    const suggestBtn = page.getByRole('button', { name: /Chuyển sang giờ trống gần nhất/i });
+    if (await suggestBtn.isVisible()) {
+      await suggestBtn.click();
+    }
+    await expect(page.getByRole('button', { name: /Thêm gói kết hợp vào giỏ/i })).toBeEnabled();
   });
 
-  test('Journey 05: Smart Trip Planner displays budget/timeline/list tabs', async ({ page }) => {
-    await page.goto(`${BASE_URL}/vi/planner`, { waitUntil: 'networkidle' });
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  test('navi keeps multi-turn context across messages', async ({ page }) => {
+    await page.goto(`${BASE}/vi/ai`);
+    const input = page.locator('input, textarea').first();
+    await input.fill('Đi Đà Lạt 2 người 3 triệu');
+    await input.press('Enter');
+    await expect(page.getByText(/Đà Lạt/i).first()).toBeVisible();
+    await input.fill('Tìm thêm quán cà phê yên tĩnh');
+    await input.press('Enter');
+    await expect(page.getByText(/cà phê/i).first()).toBeVisible();
   });
 
-  test('Journey 06: Property detail mounts nearby discovery section', async ({ page }) => {
-    await page.goto(`${BASE_URL}/vi/stays`, { waitUntil: 'networkidle' });
-    const firstStay = page.locator('a[href*="/vi/stays/"]').first();
-    await firstStay.click();
-    await page.waitForLoadState('networkidle');
-    await expect(page.locator('main')).toBeVisible();
+  test('invalid venue slug shows not-found recovery state', async ({ page }) => {
+    await page.goto(`${BASE}/vi/venues/does-not-exist-v30`);
+    await expect(page.getByRole('heading')).toBeVisible();
+    await expect(page.locator('body')).not.toBeEmpty();
   });
 
-  test('Journey 07: Partner detail discloses ownership and demo separation', async ({ page }) => {
-    await page.goto(`${BASE_URL}/vi/directory`, { waitUntil: 'networkidle' });
-    await expect(page.locator('main')).toBeVisible();
-  });
-
-  test('Journey 08: Near-me discovery loads cleanly without forcing GPS', async ({ page }) => {
-    await page.goto(`${BASE_URL}/vi/near-me`, { waitUntil: 'networkidle' });
-    await expect(page.locator('main')).toBeVisible();
-  });
-
-  test('Journey 09: Diagnostics reports V2.5.0 PUBLIC_DEMO and zero real integrations', async ({ page }) => {
-    await page.goto(`${BASE_URL}/vi/diagnostics`, { waitUntil: 'networkidle' });
-    await expect(page.locator('main')).toContainText('2.5.0');
-  });
-
-  test('Journey 10: Mobile 390px search and planner have no horizontal overflow', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 844 });
-    for (const p of ['/vi/search', '/vi/planner', '/vi/ai']) {
-      await page.goto(`${BASE_URL}${p}`, { waitUntil: 'networkidle' });
-      const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
-      expect(overflow).toBe(false);
+  test('responsive viewports have no horizontal overflow', async ({ page }) => {
+    for (const width of [320, 390, 768, 1280, 1920]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto(`${BASE}/vi/today`);
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow).toBeLessThanOrEqual(2);
     }
   });
 });

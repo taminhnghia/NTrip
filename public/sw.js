@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ntrip-static-v251';
+const CACHE_NAME = 'ntrip-static-v300';
 const STATIC_ASSETS = [
   '/manifest.webmanifest',
   '/icon.svg',
@@ -29,7 +29,11 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
+        Promise.all(
+          keys
+            .filter((k) => k.startsWith('ntrip-') && k !== CACHE_NAME)
+            .map((k) => caches.delete(k))
+        )
       )
       .then(() => self.clients.claim())
   );

@@ -119,6 +119,12 @@ const ReferralRedirectGuardPage = lazy(() => import('@/pages/GrowthV2Pages').the
 const NotificationsV2Page = lazy(() => import('@/pages/GrowthV2Pages').then((m) => ({ default: m.NotificationsV2Page })));
 const UniversalSearchPage = lazy(() => import('@/pages/UniversalSearchPage').then((m) => ({ default: m.UniversalSearchPage })));
 
+// V3.0 lazy-loaded route modules
+const TodayPage = lazy(() => import('@/pages/TodayPage').then((m) => ({ default: m.TodayPage })));
+const PassPage = lazy(() => import('@/pages/PassPage').then((m) => ({ default: m.PassPage })));
+const TimelinePage = lazy(() => import('@/pages/TimelinePage').then((m) => ({ default: m.TimelinePage })));
+const MultiServicePage = lazy(() => import('@/pages/MultiServicePage').then((m) => ({ default: m.MultiServicePage })));
+
 function LocaleShell() {
   const { locale } = useParams<{ locale: string }>();
   const location = useLocation();
@@ -142,6 +148,10 @@ function LocaleShell() {
           <Routes>
           <Route index element={<HomePage />} />
           <Route path="search" element={<UniversalSearchPage />} />
+          <Route path="today" element={<TodayPage />} />
+          <Route path="pass" element={<PassPage />} />
+          <Route path="timeline" element={<TimelinePage />} />
+          <Route path="multi-service" element={<MultiServicePage />} />
           <Route path="stays" element={<StaysPage />} />
           <Route path="stays/search" element={<FlexibleStaysPage theme="search" />} />
           <Route path="stays/near-me" element={<NearMePage />} />

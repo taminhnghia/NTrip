@@ -10,6 +10,7 @@ import { useNTripV2Store } from '@/stores/useNTripV2Store';
 import { computeGroupExpenseBalances, evaluateDynamicCombo } from '@/services/comboAndGroupEngine';
 import { DEMO_WALLET_VOUCHERS } from '@/data/localV2Data';
 import { computeRewardSummary, evaluateWalletVoucher } from '@/services/affiliateRewardsEngine';
+import { MEDIA_ASSETS } from '@/config/media';
 
 const TOMORROW = format(addDays(new Date(), 1), 'yyyy-MM-dd');
 const IN_3_DAYS = format(addDays(new Date(), 3), 'yyyy-MM-dd');
@@ -78,7 +79,7 @@ export function ComboBuilderPage() {
       serviceSlug: 'custom-dynamic-combo-v2',
       title: `Combo tự chọn (${selectedLines.length} dịch vụ)`,
       subtitle: `${travellers} khách · Giảm ${evalResult.packageDiscountPercent}% (Demo)`,
-      image: '/assets/aistudio/image_181f7ecb.png',
+      image: MEDIA_ASSETS.dalatMist,
       destinationSlug: 'da-lat',
       supplierId: 'sup-dalat-trails',
       supplierName: 'NTrip Dynamic Combo (Demo)',

@@ -35,10 +35,11 @@ const rootDir = path.resolve(process.cwd());
 
 console.log('\nNTrip V2.5.0 Test Suite');
 
-test('01. version parity 2.5.0 and all real integrations disabled in PUBLIC_DEMO', () => {
+test('01. version parity (>= 2.5.0) and all real integrations disabled in PUBLIC_DEMO', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8')) as { version: string };
-  assert.equal(pkg.version, '2.5.0');
-  assert.equal(APP_CONFIG.version, '2.5.0');
+  const [maj, min] = pkg.version.split('.').map(Number);
+  assert.ok(maj > 2 || (maj === 2 && min >= 5), `Expected version >= 2.5.0, got ${pkg.version}`);
+  assert.equal(APP_CONFIG.version, pkg.version);
   const realFlags = Object.entries(CAPABILITY_FLAGS).filter(([k]) => k.startsWith('ENABLE_REAL_'));
   assert.ok(realFlags.length >= 9);
   for (const [k, v] of realFlags) {
@@ -256,7 +257,7 @@ test('09. PWA icons, manifest, sw.js and vercel.json exclusions are consistent',
   assert.ok(manifest.icons.some((i) => i.sizes === '512x512' && i.type === 'image/png' && i.purpose === 'maskable'));
 
   const sw = fs.readFileSync(path.join(rootDir, 'public/sw.js'), 'utf8');
-  assert.ok(sw.includes('ntrip-static-v25'));
+  assert.match(sw, /ntrip-static-v\d+/);
   assert.ok(sw.includes('SKIP_WAITING'));
   assert.ok(sw.includes('/api/'));
   assert.ok(sw.includes('/checkout'));

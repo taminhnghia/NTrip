@@ -12,7 +12,9 @@ import {
 } from 'lucide-react';
 import {
   generateNaviConciergeReply,
+  mergeNaviContext,
   type NaviConciergeReply,
+  type NaviConversationContext,
   type NaviRecommendationCard,
 } from '@/services/naviConciergeV25';
 import { generateSmartItinerary } from '@/services/tripBudgetEngine';
@@ -26,6 +28,7 @@ import { SmartImage } from '@/components/common/SmartImage';
 interface NaviSession {
   id: string;
   title: string;
+  context?: NaviConversationContext;
   items: Array<
     | { id: string; role: 'user'; content: string; createdAt: string }
     | NaviConciergeReply
@@ -70,14 +73,15 @@ export function NaviAIPage() {
       content: prompt,
       createdAt: new Date().toISOString(),
     };
-    const reply = generateNaviConciergeReply(prompt, locale, currency);
+    const reply = generateNaviConciergeReply(prompt, locale, currency, activeSession.context);
+    const nextContext = mergeNaviContext(activeSession.context, reply.intent);
 
     setSessions((prev) =>
       prev.map((sess) => {
         if (sess.id !== activeSession.id) return sess;
         const nextTitle =
           sess.items.length === 0 ? prompt.slice(0, 32) : sess.title;
-        return { ...sess, title: nextTitle, items: [...sess.items, userMsg, reply] };
+        return { ...sess, title: nextTitle, context: nextContext, items: [...sess.items, userMsg, reply] };
       })
     );
     setInput('');

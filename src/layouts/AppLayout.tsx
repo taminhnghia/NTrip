@@ -365,6 +365,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 <h4 className="text-sm font-semibold text-white mb-3">{t('brand.name')}</h4>
                 <ul className="space-y-2 text-xs text-white/70">
                   <li><Link to={lp('/directory')} className="hover:text-white">{t('v21.directoryLabel')}</Link></li>
+                  <li><Link to={lp('/today')} className="hover:text-white">NTrip Today</Link></li>
+                  <li><Link to={lp('/pass')} className="hover:text-white">NTrip Pass</Link></li>
+                  <li><Link to={lp('/multi-service')} className="hover:text-white">Đặt đa dịch vụ</Link></li>
+                  <li><Link to={lp('/timeline')} className="hover:text-white">Dòng thời gian</Link></li>
                   <li><Link to={lp('/partner')} className="hover:text-white">{t('nav.partner')}</Link></li>
                   <li><Link to={lp('/mobility')} className="hover:text-white">{t('v21.mobilityLabel')}</Link></li>
                   <li><Link to={lp('/local')} className="hover:text-white">{t('v21.localLabel')}</Link></li>

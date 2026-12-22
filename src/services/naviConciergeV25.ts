@@ -29,7 +29,41 @@ export type NaviServiceKind =
   | 'tour'
   | 'ticket'
   | 'combo'
-  | 'nearby';
+  | 'nearby'
+  | 'shopping'
+  | 'daily_plan'
+  | 'booking_management';
+
+export interface NaviConversationContext {
+  destinationSlug?: string;
+  destinationName?: string;
+  guests?: number;
+  children?: number;
+  budgetVnd?: number;
+  timeOfDay?: NaviParsedIntentV25['timeOfDay'];
+  relativeDateLabel?: string;
+  serviceKinds: NaviServiceKind[];
+}
+
+export function mergeNaviContext(
+  prior: NaviConversationContext | undefined,
+  next: NaviParsedIntentV25
+): NaviConversationContext {
+  const mergedServices =
+    next.serviceKinds.length > 0
+      ? next.serviceKinds
+      : prior?.serviceKinds ?? [];
+  return {
+    destinationSlug: next.destinationSlug ?? prior?.destinationSlug,
+    destinationName: next.destinationName ?? prior?.destinationName,
+    guests: next.guests ?? prior?.guests,
+    children: next.children ?? prior?.children,
+    budgetVnd: next.budgetVnd ?? prior?.budgetVnd,
+    timeOfDay: next.timeOfDay ?? prior?.timeOfDay,
+    relativeDateLabel: next.relativeDateLabel ?? prior?.relativeDateLabel,
+    serviceKinds: mergedServices,
+  };
+}
 
 export interface NaviParsedIntentV25 {
   rawQuery: string;
@@ -170,6 +204,15 @@ export function parseNaviIntentV25(rawQuery: string, locale: Locale = 'vi'): Nav
   if (n.includes('tour')) serviceKinds.push('tour');
   if (/(?:^|\s)ve(?:\s|$)/.test(n)) serviceKinds.push('ticket');
   if (n.includes('combo')) serviceKinds.push('combo');
+  if (n.includes('mua sam') || n.includes('dac san') || n.includes('qua tang') || n.includes('shopping')) {
+    serviceKinds.push('shopping');
+  }
+  if (n.includes('lich trinh') || n.includes('1 ngay') || n.includes('ke hoach') || n.includes('today')) {
+    serviceKinds.push('daily_plan');
+  }
+  if (n.includes('dat cho cua toi') || n.includes('don hang') || n.includes('huy don') || n.includes('doi gio')) {
+    serviceKinds.push('booking_management');
+  }
 
   const nearMe = n.includes('gan toi') || n.includes('quanh day') || n.includes('near me');
   if (nearMe && serviceKinds.length === 0) serviceKinds.push('nearby');
@@ -220,9 +263,22 @@ export function parseNaviIntentV25(rawQuery: string, locale: Locale = 'vi'): Nav
 export function generateNaviConciergeReply(
   rawQuery: string,
   locale: Locale = 'vi',
-  _currency: CurrencyCode = 'VND'
+  _currency: CurrencyCode = 'VND',
+  priorContext?: NaviConversationContext
 ): NaviConciergeReply {
-  const intent = parseNaviIntentV25(rawQuery, locale);
+  const parsed = parseNaviIntentV25(rawQuery, locale);
+  const merged = mergeNaviContext(priorContext, parsed);
+  const intent: NaviParsedIntentV25 = {
+    ...parsed,
+    destinationSlug: merged.destinationSlug,
+    destinationName: merged.destinationName,
+    guests: merged.guests,
+    children: merged.children,
+    budgetVnd: merged.budgetVnd,
+    timeOfDay: merged.timeOfDay,
+    relativeDateLabel: merged.relativeDateLabel,
+    serviceKinds: merged.serviceKinds,
+  };
   const destSlug = intent.destinationSlug;
   const recommendations: NaviRecommendationCard[] = [];
 

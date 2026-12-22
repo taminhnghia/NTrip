@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   BedDouble,
   CarFront,
@@ -11,6 +11,9 @@ import {
   UtensilsCrossed,
 } from 'lucide-react';
 import { recordDiagnosticError } from '@/services/diagnosticsService';
+import { resolveMediaSrc } from '@/config/media';
+
+const loadedUrls = new Set<string>();
 
 export type SmartImageCategory =
   | 'stay'
@@ -65,15 +68,33 @@ export function SmartImage({
   fallbackLabel,
   category = 'generic',
 }: SmartImageProps) {
+  const resolvedSrc = resolveMediaSrc(src);
+  const imgRef = useRef<HTMLImageElement | null>(null);
   const [failed, setFailed] = useState(false);
-  const [loaded, setLoaded] = useState(loading === 'eager');
+  const [loaded, setLoaded] = useState(
+    () => loading === 'eager' || Boolean(resolvedSrc && loadedUrls.has(resolvedSrc))
+  );
 
   useEffect(() => {
     setFailed(false);
-    setLoaded(loading === 'eager');
-  }, [src, loading]);
+    if (!resolvedSrc) {
+      setLoaded(false);
+      return;
+    }
+    const el = imgRef.current;
+    if (el && el.complete && el.naturalWidth > 0) {
+      loadedUrls.add(resolvedSrc);
+      setLoaded(true);
+      return;
+    }
+    if (loadedUrls.has(resolvedSrc) || loading === 'eager') {
+      setLoaded(true);
+    } else {
+      setLoaded(false);
+    }
+  }, [resolvedSrc, loading]);
 
-  if (failed || !src) {
+  if (failed || !resolvedSrc) {
     return (
       <div
         className={`flex flex-col items-center justify-center bg-[#E8EFFA] p-4 text-center text-[#10233F] ${className}`}
@@ -92,14 +113,18 @@ export function SmartImage({
 
   return (
     <div className="relative h-full w-full overflow-hidden">
-      {!loaded && <div className="absolute inset-0 ntrip-skeleton" aria-hidden="true" />}
+      {!loaded && <div className="absolute inset-0 ntrip-skeleton pointer-events-none" aria-hidden="true" />}
       <img
-        src={src}
+        ref={imgRef}
+        src={resolvedSrc}
         alt={alt}
         loading={loading}
         decoding="async"
         referrerPolicy="no-referrer"
-        onLoad={() => setLoaded(true)}
+        onLoad={() => {
+          loadedUrls.add(resolvedSrc);
+          setLoaded(true);
+        }}
         onError={() => {
           setFailed(true);
           recordDiagnosticError({

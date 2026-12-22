@@ -95,7 +95,9 @@ export function SmartCartPage() {
                 <div className="divide-y divide-[#F1F5F9]">
                   {grp.items.map((item) => (
                     <div key={item.id} className="p-4 flex gap-4">
-                      <SmartImage src={item.image} alt={item.title} className="w-24 h-20 rounded-xl object-cover shrink-0 bg-[#F6F8FC]" />
+                      <div className="w-24 h-20 rounded-xl overflow-hidden shrink-0 bg-[#F6F8FC]">
+                        <SmartImage src={item.image} alt={item.title} className="h-full w-full object-cover" />
+                      </div>
                       <div className="flex-1 min-w-0">
                         <div className="text-xs text-[#64748B]">{item.serviceType.replace(/_/g, ' ')} · {item.supplierName}</div>
                         <div className="text-sm font-semibold text-[#172B4D] truncate">{item.title}</div>

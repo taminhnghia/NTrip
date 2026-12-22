@@ -1,0 +1,1377 @@
+
+PROJECT: NTRIP
+
+CURRENT BASELINE: V2.5.0
+
+TARGET VERSION: V3.0.0
+
+MEGA SPRINT 04
+
+UNIFIED TRAVEL & LOCAL LIFESTYLE MARKETPLACE
+
+Repository:
+https://github.com/taminhnghia/NTrip.git
+
+Deployment:
+https://ntrip-virid.vercel.app/
+
+Related independent platform:
+https://github.com/taminhnghia/NTrip-Pro.git
+
+==================================================
+00. MASTER IMPLEMENTATION STRATEGY
+==================================================
+
+Act as Principal Software Architect, Senior Full-stack Developer, TravelTech Product Manager, UX Designer and QA Engineer.
+
+Audit the latest repository before implementing.
+
+Upgrade the existing NTrip application.
+
+Do not rebuild the project.
+
+Do not remove existing working features.
+
+Preserve React, TypeScript, Zustand, Vite and Vercel architecture unless a necessary compatibility fix is documented.
+
+Preserve existing customer data, routes, brand identity and multilingual architecture.
+
+NTrip positioning:
+
+NTrip – Đi đâu, ở đâu, chơi gì.
+
+NTrip – Discover. Stay. Experience.
+
+Transform NTrip into a unified platform for:
+
+- Travel.
+- Accommodation.
+- Coffee.
+- Dining.
+- Mobility.
+- Wellness.
+- Local experiences.
+- Workshops.
+- Attractions.
+- Events.
+- Local shopping.
+- Everyday lifestyle services.
+
+Maintain PUBLIC_DEMO as the default environment.
+
+Keep commercial production disabled.
+
+No mandatory paid APIs.
+
+No mandatory production database.
+
+No real payment collection.
+
+No real commission settlement.
+
+No mandatory external authentication.
+
+No mandatory external AI.
+
+No mandatory NTrip Pro connection.
+
+Do not modify the NTrip Pro repository.
+
+Use existing modules whenever possible.
+
+Do not create duplicate booking engines, carts, wallets, user accounts or supplier databases.
+
+Complete all feasible modules within this implementation sprint.
+
+Maintain:
+
+docs/NTRIP_V30_IMPLEMENTATION_STATUS.md
+
+Use statuses:
+
+PENDING
+IN_PROGRESS
+IMPLEMENTED
+TESTED
+BLOCKED
+PRODUCTION_ONLY
+
+Never report PASS without executing the relevant test.
+
+==================================================
+MODULE 04A
+QUALITY ASSURANCE AND VERCEL STABILITY
+==================================================
+
+01. FIX INCOMPLETE V2.5 E2E TESTS
+
+Inspect:
+
+- e2e/ntrip-v21.smoke.spec.ts
+- e2e/ntrip-v25.journeys.spec.ts
+- playwright.config.ts
+- package.json
+- docs/NTRIP_V25_E2E_REPORT.md
+
+Existing V2.5 journey tests do not fully execute the customer journeys described in their titles.
+
+Replace superficial assertions with actual interactions.
+
+Do not consider header visibility, heading visibility or main visibility sufficient for transactional acceptance.
+
+Implement real tests for:
+
+- Search.
+- Filtering.
+- Service selection.
+- Date selection.
+- Time selection.
+- Quantity selection.
+- Availability validation.
+- Cart.
+- Checkout.
+- Simulated payment.
+- Booking confirmation.
+- Booking history.
+- Cancellation.
+- Refund.
+- Repeat booking.
+- Booking extension.
+- Multi-service orders.
+
+Use deterministic test fixtures.
+
+Use stable accessible selectors.
+
+Avoid unnecessary networkidle dependencies.
+
+Test meaningful UI readiness.
+
+Test invalid and unavailable inventory.
+
+02. BROWSER TEST EXECUTION
+
+Create a GitHub Actions workflow for:
+
+- Dependency installation.
+- TypeScript validation.
+- Unit tests.
+- Translation checks.
+- Playwright Chromium installation.
+- Browser smoke tests.
+- End-to-end tests.
+- Mobile tests.
+- Production build.
+
+Use the actual package manager and authoritative lockfile in the repository.
+
+Keep browser installation outside ordinary Vercel builds.
+
+Upload screenshots, traces and reports when tests fail.
+
+Support BASE_URL for deployed Vercel verification.
+
+Do not report browser tests as passed if Chromium is unavailable.
+
+03. STORAGE AND DATA INTEGRITY
+
+Audit all persisted stores.
+
+Validate:
+
+- Schema migrations.
+- Invalid JSON.
+- Storage quota.
+- Failed persistent writes.
+- Memory fallback.
+- Stale references.
+- Multiple tabs.
+- Expired inventory holds.
+- Deleted services.
+- Old booking formats.
+- Duplicate submissions.
+
+Preserve valid customer data.
+
+Never store real sensitive identity or payment information in demo localStorage.
+
+==================================================
+MODULE 04B
+UNIFIED BOOKING ENGINE
+==================================================
+
+04. CENTRALIZED SERVICE BOOKING CONTRACT
+
+Extend the existing booking architecture.
+
+Support the following service models:
+
+- PRODUCT_ORDER.
+- MENU_ORDER.
+- TABLE_RESERVATION.
+- APPOINTMENT.
+- ROOM_RESERVATION.
+- VEHICLE_RENTAL.
+- TRANSFER.
+- SESSION_BOOKING.
+- TICKET.
+- PACKAGE.
+- SUBSCRIPTION.
+- ADD_ON.
+- PRIVATE_EVENT.
+
+Use shared booking interfaces where appropriate.
+
+Every bookable service must define:
+
+- Organization ID.
+- Provider ID.
+- Venue ID.
+- Branch ID.
+- Service ID.
+- Service variant ID.
+- Resource requirements.
+- Quantity.
+- Capacity.
+- Duration.
+- Pricing rules.
+- Availability rules.
+- Preparation time.
+- Cancellation policy.
+- Confirmation policy.
+- Fulfillment method.
+
+Support booking confirmation modes:
+
+- Instant confirmation.
+- Provider approval required.
+- Request only.
+- Walk-in only.
+
+Do not automatically confirm approval-required bookings.
+
+05. RESOURCE AVAILABILITY ENGINE
+
+Support:
+
+- Rooms.
+- Tables.
+- Seats.
+- Private dining rooms.
+- Spa treatment rooms.
+- Therapists.
+- Technicians.
+- Vehicles.
+- Drivers.
+- Workshop instructors.
+- Equipment.
+- Event spaces.
+- Inventory pools.
+
+A service may require multiple resources simultaneously.
+
+Validate all required resources before confirming.
+
+Use half-open time intervals [start, end).
+
+Support preparation and cleaning buffers.
+
+Support configurable time increments.
+
+Handle bookings crossing midnight.
+
+Use venue-specific time zones.
+
+Use UTC timestamps for future backend contracts.
+
+Support temporary holds and expiration.
+
+Prevent conflicting reservations within the supported demo scope.
+
+Document that client-side demo cannot guarantee atomic availability across devices.
+
+06. FINANCIAL CONSISTENCY
+
+Centralize or reuse existing financial calculations.
+
+Ensure consistent totals across:
+
+- Product detail.
+- Service detail.
+- Cart.
+- Checkout.
+- Master order.
+- Sub-orders.
+- Booking confirmation.
+- Booking history.
+- Refund summary.
+- Trip budget.
+- Affiliate attribution.
+
+Support:
+
+- Deposits.
+- Partial payment.
+- Full payment.
+- Pay at venue.
+- Discounts.
+- Vouchers.
+- Taxes.
+- Service fees.
+- Refundable deposits.
+- Partial refunds.
+- Additional charges.
+
+Use integer VND calculations.
+
+Do not double count deposits or discounts.
+
+Do not trust client-supplied financial values in future production contracts.
+
+==================================================
+MODULE 04C
+MULTI-SERVICE RESERVATION
+==================================================
+
+07. MULTIPLE SERVICES AT ONE VENUE
+
+A venue can provide multiple independently bookable services.
+
+Customers can combine services in one reservation journey.
+
+Example A: Coffee shop
+
+- Reserve a table for four.
+- Select arrival time.
+- Preorder four drinks.
+- Add two cakes.
+- Request a quiet seating area.
+- Add preparation instructions.
+
+Example B: Spa
+
+- Facial treatment: 60 minutes.
+- Hair washing: 45 minutes.
+- Foot massage: 30 minutes.
+- Additional manicure service.
+
+Allow customers to choose:
+
+- Sequential services.
+- Parallel services when appropriate.
+- Preferred staff.
+- Any available staff.
+- Number of guests.
+- Service assignment per guest.
+- Preferred start time.
+- Flexible start time.
+
+Do not allow impossible overlapping services for the same guest.
+
+Validate simultaneous staff, room and equipment availability.
+
+Example C: Hotel
+
+- Accommodation.
+- Airport pickup.
+- Motorbike rental.
+- Breakfast.
+- Spa.
+- Laundry.
+- Room decoration.
+
+Example D: Restaurant
+
+- Reserve table.
+- Reserve private dining room.
+- Select set menu.
+- Preorder individual dishes.
+- Add birthday decoration.
+- Add special requests.
+
+08. MULTI-SERVICE SCHEDULER
+
+Build a reusable scheduling interface.
+
+Display:
+
+- Service sequence.
+- Start time.
+- End time.
+- Service duration.
+- Guest assignment.
+- Required resource.
+- Preparation time.
+- Transition time.
+- Price.
+
+Allow reordering when valid.
+
+Allow replacing unavailable services.
+
+Offer the nearest valid alternative time.
+
+Support scheduling across midnight.
+
+Provide a clear explanation for conflicts.
+
+09. MULTI-SUPPLIER CHECKOUT
+
+Support one master order with multiple supplier sub-orders.
+
+Each sub-order retains its own:
+
+- Supplier.
+- Service details.
+- Availability.
+- Confirmation status.
+- Payment allocation.
+- Cancellation policy.
+- Refund status.
+- Commission attribution.
+
+If one supplier rejects a reservation, preserve valid independent sub-orders.
+
+Clearly explain dependencies between services.
+
+Do not silently cancel unrelated services.
+
+Do not simulate successful real payments.
+
+==================================================
+MODULE 04D
+NTRIP STAY 3.0
+==================================================
+
+10. FLEXIBLE ACCOMMODATION COMPLETION
+
+Audit the existing Flexible Stay implementation against the original NTrip Stay specification.
+
+Support:
+
+- Hourly.
+- Day use.
+- Overnight.
+- Daily.
+- Weekly.
+- Monthly.
+- Staycation.
+- Instant booking.
+- Early check-in.
+- Late check-out.
+- Room extension.
+
+Ensure room availability is shared across all booking modes.
+
+Hourly and daily bookings must not reserve the same room simultaneously.
+
+Respect cleaning and maintenance periods.
+
+11. PROPERTY DETAIL EXPERIENCE
+
+Improve existing property pages.
+
+Include:
+
+- Gallery.
+- Property overview.
+- Room types.
+- Room-specific gallery.
+- Room amenities.
+- Booking modes.
+- Availability timeline.
+- Rate plans.
+- Property services.
+- Affiliated services.
+- Nearby experiences.
+- Policies.
+- Reviews.
+- Map.
+- Mobile sticky booking CTA.
+
+Allow comparing up to four room types.
+
+Do not show unsupported rate plans.
+
+12. SMART STAY CUSTOMER PORTAL
+
+Extend existing booking details.
+
+Support:
+
+- Booking voucher.
+- Check-in instructions.
+- Stay countdown.
+- Add services.
+- Extend stay.
+- Request housekeeping.
+- Request maintenance.
+- Contact property.
+- Check-out request.
+- Repeat booking.
+- Review after completion.
+
+Prepare optional future smart-lock adapter.
+
+Do not include real access codes or unlock physical devices in PUBLIC_DEMO.
+
+==================================================
+MODULE 04E
+SMART VENUE EXPERIENCE
+==================================================
+
+13. INDUSTRY-SPECIFIC STOREFRONTS
+
+Create or improve distinct customer-facing experiences for:
+
+- Hotel.
+- Homestay.
+- Resort.
+- Serviced apartment.
+- Villa.
+- Cafe.
+- Restaurant.
+- Bar.
+- Bakery.
+- Spa.
+- Massage.
+- Hair salon.
+- Nail salon.
+- Barber shop.
+- Wellness center.
+- Yoga studio.
+- Fitness center.
+- Workshop.
+- Cooking class.
+- Art studio.
+- Tour operator.
+- Attraction.
+- Motorbike rental.
+- Car rental.
+- Airport transfer.
+- Coworking.
+- Event venue.
+- Local specialty shop.
+- Laundry.
+- Luggage storage.
+- Photography studio.
+
+Reuse shared venue components.
+
+Do not create a generic identical booking form for every industry.
+
+14. SMART VENUE NAVIGATION
+
+Each venue may expose:
+
+- Overview.
+- Menu.
+- Services.
+- Packages.
+- Reservations.
+- Promotions.
+- Gallery.
+- Reviews.
+- Location.
+- Policies.
+
+Only show relevant sections.
+
+Cafe example:
+
+Overview / Menu / Reserve Table / Workshop / Reviews.
+
+Spa example:
+
+Overview / Treatments / Packages / Staff / Book Appointment / Reviews.
+
+Hotel example:
+
+Overview / Rooms / Services / Dining / Mobility / Experiences / Reviews.
+
+15. SERVICE COMPARISON
+
+Allow comparison of compatible services.
+
+Compare:
+
+- Price.
+- Duration.
+- Location.
+- Availability.
+- Amenities.
+- Cancellation policy.
+- Included services.
+
+Do not compare incompatible pricing units without explanation.
+
+==================================================
+MODULE 04F
+NTRIP TODAY
+==================================================
+
+16. EVERYDAY LOCAL DISCOVERY
+
+Create or enhance a dedicated NTrip Today experience.
+
+Suggested route:
+
+/today
+
+Adapt to the existing localized router.
+
+Purpose:
+
+Help local customers discover useful services every day, not only during travel.
+
+Sections:
+
+- Ăn sáng ở đâu?
+- Cà phê hôm nay.
+- Ăn trưa gần bạn.
+- Nghỉ trưa.
+- Spa thư giãn.
+- Làm gì chiều nay?
+- Ăn tối.
+- Hẹn hò.
+- Hoạt động cuối tuần.
+- Workshop gần bạn.
+- Ưu đãi hôm nay.
+- Địa điểm yêu thích.
+- Đặt lại nhanh.
+
+Use current local time and selected location.
+
+Respect venue opening hours.
+
+Respect actual demo availability.
+
+Do not fabricate scarcity or countdowns.
+
+17. LOCAL EXPERIENCE COLLECTIONS
+
+Create configurable collections:
+
+- Coffee Hopping.
+- Romantic Date.
+- Family Day.
+- Wellness Day.
+- Food Discovery.
+- Workation.
+- Weekend Escape.
+- Rainy Day.
+- Nightlife.
+- Budget Friendly.
+- Premium Experience.
+- Solo Adventure.
+- Friends Gathering.
+- Local Culture.
+
+Collections must link to existing eligible inventory.
+
+Allow saving and sharing collections.
+
+18. SMART DAY PLAN
+
+Generate a one-day plan from local inventory.
+
+Example:
+
+08:00 Coffee.
+10:00 Workshop.
+12:00 Lunch.
+14:00 Spa.
+17:00 Shopping.
+19:00 Dinner.
+
+Validate opening hours and duration.
+
+Allow replacing, removing and reordering activities.
+
+Use configurable travel buffers when live routing is unavailable.
+
+Clearly label estimated expenses.
+
+==================================================
+MODULE 04G
+NTRIP GO
+==================================================
+
+19. MOBILITY EXPERIENCE
+
+Unify customer-facing mobility discovery.
+
+Support:
+
+- Motorbike rental.
+- Scooter rental.
+- Bicycle rental.
+- Electric bicycle rental.
+- Self-drive car rental.
+- Car with driver.
+- Airport transfer.
+- Hotel transfer.
+- Station transfer.
+- Private tour vehicle.
+- Hourly vehicle rental.
+- Daily vehicle rental.
+- Long-term rental.
+
+Reuse the existing mobility engine.
+
+20. VEHICLE BOOKING OPTIONS
+
+Support:
+
+- Pickup location.
+- Drop-off location.
+- Delivery to hotel.
+- Pickup from hotel.
+- Start time.
+- End time.
+- Rental duration.
+- Vehicle type.
+- Passenger capacity.
+- Luggage capacity.
+- Deposit.
+- Delivery fee.
+- Extra helmet.
+- Additional driver where applicable.
+
+Display eligibility and provider requirements.
+
+Validate rental periods.
+
+Do not collect real identity documents in PUBLIC_DEMO.
+
+21. MOBILITY CROSS-SELL
+
+Recommend eligible mobility services when customers book:
+
+- Hotel.
+- Tour.
+- Workshop.
+- Attraction.
+- Airport-related service.
+
+Allow customers to add mobility to their itinerary and unified cart.
+
+Do not invent transport availability or road travel times.
+
+==================================================
+MODULE 04H
+NTRIP PASS AND MEMBERSHIP
+==================================================
+
+22. NTRIP PASS
+
+Prepare reusable package and pass capabilities.
+
+Examples:
+
+- Coffee Explorer Pass.
+- Wellness Pass.
+- Weekend Pass.
+- City Experience Pass.
+- Family Discovery Pass.
+- Workation Pass.
+- Local Dining Pass.
+
+Each pass defines:
+
+- Eligible venues.
+- Eligible services.
+- Usage quantity.
+- Validity period.
+- Activation rules.
+- Redemption rules.
+- Exclusions.
+- Remaining usage.
+- Cancellation policy.
+
+Use existing voucher and membership architecture.
+
+Do not create a duplicate wallet.
+
+Keep all pass purchases simulated.
+
+23. LOYALTY AND REFERRAL
+
+Improve existing:
+
+- Membership tiers.
+- Reward points.
+- Saved places.
+- Repeat customer benefits.
+- Referral codes.
+- Affiliate attribution.
+- Reward history.
+
+Validate points earning and redemption.
+
+Prevent duplicate rewards.
+
+Handle cancellation and refund reversals.
+
+Do not create real financial liabilities in demo mode.
+
+==================================================
+MODULE 04I
+NAVI CONCIERGE 3.0
+==================================================
+
+24. CONTEXTUAL ASSISTANT
+
+Upgrade existing naviConciergeV25 service.
+
+Support customer intents across:
+
+- Stay.
+- Coffee.
+- Dining.
+- Spa.
+- Mobility.
+- Workshop.
+- Tour.
+- Ticket.
+- Shopping.
+- Daily plan.
+- Multi-day trip.
+- Existing booking management.
+
+Support Vietnamese with and without accents.
+
+Preserve context across multiple messages.
+
+Example:
+
+Customer:
+"Cuối tuần này đi Đà Lạt hai người."
+
+Navi:
+Provides eligible accommodation options.
+
+Customer:
+"Thêm xe máy và một workshop cà phê."
+
+Navi:
+Updates the existing trip context.
+
+Customer:
+"Giữ ngân sách dưới 3 triệu."
+
+Navi:
+Recalculates eligible alternatives.
+
+Customer:
+"Thêm spa vào chiều thứ Bảy."
+
+Navi:
+Checks scheduling constraints.
+
+25. STRUCTURED RECOMMENDATIONS
+
+Every recommendation must reference existing data.
+
+Display:
+
+- Service.
+- Venue.
+- Applicable price.
+- Availability.
+- Duration.
+- Recommendation reason.
+- Location.
+- Relevant actions.
+
+Allow:
+
+- View details.
+- Compare.
+- Replace.
+- Save.
+- Add to itinerary.
+- Add to cart.
+- Check availability.
+
+Never submit a booking automatically.
+
+26. OPTIONAL AI ADAPTER
+
+Keep the local rule-based assistant fully functional.
+
+Clearly identify demo assistant limitations.
+
+Prepare optional server-side LLM adapter.
+
+Do not expose API keys in frontend code.
+
+Do not require an external AI provider to build or deploy.
+
+Do not send customer data externally without appropriate authorization.
+
+==================================================
+MODULE 04J
+SMART NOTIFICATIONS
+==================================================
+
+27. CUSTOMER NOTIFICATION CENTER
+
+Reuse existing notification architecture.
+
+Support:
+
+- Booking confirmation.
+- Provider approval.
+- Upcoming reservation.
+- Check-in reminder.
+- Check-out reminder.
+- Vehicle pickup reminder.
+- Spa appointment reminder.
+- Workshop reminder.
+- Order preparation status.
+- Cancellation.
+- Refund.
+- Saved itinerary.
+- Price alert.
+- Expiring voucher.
+- Pass expiration.
+
+Use clearly labeled simulated notifications.
+
+Support:
+
+- Read.
+- Unread.
+- Mark all as read.
+- Delete.
+- Category filtering.
+- Notification preferences.
+
+28. CUSTOMER TIMELINE
+
+Create a unified timeline of upcoming activities.
+
+Examples:
+
+Today:
+10:00 Coffee reservation.
+12:30 Lunch.
+15:00 Spa.
+
+Tomorrow:
+09:00 Vehicle pickup.
+14:00 Hotel check-in.
+
+Link each activity to the correct reservation.
+
+Distinguish confirmed, pending, canceled and completed items.
+
+==================================================
+MODULE 04K
+NTRIP PRO INTEGRATION CONTRACT
+==================================================
+
+29. SHARED DOMAIN CONTRACT
+
+NTrip remains the customer application.
+
+NTrip Pro remains the independent supplier and operational platform.
+
+Prepare compatible contracts for:
+
+- Organization.
+- Provider.
+- Venue.
+- Branch.
+- Service.
+- Service variant.
+- Menu.
+- Menu item.
+- Modifier.
+- Room type.
+- Room unit.
+- Table.
+- Staff.
+- Vehicle.
+- Resource.
+- Availability.
+- Rate plan.
+- Reservation.
+- Master order.
+- Sub-order.
+- Payment status.
+- Refund.
+- Promotion.
+- Voucher.
+- Commission.
+- Settlement.
+
+Use consistent stable identifiers.
+
+Do not modify the NTrip Pro repository.
+
+30. INTEGRATION ADAPTER
+
+Support:
+
+DEMO adapter.
+
+Future API adapter.
+
+Future sandbox integration adapter.
+
+Prepare documented request and response contracts.
+
+Include:
+
+- Schema version.
+- Idempotency key.
+- Correlation ID.
+- Timestamp.
+- Organization ID.
+- Resource version.
+- Error code.
+
+Prepare future events:
+
+- availability.updated
+- reservation.created
+- reservation.accepted
+- reservation.rejected
+- reservation.modified
+- reservation.cancelled
+- payment.confirmed
+- refund.completed
+- service.completed
+
+Do not call nonexistent endpoints.
+
+Keep remote synchronization disabled by default.
+
+==================================================
+MODULE 04L
+MOBILE, PWA AND RELEASE
+==================================================
+
+31. MOBILE BOOKING SHEET COMPLETION
+
+Audit MobileBookingSheet.tsx.
+
+Implement:
+
+- Initial focus.
+- Focus trapping.
+- Focus restoration.
+- Escape handling.
+- Scroll locking.
+- Accessible labels.
+- Translated controls.
+- Minimum 44px primary touch targets.
+- Safe-area support.
+- Virtual keyboard handling.
+
+Reuse for category-specific booking forms.
+
+32. PWA SAFETY
+
+Audit public/sw.js and existing PWA hooks.
+
+Only delete caches owned by NTrip.
+
+Do not delete unrelated origin caches.
+
+Support safe update notification.
+
+Avoid stale application shell problems.
+
+Provide useful offline access to explicitly saved:
+
+- Itineraries.
+- Favorites.
+- Demo vouchers.
+- Previously saved non-sensitive information.
+
+Do not cache checkout, payment or sensitive account data.
+
+Disable availability-dependent confirmation when offline.
+
+33. MULTILINGUAL COMPLETION
+
+Preserve:
+
+Vietnamese.
+English.
+Simplified Chinese.
+Japanese.
+
+Use existing locale identifiers.
+
+Do not introduce duplicate translation namespaces unnecessarily.
+
+Translate all new:
+
+- Navigation.
+- Booking forms.
+- Service categories.
+- Error messages.
+- Notifications.
+- Assistant actions.
+- Policies.
+- Empty states.
+- Accessibility labels.
+
+Validate translation completeness and placeholder parity.
+
+34. DEMO DATA QUALITY
+
+Audit existing demo inventory.
+
+Extend data only where coverage is insufficient.
+
+Ensure realistic relationships between:
+
+- Venues.
+- Branches.
+- Services.
+- Resources.
+- Staff.
+- Menus.
+- Prices.
+- Availability.
+- Promotions.
+- Reviews.
+
+Use fictional or properly authorized demo listings.
+
+Clearly label demo data.
+
+Do not present simulated ratings as verified real customer reviews.
+
+Use dynamic dates.
+
+Do not create duplicate seed entities.
+
+==================================================
+35. REQUIRED CUSTOMER ACCEPTANCE JOURNEYS
+==================================================
+
+JOURNEY 01:
+
+Customer searches for a cafe.
+Reserves a table.
+Preorders customized drinks.
+Confirms a simulated booking.
+Views booking history.
+Repeats the order.
+
+JOURNEY 02:
+
+Customer books facial treatment and hair washing at one spa.
+Selects sequential services.
+Checks staff and room availability.
+Confirms the combined appointment.
+
+JOURNEY 03:
+
+Two customers book different spa services simultaneously.
+Validate guest, staff and room assignments.
+
+JOURNEY 04:
+
+Customer books a restaurant private room.
+Selects set menu.
+Adds birthday decoration.
+Confirms reservation.
+
+JOURNEY 05:
+
+Customer books an hourly room.
+Attempts extension.
+System rejects extension when the next reservation conflicts.
+
+JOURNEY 06:
+
+Customer books hotel, motorbike and workshop.
+Completes one simulated checkout.
+Views all sub-orders.
+
+JOURNEY 07:
+
+Customer cancels one service within a multi-service order.
+Remaining services remain valid.
+Financial totals and refund status are correct.
+
+JOURNEY 08:
+
+Customer uses NTrip Today.
+Builds a one-day local plan.
+Replaces one activity.
+Adds eligible activities to cart.
+
+JOURNEY 09:
+
+Customer uses Navi with multiple messages.
+Updates destination, budget and service preferences.
+Receives valid recommendations.
+
+JOURNEY 10:
+
+Customer attempts duplicate checkout.
+Only one valid master order is created.
+
+JOURNEY 11:
+
+Customer loses network connectivity.
+Saved itinerary remains accessible.
+New inventory-dependent confirmation is blocked.
+
+JOURNEY 12:
+
+Customer changes between all four languages.
+Booking state and structured modifiers remain intact.
+
+JOURNEY 13:
+
+Customer refreshes a localized deep link on Vercel.
+Correct entity loads.
+
+JOURNEY 14:
+
+Customer opens an invalid venue ID.
+Correct not-found state appears.
+No unrelated venue is substituted.
+
+JOURNEY 15:
+
+Customer uses a simulated NTrip Pass.
+Remaining usage is correctly updated.
+Duplicate redemption is prevented.
+
+==================================================
+36. PERFORMANCE AND RELEASE QUALITY
+==================================================
+
+Validate:
+
+- Route-based code splitting.
+- Image loading.
+- Lazy video loading.
+- Search responsiveness.
+- Map fallback.
+- Booking calculation performance.
+- Storage write performance.
+- Mobile memory usage.
+- No unnecessary API requests.
+- No exposed secrets.
+- No unexpected horizontal overflow.
+
+Test viewport widths:
+
+320, 360, 375, 390, 412, 430, 768, 1024, 1280, 1440 and 1920 pixels.
+
+Execute:
+
+npm run lint
+npm run check:i18n
+npm run test:run
+npm run build
+npm run test:smoke
+npm run test:e2e
+npm run test:mobile
+
+Use equivalent existing scripts when appropriate.
+
+Do not invent passing results.
+
+Report blocked tests with exact reasons.
+
+==================================================
+37. DOCUMENTATION
+==================================================
+
+Create or update:
+
+docs/NTRIP_V30_IMPLEMENTATION_STATUS.md
+docs/NTRIP_V30_BOOKING_ENGINE.md
+docs/NTRIP_V30_MULTI_SERVICE.md
+docs/NTRIP_V30_STAY.md
+docs/NTRIP_V30_VENUES.md
+docs/NTRIP_V30_TODAY.md
+docs/NTRIP_V30_GO.md
+docs/NTRIP_V30_PASS.md
+docs/NTRIP_V30_NAVI.md
+docs/NTRIP_V30_NOTIFICATIONS.md
+docs/NTRIP_V30_PWA.md
+docs/NTRIP_V30_E2E_REPORT.md
+docs/NTRIP_V30_VERCEL_RELEASE.md
+docs/NTRIP_V30_KNOWN_ISSUES.md
+docs/NTRIP_PRO_API_CONTRACT.md
+docs/NTRIP_PRODUCTION_ACTIVATION.md
+
+Update README, CHANGELOG, package version and build metadata.
+
+Keep implementation status accurate.
+
+==================================================
+38. FINAL IMPLEMENTATION ORDER
+==================================================
+
+STEP 1:
+Audit the latest source code and identify existing reusable modules.
+
+STEP 2:
+Fix incomplete V2.5 testing and storage weaknesses.
+
+STEP 3:
+Complete unified booking and financial integrity.
+
+STEP 4:
+Implement multi-service scheduling and checkout.
+
+STEP 5:
+Complete flexible accommodation and venue experiences.
+
+STEP 6:
+Implement NTrip Today and improve NTrip Go.
+
+STEP 7:
+Implement NTrip Pass and improve loyalty.
+
+STEP 8:
+Upgrade Navi and customer notifications.
+
+STEP 9:
+Complete NTrip Pro integration contracts.
+
+STEP 10:
+Fix mobile accessibility, PWA and localization.
+
+STEP 11:
+Execute tests and production build.
+
+STEP 12:
+Prepare the Vercel-compatible release and final report.
+
+If execution resources become limited, prioritize:
+
+1. Booking correctness.
+2. Resource availability.
+3. Financial consistency.
+4. Data preservation.
+5. Vercel stability.
+6. Complete customer journeys.
+
+Do not prioritize decorative features over working transactions.
+
+IMPLEMENT NTRIP V3.0 MEGA SPRINT 04 NOW.
+
+KEEP PUBLIC_DEMO FULLY OPERATIONAL.
+
+KEEP COMMERCIAL PRODUCTION DISABLED.
+
+DO NOT MODIFY NTRIP PRO REPOSITORY.
+
+DO NOT RETURN ONLY A PLAN.
+
+IMPLEMENT, TEST AND DOCUMENT THE ACTUAL APPLICATION.
