@@ -89,7 +89,7 @@ export function MultiServicePage() {
   const resourceBlocks = useNTripV35Store((s) => s.resourceBlocks);
   const redeemedPromoCodes = useNTripV35Store((s) => s.redeemedPromoCodes);
   const structuredOrders = useNTripV35Store((s) => s.structuredOrders);
-  const submitStructuredOrder = useNTripV35Store((s) => s.submitStructuredOrder);
+  const submitAuthoritativeOrderV50 = useNTripV35Store((s) => s.submitAuthoritativeOrderV50);
   const issueQuote = useNTripV35Store((s) => s.issueQuote);
   const createHoldForQuote = useNTripV35Store((s) => s.createHoldForQuote);
   const releaseHoldById = useNTripV35Store((s) => s.releaseHoldById);
@@ -280,6 +280,7 @@ export function MultiServicePage() {
     if (activeHoldId) releaseHoldById(activeHoldId);
     const qRes = issueQuote({
       sessionId: draftKey,
+      checkoutIntentId: draftKey,
       items: result.slots.map((slot, idx) => ({
         itemKey: slot.itemId,
         serviceId: items[idx].catalogServiceId,
@@ -331,6 +332,7 @@ export function MultiServicePage() {
     if (!quoteIdToUse || !holdIdToUse) {
       const qRes = issueQuote({
         sessionId: draftKey,
+        checkoutIntentId: draftKey,
         items: result.slots.map((slot, idx) => ({
           itemKey: slot.itemId,
           serviceId: items[idx].catalogServiceId,
@@ -362,8 +364,12 @@ export function MultiServicePage() {
     }
 
     trackAnalyticsEvent({ type: 'checkout_start', destinationSlug, valueVnd: finalPayableTotalVnd });
-    const res = submitStructuredOrder({
+    const res = submitAuthoritativeOrderV50({
       idempotencyKey: draftKey,
+      sessionId: draftKey,
+      checkoutIntentId: draftKey,
+      quoteId: quoteIdToUse,
+      holdId: holdIdToUse,
       customerName: customerName.trim() || 'Guest (Demo)',
       customerEmail: customerEmail.trim() || 'demo@ntrip.local',
       customerPhone: customerPhone.trim() || '0900000000',
@@ -375,16 +381,7 @@ export function MultiServicePage() {
       creatorId: creatorCode.trim() || undefined,
       referralCode: creatorCode.trim() || undefined,
       promoCode: promoEval?.eligible ? promoEval.code : undefined,
-      validationContext: {
-        quoteId: quoteIdToUse,
-        holdId: holdIdToUse,
-        requireQuoteAndHold: true,
-        enforceCatalogCheck: true,
-        enforceFutureDate: true,
-        expectedGuestCount: guestCount,
-        isOffline: !isOnline,
-        enforceGuestNonOverlap: true,
-      },
+      isOffline: !isOnline,
       items: buildStructuredItems(),
     });
     if (!res.ok) {

@@ -32,7 +32,6 @@ import { evaluatePromotion } from '@/services/v40PromotionsService';
 import {
   DEFAULT_HOLD_TTL_MS,
   DEFAULT_QUOTE_TTL_MS,
-  V45_SCHEMA_VERSION,
   allocateDiscountProportionally,
   broadcastInventoryChange,
   checkMaintenanceConflict,
@@ -41,7 +40,22 @@ import {
   migratePersistedV35ToV45,
   validateAuthoritativeQuote,
 } from '@/services/v45OneCoreService';
-import type { CurrencyCode } from '@/types';
+import {
+  V50_SCHEMA_VERSION,
+  allocateTogetherExpenseV50,
+  expireStaleHoldsV50,
+  issueGiftPassV50,
+  redeemGiftPassV50,
+  validateQuoteHoldBindingV50,
+} from '@/services/v50SuperCoreService';
+import type {
+  AuthoritativeSubmitInputV50,
+  DemoCustomerProfileV50,
+  GiftPassKindV50,
+  GiftPassRecordV50,
+  TogetherSplitModeV50,
+} from '@/types/v50';
+import type { CurrencyCode, Locale } from '@/types';
 import type { ResourceBlock, SharedResource } from '@/types/v2';
 import type {
   AuthoritativeBookingStatus,
@@ -210,7 +224,16 @@ export interface NTripV35StoreState {
   savedCatalogIds: string[];
   followedCreatorIds: string[];
   supportRequests: CustomerSupportRequestV40[];
+  giftPasses: GiftPassRecordV50[];
+  demoCustomer: DemoCustomerProfileV50 | null;
+  quoteIntentMap: Record<string, string>;
 
+  submitAuthoritativeOrderV50: (input: AuthoritativeSubmitInputV50) => {
+    ok: boolean;
+    duplicate?: boolean;
+    reason?: string;
+    order?: StructuredMasterOrder;
+  };
   submitStructuredOrder: (input: SubmitStructuredOrderInput) => {
     ok: boolean;
     duplicate?: boolean;
@@ -260,6 +283,7 @@ export interface NTripV35StoreState {
     promoCode?: string;
     creatorId?: string;
     referralCode?: string;
+    checkoutIntentId?: string;
     ttlMs?: number;
     nowMs?: number;
   }) => { ok: boolean; reason?: string; quote?: AuthoritativeQuoteRecordV45 };
@@ -269,12 +293,44 @@ export interface NTripV35StoreState {
     nowMs?: number;
   }) => { ok: boolean; reason?: string; hold?: AuthoritativeHoldRecordV45 };
   releaseHoldById: (holdId: string) => boolean;
+  expireStaleHolds: (nowMs?: number) => string[];
   replaceHoldForQuote: (input: {
     oldHoldId: string;
     newQuoteId: string;
     ttlMs?: number;
     nowMs?: number;
   }) => { ok: boolean; reason?: string; hold?: AuthoritativeHoldRecordV45 };
+  issueGiftPass: (input: {
+    kind: GiftPassKindV50;
+    title: Record<Locale, string>;
+    recipientName: string;
+    senderName: string;
+    message: string;
+    scheduledDateIso: string;
+    validUntilIso: string;
+    eligibleCategories: CatalogServiceCategoryV40[];
+    totalEntitlement: number;
+    faceValueVnd: number;
+    nowMs?: number;
+  }) => GiftPassRecordV50;
+  redeemGiftPass: (input: {
+    giftPassId: string;
+    idempotencyKey: string;
+    category?: CatalogServiceCategoryV40;
+    serviceId?: string;
+    nowMs?: number;
+  }) => { ok: boolean; reason?: string; pass?: GiftPassRecordV50 };
+  addGroupExpenseSplitV50: (input: {
+    groupId: string;
+    title: string;
+    paidByParticipantId: string;
+    totalAmountVnd: number;
+    mode: TogetherSplitModeV50;
+    percentagesBps?: Record<string, number>;
+    customAmountsVnd?: Record<string, number>;
+  }) => { ok: boolean; reason?: string };
+  signInDemoCustomer: (name?: string, email?: string) => DemoCustomerProfileV50;
+  signOutDemoCustomer: () => void;
   createReferralLink: (input: {
     sourcePartnerId: string;
     sourcePartnerName: string;
@@ -395,7 +451,7 @@ function mapPartnerCategoryToCatalog(cat: PartnerCategoryV35): CatalogServiceCat
 export const useNTripV35Store = create<NTripV35StoreState>()(
   persist(
     (set, get) => ({
-      schemaVersion: V45_SCHEMA_VERSION,
+      schemaVersion: V50_SCHEMA_VERSION,
       resourceInventory: buildInitialResources(),
       resourceBlocks: [],
       maintenanceBlocks: [],
@@ -427,6 +483,61 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
       savedCatalogIds: [],
       followedCreatorIds: [],
       supportRequests: [],
+      giftPasses: [],
+      demoCustomer: null,
+      quoteIntentMap: {},
+
+      submitAuthoritativeOrderV50: (input) => {
+        const state = get();
+        const nowMs = input.nowMs ?? Date.now();
+        if (input.isOffline) return { ok: false, reason: 'OFFLINE_CONFIRMATION_BLOCKED' };
+        const existing = state.structuredOrders.find((o) => o.idempotencyKey === input.idempotencyKey.trim());
+        if (existing) return { ok: true, duplicate: true, order: existing };
+
+        const quote = state.quotes.find((q) => q.quoteId === input.quoteId);
+        const hold = input.holdId ? state.holds.find((h) => h.holdId === input.holdId) : undefined;
+        const bindCheck = validateQuoteHoldBindingV50({
+          sessionId: input.sessionId,
+          checkoutIntentId: input.checkoutIntentId,
+          quoteIntentId: state.quoteIntentMap[input.quoteId],
+          guestCount: input.guestCount,
+          items: input.items,
+          promoCode: input.promoCode,
+          quote,
+          hold,
+          catalog: state.unifiedCatalog,
+          nowMs,
+        });
+        if (!bindCheck.ok) return { ok: false, reason: bindCheck.reason };
+
+        return get().submitStructuredOrder({
+          idempotencyKey: input.idempotencyKey,
+          customerName: input.customerName,
+          customerEmail: input.customerEmail,
+          customerPhone: input.customerPhone,
+          displayCurrency: input.displayCurrency,
+          destinationSlug: input.destinationSlug,
+          bookingDateIso: input.bookingDateIso,
+          paymentMode: input.paymentMode,
+          depositCollectedVnd: input.depositCollectedVnd,
+          promoCode: input.promoCode,
+          guestCount: input.guestCount,
+          creatorId: input.creatorId,
+          referralCode: input.referralCode,
+          items: input.items,
+          validationContext: {
+            requireQuoteAndHold: true,
+            quoteId: input.quoteId,
+            holdId: input.holdId,
+            enforceCatalogCheck: true,
+            enforceGuestNonOverlap: true,
+            expectedGuestCount: input.guestCount,
+            expectedSubtotalVnd: quote?.finalPayableVnd,
+            isOffline: input.isOffline,
+            nowMs,
+          },
+        });
+      },
 
       submitStructuredOrder: (input) => {
         const state = get();
@@ -1390,7 +1501,12 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
           ttlMs: input.ttlMs ?? DEFAULT_QUOTE_TTL_MS,
         });
         if (!res.ok || !res.quote) return { ok: false, reason: res.reason };
-        set({ quotes: [res.quote, ...state.quotes].slice(0, 100) });
+        set({
+          quotes: [res.quote, ...state.quotes].slice(0, 100),
+          quoteIntentMap: input.checkoutIntentId
+            ? { ...state.quoteIntentMap, [res.quote.quoteId]: input.checkoutIntentId }
+            : state.quoteIntentMap,
+        });
         return { ok: true, quote: res.quote };
       },
 
@@ -1429,10 +1545,112 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
         return true;
       },
 
-      replaceHoldForQuote: ({ oldHoldId, newQuoteId, ttlMs, nowMs }) => {
-        get().releaseHoldById(oldHoldId);
-        return get().createHoldForQuote({ quoteId: newQuoteId, ttlMs, nowMs });
+      expireStaleHolds: (nowMs) => {
+        const state = get();
+        const res = expireStaleHoldsV50({
+          holds: state.holds,
+          blocks: state.resourceBlocks,
+          nowMs,
+        });
+        if (res.expiredHoldIds.length > 0) {
+          set({ holds: res.holds, resourceBlocks: res.blocks });
+          broadcastInventoryChange('batch', 'HOLDS_EXPIRED');
+        }
+        return res.expiredHoldIds;
       },
+
+      // Strictly atomic replacement: verify replacement hold succeeds BEFORE releasing old hold!
+      replaceHoldForQuote: ({ oldHoldId, newQuoteId, ttlMs, nowMs }) => {
+        const state = get();
+        const newQuote = state.quotes.find((q) => q.quoteId === newQuoteId);
+        if (!newQuote) return { ok: false, reason: 'MISSING_QUOTE' };
+        const resourcesById: Record<string, SharedResource> = {};
+        for (const r of state.resourceInventory) resourcesById[r.id] = r;
+        const blocksWithoutOld = state.resourceBlocks.filter((b) => b.refId !== oldHoldId);
+        const holdRes = createAuthoritativeHold({
+          quote: newQuote,
+          resourcesById,
+          existingBlocks: blocksWithoutOld,
+          maintenanceBlocks: state.maintenanceBlocks,
+          ttlMs: ttlMs ?? DEFAULT_HOLD_TTL_MS,
+          nowMs,
+        });
+        if (!holdRes.ok || !holdRes.hold) {
+          // Old hold remains untouched!
+          return { ok: false, reason: holdRes.reason };
+        }
+        set({
+          holds: [
+            holdRes.hold,
+            ...state.holds.map((h) => (h.holdId === oldHoldId ? { ...h, status: 'REPLACED' as const } : h)),
+          ].slice(0, 100),
+          resourceBlocks: [...(holdRes.newBlocks ?? []), ...blocksWithoutOld],
+        });
+        broadcastInventoryChange(newQuoteId, 'HOLD_REPLACED');
+        return { ok: true, hold: holdRes.hold };
+      },
+
+      issueGiftPass: (input) => {
+        const pass = issueGiftPassV50(input);
+        set((s) => ({ giftPasses: [pass, ...s.giftPasses].slice(0, 50) }));
+        return pass;
+      },
+
+      redeemGiftPass: ({ giftPassId, idempotencyKey, category, serviceId, nowMs }) => {
+        const state = get();
+        const target = state.giftPasses.find((g) => g.giftPassId === giftPassId);
+        if (!target) return { ok: false, reason: 'GIFT_PASS_NOT_FOUND' };
+        const res = redeemGiftPassV50({ pass: target, idempotencyKey, category, serviceId, nowMs });
+        if (!res.ok || !res.updated) return { ok: false, reason: res.reason };
+        set({
+          giftPasses: state.giftPasses.map((g) => (g.giftPassId === giftPassId ? res.updated! : g)),
+        });
+        return { ok: true, pass: res.updated };
+      },
+
+      addGroupExpenseSplitV50: ({ groupId, title, paidByParticipantId, totalAmountVnd, mode, percentagesBps, customAmountsVnd }) => {
+        const state = get();
+        const trip = state.groupTrips.find((g) => g.groupId === groupId);
+        if (!trip) return { ok: false, reason: 'GROUP_NOT_FOUND' };
+        const allocRes = allocateTogetherExpenseV50({
+          participantIds: trip.participants.map((p) => p.participantId),
+          totalAmountVnd,
+          mode,
+          percentagesBps,
+          customAmountsVnd,
+        });
+        if (!allocRes.ok) return { ok: false, reason: allocRes.reason };
+        const expense: GroupExpenseV35 = {
+          expenseId: `exp-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+          title: title.trim() || 'Shared expense',
+          paidByParticipantId,
+          totalAmountVnd: Math.round(totalAmountVnd),
+          splitMode: mode === 'equal' ? 'equal' : 'custom',
+          allocations: allocRes.allocations,
+          createdAtIso: new Date().toISOString(),
+        };
+        set({
+          groupTrips: state.groupTrips.map((g) =>
+            g.groupId === groupId ? { ...g, expenses: [expense, ...g.expenses] } : g
+          ),
+        });
+        return { ok: true };
+      },
+
+      signInDemoCustomer: (name = 'Minh Nguyen (Demo)', email = 'demo@ntrip.local') => {
+        const profile: DemoCustomerProfileV50 = {
+          customerId: 'cust-demo-v5',
+          displayName: name,
+          email,
+          phone: '0900000001',
+          signedInAtIso: new Date().toISOString(),
+          isDemoSynthetic: true,
+        };
+        set({ demoCustomer: profile });
+        return profile;
+      },
+
+      signOutDemoCustomer: () => set({ demoCustomer: null }),
 
       createReferralLink: (input) => {
         const code = `NT-${input.sourcePartnerId.slice(-4).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
@@ -1712,7 +1930,7 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
 
       resetV35: () =>
         set({
-          schemaVersion: V45_SCHEMA_VERSION,
+          schemaVersion: V50_SCHEMA_VERSION,
           resourceInventory: buildInitialResources(),
           resourceBlocks: [],
           maintenanceBlocks: [],
@@ -1744,12 +1962,30 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
           savedCatalogIds: [],
           followedCreatorIds: [],
           supportRequests: [],
+          giftPasses: [],
+          demoCustomer: null,
+          quoteIntentMap: {},
         }),
     }),
     {
       name: V35_PERSIST_KEY,
-      version: V45_SCHEMA_VERSION,
-      migrate: (persisted) => migratePersistedV35ToV45(persisted as Record<string, unknown>),
+      version: V50_SCHEMA_VERSION,
+      migrate: (persisted) => {
+        const upgraded = migratePersistedV35ToV45(persisted as Record<string, unknown>);
+        return {
+          ...upgraded,
+          schemaVersion: V50_SCHEMA_VERSION,
+          giftPasses: Array.isArray((upgraded as Record<string, unknown>).giftPasses)
+            ? (upgraded as Record<string, unknown>).giftPasses
+            : [],
+          demoCustomer: (upgraded as Record<string, unknown>).demoCustomer ?? null,
+          quoteIntentMap:
+            (upgraded as Record<string, unknown>).quoteIntentMap &&
+            typeof (upgraded as Record<string, unknown>).quoteIntentMap === 'object'
+              ? (upgraded as Record<string, unknown>).quoteIntentMap
+              : {},
+        };
+      },
       storage: createJSONStorage(() => safeStorage),
     }
   )

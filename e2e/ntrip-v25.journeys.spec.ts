@@ -18,7 +18,7 @@ test.describe('NTrip V4.0 Interactive Journeys', () => {
     const naturalWidth = await firstHero.evaluate((el: HTMLImageElement) => el.naturalWidth);
     expect(naturalWidth).toBeGreaterThan(0);
 
-    await expect(page.locator('footer')).toContainText('NTrip v4.5.0');
+    await expect(page.locator('footer')).toContainText('NTrip v5.0.0');
     expect(errors).toEqual([]);
   });
 

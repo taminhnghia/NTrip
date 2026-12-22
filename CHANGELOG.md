@@ -1,5 +1,14 @@
 # CHANGELOG — NTrip
 
+## v5.0.0 — Mega Sprint 08: Super Experience Platform & Cloud-Ready Architecture (2026-12-22)
+### Added & Fixed
+- **Authoritative Checkout & Atomic Hold Replacement (`src/stores/useNTripV35Store.ts`, `src/services/v50SuperCoreService.ts`)**: Introduced `submitAuthoritativeOrderV50` (removing the optional `requireQuoteAndHold` bypass flag), strict `validateQuoteHoldBindingV50` (session, intentId, guestCount, guestIndex, full mandatory resource groups, catalog revision), and strictly atomic `replaceHoldForQuote` (validates replacement before releasing old hold). Bumped schema to `V50_SCHEMA_VERSION = 3`.
+- **Exact `BigInt` Pricing & Expense Splitting**: `calculateAuthoritativePricingV50` rejects `NaN`/negative/fractional/unsafe inputs and uses exact `BigInt` allocation across discounts and Together group splits (`equal`/`percent`/`custom`).
+- **Stay 3.0, Move 3.0 & Multi-Guest Scheduling**: Added 24-hour visual timeline (`StayTimeline24h.tsx`), configurable day-use/calendar-aware `multi_month` clamping, route-specific mobility durations (40m/35m/55m), dual pickup/return operating hours, and 2-leg round-trip splitting.
+- **Super Experience Hub (`/:locale/v5`) & Gift/Experience Pass (`/:locale/pass`)**: Added 21 industry storefronts (`IndustryStorefrontView.tsx`), configurable menu modifiers, 12 smart package templates, 11 discovery modes, Navi 5.0 3-tier local plans (`local_rule_based`, `autoPurchased: false`), Gift & Experience Pass issue/redeem UI, and V5.0 Financial Control Tower header on `/:locale/admin`.
+- **Cloud-Ready Contracts (`src/services/v50CloudContracts.ts`)**: Defined 13 disabled server adapters (`realEnabled: false`), `UNCONFIGURED_NAVI_AI_ADAPTER_V50`, 13 `/api/v5/*` API contracts, and 22 independent `ntrip_*` PostgreSQL tables.
+- **i18n, PWA, Tests & Docs**: Added `v50.*` keys across `vi`/`en`/`zh`/`ja`, bumped version to `5.0.0` and SW cache to `ntrip-static-v500`, deleted temporary prompt asset in `public/assets/aistudio/`, added `src/tests/ntripV50.test.ts` (40 tests), `e2e/ntrip-v50.journeys.spec.ts` (25 journeys; local Chromium `BLOCKED`, configured in CI), and `docs/NTRIP_V50_*.md`.
+
 ## v4.5.0 — Mega Sprint 07: One NTrip — Unified Commerce, Intelligence & Local Network (2026-12-22)
 ### Added & Fixed
 - **P0 Audit Fixes & Hygiene (`public/assets/aistudio/`, `useNTripV35Store.ts`, `MultiServicePage.tsx`)**: Removed unreferenced prompt text file; fixed `branchId`, `cancellationPolicy`, consistent `guestCount`, strict integer `quantity`/`guestIndex`, mandatory resource enforcement, and `catalogRevision` staleness checks.

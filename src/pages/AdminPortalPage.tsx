@@ -113,7 +113,7 @@ export function AdminPortalPage() {
         <div className="space-y-2">
           <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#0066FF]">
             <ShieldCheck className="h-4 w-4" />
-            PUBLIC_DEMO · V4.5 Control Tower
+            PUBLIC_DEMO · V5.0 Financial Control Tower
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-[#10233F] tracking-tight">{t('v35.adminTitle')}</h1>
           <p className="text-sm text-[#64748B] max-w-2xl">{t('v35.adminSubtitle')}</p>

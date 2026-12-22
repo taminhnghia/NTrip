@@ -16,3 +16,6 @@ Before enabling commercial production:
 2. Connect verified payment gateway webhooks and idempotent refund execution.
 3. Enable real authentication and RBAC for Customer, Partner, and Admin portals.
 4. Keep NTrip completely independent from NTrip Pro unless an opt-in integration contract is approved.
+5. Provision the 22 independent `ntrip_*` PostgreSQL tables (`docs/NTRIP_V50_DATABASE_DESIGN.md`) and implement the 13 `/api/v5/*` endpoints (`docs/NTRIP_V50_API_CONTRACTS.md`) behind the `CloudRepositorySetV50` interface.
+6. Replace all 13 `UNCONFIGURED_SERVER_ADAPTERS_V50` entries and `UNCONFIGURED_NAVI_AI_ADAPTER_V50` only after server-side secrets, rate limiting, and audit verification are complete.
+

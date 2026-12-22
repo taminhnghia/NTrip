@@ -1,4 +1,4 @@
-# NTrip v4.5.0 (Public Demo)
+# NTrip v5.0.0 (Public Demo)
 
 Smart short-term travel discovery, local network, and unified multi-service booking web application. **See it. Love it. Go.**
 
@@ -7,9 +7,9 @@ Smart short-term travel discovery, local network, and unified multi-service book
 - `npm install` / `npm ci` — clean dependency install (no `--force` or `--legacy-peer-deps` required).
 - `npm run dev` — start local Vite dev server on port 3000.
 - `npm run lint` — TypeScript check (`tsc --noEmit`).
-- `npm run test:run` — run all automated unit/regression suites including `ntripV40.test.ts` (30 tests) and `ntripV45.test.ts` (50 tests).
+- `npm run test:run` — run all automated unit/regression suites including `ntripV40.test.ts` (30 tests), `ntripV45.test.ts` (50 tests), and `ntripV50.test.ts` (40 tests).
 - `npm run check:i18n` — verify translation key parity, zero empty values, and `{placeholder}` parity across `vi`, `en`, `zh`, and `ja`.
-- `npm run build` — production Vite build (emits `dist/build-meta.json` with `version: "4.5.0"`).
+- `npm run build` — production Vite build (emits `dist/build-meta.json` with `version: "5.0.0"`).
 - `npm run test:smoke` / `npm run test:e2e` — Playwright browser suites (requires `npx playwright install chromium` first; configured in CI).
 
 ## Key Capabilities (v1.3.0 & Customer Marketplace)

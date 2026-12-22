@@ -8,15 +8,22 @@ import {
 import { useI18n } from '@/hooks/useI18n';
 import { useCurrency } from '@/hooks/useCurrency';
 import { useNTripStore } from '@/stores/useNTripStore';
+import { Gift } from 'lucide-react';
+import { useNTripV35Store } from '@/stores/useNTripV35Store';
 import type { NTripPassPurchase } from '@/types/v3';
 
 export function PassPage() {
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const { format: fmt } = useCurrency();
   const showToast = useNTripStore((s) => s.showToast);
+  const giftPasses = useNTripV35Store((s) => s.giftPasses);
+  const issueGiftPass = useNTripV35Store((s) => s.issueGiftPass);
+  const redeemGiftPass = useNTripV35Store((s) => s.redeemGiftPass);
 
   const [purchases, setPurchases] = useState<NTripPassPurchase[]>([]);
   const [lastKeyByPurchase, setLastKeyByPurchase] = useState<Record<string, string>>({});
+  const [giftRecipient, setGiftRecipient] = useState('');
+  const [giftMessage, setGiftMessage] = useState('');
 
   const handleBuyDemo = (passId: string) => {
     const def = DEMO_NTRIP_PASSES.find((p) => p.id === passId);
@@ -165,6 +172,84 @@ export function PassPage() {
             </article>
           );
         })}
+      </section>
+
+      {/* V5.0 Gift & Experience Pass (Demo, no stored-value liability) */}
+      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-lg font-bold text-[#10233F] flex items-center gap-2">
+            <Gift className="h-5 w-5 text-[#0066FF]" />
+            {t('v50.giftTitle')}
+          </h2>
+          <span className="text-[11px] text-[#64748B]">{t('v50.giftDemoNote')}</span>
+        </div>
+        <div className="flex flex-wrap gap-2 text-xs">
+          <input
+            value={giftRecipient}
+            onChange={(e) => setGiftRecipient(e.target.value)}
+            placeholder={t('v50.giftRecipientPlaceholder')}
+            className="flex-1 min-w-[160px] rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2"
+          />
+          <input
+            value={giftMessage}
+            onChange={(e) => setGiftMessage(e.target.value)}
+            placeholder={t('v50.giftMessagePlaceholder')}
+            className="flex-1 min-w-[200px] rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              const nowIso = new Date().toISOString().slice(0, 10);
+              const exp = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
+              issueGiftPass({
+                kind: 'experience_gift',
+                title: { vi: 'Quà trải nghiệm NTrip', en: 'NTrip Experience Gift', zh: 'NTrip体验礼券', ja: 'NTrip体験ギフト' },
+                recipientName: giftRecipient || 'Guest',
+                senderName: 'NTrip Demo',
+                message: giftMessage || 'Enjoy!',
+                scheduledDateIso: nowIso,
+                validUntilIso: exp,
+                eligibleCategories: ['cafe', 'spa', 'workshop'],
+                totalEntitlement: 2,
+                faceValueVnd: 500_000,
+              });
+              setGiftRecipient('');
+              setGiftMessage('');
+              showToast(t('v50.giftIssuedToast'));
+            }}
+            className="rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white px-4 py-2 font-semibold"
+          >
+            {t('v50.giftIssueBtn')}
+          </button>
+        </div>
+        {giftPasses.length > 0 && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+            {giftPasses.map((gp) => (
+              <div key={gp.giftPassId} className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 flex items-center justify-between gap-2">
+                <div>
+                  <div className="font-bold text-[#10233F]">{gp.title[locale]} · {gp.recipientName}</div>
+                  <div className="text-[11px] font-mono text-[#0066FF]">{gp.code}</div>
+                  <div className="text-[11px] text-[#64748B] tabular-nums">
+                    {gp.remainingEntitlement}/{gp.totalEntitlement} · {gp.validUntilIso}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const r = redeemGiftPass({
+                      giftPassId: gp.giftPassId,
+                      idempotencyKey: `gp-rdm-${gp.giftPassId}-${Date.now()}`,
+                    });
+                    showToast(r.ok ? t('v50.giftRedeemedToast') : (r.reason || 'FAILED'));
+                  }}
+                  className="rounded-lg bg-[#10233F] text-white px-3 py-1.5 font-semibold shrink-0"
+                >
+                  {t('v50.giftRedeemBtn')}
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
       </section>
     </div>
   );

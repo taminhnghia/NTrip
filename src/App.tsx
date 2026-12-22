@@ -136,6 +136,9 @@ const ExperienceCenterPage = lazy(() => import('@/pages/ExperienceCenterPage').t
 // V4.5 lazy-loaded route modules
 const PersonalDayPage = lazy(() => import('@/pages/PersonalDayPage').then((m) => ({ default: m.PersonalDayPage })));
 
+// V5.0 lazy-loaded route modules
+const SuperPlatformV5Page = lazy(() => import('@/pages/SuperPlatformV5Page').then((m) => ({ default: m.SuperPlatformV5Page })));
+
 function LocaleShell() {
   const { locale } = useParams<{ locale: string }>();
   const location = useLocation();
@@ -166,6 +169,7 @@ function LocaleShell() {
           <Route path="concierge" element={<LocalConciergePage />} />
           <Route path="discover" element={<DiscoverV4Page />} />
           <Route path="personal-day" element={<PersonalDayPage />} />
+          <Route path="v5" element={<SuperPlatformV5Page />} />
           <Route path="center" element={<ExperienceCenterPage />} />
           <Route path="admin" element={<AdminPortalPage />} />
           <Route path="stays" element={<StaysPage />} />
