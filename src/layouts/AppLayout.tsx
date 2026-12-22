@@ -24,6 +24,7 @@ import { useNTripStore } from '@/stores/useNTripStore';
 import { useMarketplaceStore } from '@/stores/useMarketplaceStore';
 import { useFlexibleStayStore } from '@/stores/useFlexibleStayStore';
 import { useNTripV2Store } from '@/stores/useNTripV2Store';
+import { useNTripV35Store } from '@/stores/useNTripV35Store';
 import { useOnlineStatus, usePWAInstall, usePWAUpdate } from '@/hooks/usePWA';
 import { NTripLogo } from '@/components/common/NTripLogo';
 
@@ -42,6 +43,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const resetFlexibleStay = useFlexibleStayStore((s) => s.resetFlexibleStay);
   const v2Notifications = useNTripV2Store((s) => s.v2Notifications);
   const resetV2 = useNTripV2Store((s) => s.resetV2);
+  const resetV35 = useNTripV35Store((s) => s.resetV35);
   const isOnline = useOnlineStatus();
   const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
   const { updateAvailable, applyUpdate } = usePWAUpdate();
@@ -62,12 +64,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
       resetMarketplace();
       resetFlexibleStay();
       resetV2();
+      resetV35();
       showToast('Đã làm mới đặt chỗ và đơn hàng trải nghiệm.');
     } else {
       resetAllDemoData();
       resetMarketplace();
       resetFlexibleStay();
       resetV2();
+      resetV35();
       showToast(t('common.resetConfirmed'));
     }
     setShowResetModal(false);
@@ -367,8 +371,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   <li><Link to={lp('/directory')} className="hover:text-white">{t('v21.directoryLabel')}</Link></li>
                   <li><Link to={lp('/today')} className="hover:text-white">NTrip Today</Link></li>
                   <li><Link to={lp('/pass')} className="hover:text-white">NTrip Pass</Link></li>
-                  <li><Link to={lp('/multi-service')} className="hover:text-white">Đặt đa dịch vụ</Link></li>
-                  <li><Link to={lp('/timeline')} className="hover:text-white">Dòng thời gian</Link></li>
+                  <li><Link to={lp('/multi-service')} className="hover:text-white">{t('v35.footerMultiService')}</Link></li>
+                  <li><Link to={lp('/timeline')} className="hover:text-white">{t('v35.footerTimeline')}</Link></li>
+                  <li><Link to={lp('/concierge')} className="hover:text-white">{t('v35.adminFooterLabel')}</Link></li>
+                  <li><Link to={lp('/admin')} className="hover:text-white">{t('v35.adminNavLabel')}</Link></li>
                   <li><Link to={lp('/partner')} className="hover:text-white">{t('nav.partner')}</Link></li>
                   <li><Link to={lp('/mobility')} className="hover:text-white">{t('v21.mobilityLabel')}</Link></li>
                   <li><Link to={lp('/local')} className="hover:text-white">{t('v21.localLabel')}</Link></li>

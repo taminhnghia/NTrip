@@ -47,10 +47,11 @@ const rootDir = path.resolve(process.cwd());
 
 console.log('\nNTrip V3.0.0 Test Suite');
 
-test('01. version 3.0.0 parity and PUBLIC_DEMO keeps all real flags false', () => {
+test('01. version >= 3.0.0 parity and PUBLIC_DEMO keeps all real flags false', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8')) as { version: string };
-  assert.equal(pkg.version, '3.0.0');
-  assert.equal(APP_CONFIG.version, '3.0.0');
+  assert.equal(APP_CONFIG.version, pkg.version);
+  const [maj, min] = pkg.version.split('.').map(Number);
+  assert.ok(maj > 3 || (maj === 3 && min >= 0), `Expected version >= 3.0.0, got ${pkg.version}`);
   assert.equal(APP_CONFIG.mode, 'PUBLIC_DEMO');
   const realFlags = Object.entries(CAPABILITY_FLAGS).filter(([k]) => k.startsWith('ENABLE_REAL_'));
   assert.ok(realFlags.length >= 9);
@@ -63,7 +64,7 @@ test('02. resolveConfirmationStatus never auto-confirms PROVIDER_APPROVAL or REQ
   assert.equal(resolveConfirmationStatus('INSTANT'), 'CONFIRMED');
   assert.equal(resolveConfirmationStatus('PROVIDER_APPROVAL'), 'PENDING_APPROVAL');
   assert.equal(resolveConfirmationStatus('REQUEST_ONLY'), 'REQUESTED');
-  assert.equal(resolveConfirmationStatus('WALK_IN_ONLY'), 'REQUESTED');
+  assert.throws(() => resolveConfirmationStatus('WALK_IN_ONLY'), /WALK_IN_ONLY_NO_ADVANCE_BOOKING/);
 });
 
 test('03. validateMultiResourceBooking blocks overlapping room+staff with half-open intervals', () => {
@@ -133,7 +134,7 @@ test('04. computeUnifiedFinancials uses integer VND without double-counting depo
   assert.equal(res.payableNowVnd, 300000);
   assert.equal(res.payableLaterVnd, 662500);
   assert.equal(res.grandCashOutflowNowVnd, 700000);
-  assert.equal(res.netRetainedVnd, 862500);
+  assert.equal(res.netRetainedVnd, 200000);
   for (const val of Object.values(res)) {
     assert.ok(Number.isInteger(val), `Expected integer VND value, got ${val}`);
   }
@@ -233,7 +234,7 @@ test('11. NTrip Pro contract defines schema 3.0.0, 26 entities, 9 events, and ke
 
 test('12. sw.js scopes cache cleanup strictly to ntrip-* and all /public/images assets exist', () => {
   const sw = fs.readFileSync(path.join(rootDir, 'public/sw.js'), 'utf8');
-  assert.ok(sw.includes("ntrip-static-v300"));
+  assert.match(sw, /ntrip-static-v\d+/);
   assert.ok(sw.includes("k.startsWith('ntrip-')"));
   assert.ok(sw.includes('/checkout'));
   assert.ok(sw.includes('/my-food-orders'));

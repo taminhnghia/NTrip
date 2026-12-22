@@ -1,30 +1,91 @@
-import { useState } from 'react';
-import { CheckCircle2, Shield } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Building2, CheckCircle2, ClipboardList, Shield } from 'lucide-react';
 import type { PropertyCategory } from '@/types';
+import type { PartnerCategoryV35, PartnerRoleV35 } from '@/types/v35';
 import { APP_CONFIG } from '@/config/appConfig';
 import { DESTINATIONS } from '@/data/destinations';
 import { useI18n } from '@/hooks/useI18n';
+import { useCurrency } from '@/hooks/useCurrency';
 import { useNTripStore } from '@/stores/useNTripStore';
+import { useNTripV35Store } from '@/stores/useNTripV35Store';
+
+const PARTNER_CATEGORIES: PartnerCategoryV35[] = [
+  'accommodation',
+  'cafe',
+  'restaurant',
+  'spa',
+  'salon',
+  'mobility',
+  'tour',
+  'workshop',
+  'attraction',
+  'event',
+  'retail',
+  'other',
+];
+
+const PARTNER_ROLES: PartnerRoleV35[] = ['Owner', 'Manager', 'Reception', 'Staff', 'Finance'];
 
 export function PartnerPage() {
   const { locale, t } = useI18n();
+  const { format: fmt } = useCurrency();
   const addPartnerApplication = useNTripStore((s) => s.addPartnerApplication);
   const applications = useNTripStore((s) => s.partnerApplications);
+  const showToast = useNTripStore((s) => s.showToast);
 
+  const demoPartners = useNTripV35Store((s) => s.demoPartners);
+  const registerDemoPartner = useNTripV35Store((s) => s.registerDemoPartner);
+  const structuredOrders = useNTripV35Store((s) => s.structuredOrders);
+  const providerAcceptSubOrder = useNTripV35Store((s) => s.providerAcceptSubOrder);
+  const providerRejectSubOrder = useNTripV35Store((s) => s.providerRejectSubOrder);
+  const completeSubOrder = useNTripV35Store((s) => s.completeSubOrder);
+
+  const [activeTab, setActiveTab] = useState<'onboarding' | 'portal'>('onboarding');
+  const [role, setRole] = useState<PartnerRoleV35>('Owner');
+
+  // Existing onboarding state
   const [businessName, setBusinessName] = useState('');
   const [contactPerson, setContactPerson] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [propertyType, setPropertyType] = useState<PropertyCategory>('homestay');
-  const [destination, setDestination] = useState(DESTINATIONS[3]?.name.vi || 'Đà Lạt');
+  const [partnerCategory, setPartnerCategory] = useState<PartnerCategoryV35>('accommodation');
+  const [branchName, setBranchName] = useState('');
+  const [openingHours, setOpeningHours] = useState('08:00–22:00');
+  const [serviceTitle, setServiceTitle] = useState('Standard Demo Service');
+  const [servicePriceVnd, setServicePriceVnd] = useState(250000);
+  const [serviceDurationMinutes, setServiceDurationMinutes] = useState(60);
+  const [destination, setDestination] = useState(DESTINATIONS[3]?.slug || 'da-lat');
   const [roomCount, setRoomCount] = useState(6);
   const [expectedOpeningDate, setExpectedOpeningDate] = useState('2027-01-15');
   const [existingSoftware, setExistingSoftware] = useState('');
   const [notes, setNotes] = useState('');
   const [submitted, setSubmitted] = useState(false);
 
+  const incomingSubOrders = useMemo(
+    () =>
+      structuredOrders.flatMap((o) =>
+        o.subOrders.map((sub) => ({
+          masterOrderId: o.masterOrderId,
+          bookingDateIso: o.bookingDateIso,
+          customerName: o.customerName,
+          sub,
+        }))
+      ),
+    [structuredOrders]
+  );
+
+  const portalStats = useMemo(() => {
+    const grossVnd = incomingSubOrders
+      .filter((r) => r.sub.confirmationStatus !== 'CANCELLED' && r.sub.confirmationStatus !== 'REJECTED')
+      .reduce((s, r) => s + r.sub.allocatedChargeVnd, 0);
+    const estCommissionVnd = Math.round(grossVnd * 0.1);
+    return { grossVnd, estCommissionVnd };
+  }, [incomingSubOrders]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    const destLabel = DESTINATIONS.find((d) => d.slug === destination)?.name[locale] || destination;
     addPartnerApplication({
       id: `pa-${Date.now()}`,
       businessName,
@@ -32,7 +93,7 @@ export function PartnerPage() {
       email,
       phone,
       propertyType,
-      destination,
+      destination: destLabel,
       roomCount,
       expectedOpeningDate,
       existingSoftware,
@@ -40,117 +101,300 @@ export function PartnerPage() {
       submittedAt: new Date().toISOString(),
       status: 'demo_received',
     });
+    registerDemoPartner({
+      businessName,
+      category: partnerCategory,
+      destinationSlug: destination,
+      branchName: branchName || 'Main Branch',
+      contactEmail: email,
+      openingHours,
+      serviceTitle,
+      servicePriceVnd,
+      serviceDurationMinutes,
+    });
+    showToast(t('v35.partnerRegisteredToast'));
     setSubmitted(true);
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 space-y-10">
-      <div className="bg-[#10233F] text-white rounded-3xl p-8 sm:p-12">
-        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight max-w-2xl mb-4">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 space-y-8">
+      <div className="bg-[#10233F] text-white rounded-3xl p-8 sm:p-10 space-y-4">
+        <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#5EEAD4]">
+          <Shield className="h-4 w-4" />
+          {t('v35.partnerIndependentNote')}
+        </div>
+        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight max-w-2xl">
           {t('partner.headline')}
         </h1>
-        <p className="text-base text-white/80 max-w-2xl leading-relaxed">{t('partner.subtitle')}</p>
+        <p className="text-sm sm:text-base text-white/80 max-w-2xl leading-relaxed">{t('partner.subtitle')}</p>
+
+        <div className="flex flex-wrap gap-2 pt-2">
+          <button
+            type="button"
+            onClick={() => setActiveTab('onboarding')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
+              activeTab === 'onboarding' ? 'bg-[#0066FF] text-white' : 'bg-white/10 text-white hover:bg-white/20'
+            }`}
+          >
+            <Building2 className="h-4 w-4" />
+            {t('v35.partnerTabOnboarding')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('portal')}
+            className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
+              activeTab === 'portal' ? 'bg-[#0066FF] text-white' : 'bg-white/10 text-white hover:bg-white/20'
+            }`}
+          >
+            <ClipboardList className="h-4 w-4" />
+            {t('v35.partnerTabPortal')} ({incomingSubOrders.length})
+          </button>
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        <div className="lg:col-span-7 bg-white rounded-3xl border border-[#E2E8F0] p-6 sm:p-8">
-          <h2 className="text-xl font-bold text-[#10233F] mb-5">{t('partner.formTitle')}</h2>
+      {activeTab === 'onboarding' ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          <div className="lg:col-span-7 bg-white rounded-3xl border border-[#E2E8F0] p-6 sm:p-8">
+            <h2 className="text-xl font-bold text-[#10233F] mb-5">{t('partner.formTitle')}</h2>
 
-          {submitted ? (
-            <div className="rounded-2xl bg-green-50 border border-green-200 p-6 text-center space-y-3">
-              <CheckCircle2 className="h-10 w-10 text-[#16A34A] mx-auto" />
-              <h3 className="font-bold text-[#10233F]">{t('partner.successTitle')}</h3>
-              <p className="text-sm text-[#64748B]">{t('partner.successDesc')}</p>
-              <button
-                type="button"
-                onClick={() => setSubmitted(false)}
-                className="rounded-xl bg-[#0066FF] text-white px-5 py-2 text-xs font-semibold"
-              >
-                + Submit another (Demo)
-              </button>
-            </div>
-          ) : (
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('partner.businessName')}</label>
-                  <input required value={businessName} onChange={(e) => setBusinessName(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('partner.contactPerson')}</label>
-                  <input required value={contactPerson} onChange={(e) => setContactPerson(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('partner.email')}</label>
-                  <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('partner.phone')}</label>
-                  <input type="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('partner.propertyType')}</label>
-                  <select value={propertyType} onChange={(e) => setPropertyType(e.target.value as PropertyCategory)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm">
-                    {(['homestay', 'villa', 'hotel', 'resort', 'apartment', 'glamping', 'farmstay'] as PropertyCategory[]).map((c) => (
-                      <option key={c} value={c}>{t(`categories.${c}`)}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('partner.destination')}</label>
-                  <select value={destination} onChange={(e) => setDestination(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm">
-                    {DESTINATIONS.map((d) => <option key={d.id} value={d.name[locale]}>{d.name[locale]}</option>)}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('partner.roomCount')}</label>
-                  <input type="number" min={1} value={roomCount} onChange={(e) => setRoomCount(Number(e.target.value))} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm tabular-nums" />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('partner.openingDate')}</label>
-                  <input type="date" value={expectedOpeningDate} onChange={(e) => setExpectedOpeningDate(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm tabular-nums" />
+            {submitted ? (
+              <div className="rounded-2xl bg-green-50 border border-green-200 p-6 text-center space-y-3">
+                <CheckCircle2 className="h-10 w-10 text-[#16A34A] mx-auto" />
+                <h3 className="font-bold text-[#10233F]">{t('partner.successTitle')}</h3>
+                <p className="text-sm text-[#64748B]">{t('partner.successDesc')}</p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSubmitted(false)}
+                    className="rounded-xl bg-[#0066FF] text-white px-5 py-2 text-xs font-semibold"
+                  >
+                    + {t('v35.partnerRegisterBtn')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('portal')}
+                    className="rounded-xl border border-[#0066FF] text-[#0066FF] px-5 py-2 text-xs font-semibold"
+                  >
+                    {t('v35.partnerTabPortal')}
+                  </button>
                 </div>
               </div>
-              <div>
-                <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('partner.existingSoftware')}</label>
-                <input value={existingSoftware} onChange={(e) => setExistingSoftware(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm" />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('partner.notes')}</label>
-                <textarea rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm" />
-              </div>
-              <button type="submit" className="w-full h-12 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white text-sm font-semibold">
-                {t('partner.submit')}
-              </button>
-            </form>
-          )}
-        </div>
-
-        <aside className="lg:col-span-5 space-y-5">
-          <div className="bg-white rounded-3xl border border-[#E2E8F0] p-6 space-y-3">
-            <Shield className="h-7 w-7 text-[#00B8A9]" />
-            <h3 className="font-bold text-base text-[#10233F]">{t('partner.proCardTitle')}</h3>
-            <p className="text-xs text-[#64748B] leading-relaxed">{t('partner.proCardDesc')}</p>
-            <p className="text-xs font-medium text-[#172B4D]">
-              NTrip Pro URL: {APP_CONFIG.ntripProUrl ? 'Configured' : 'Not configured (Demo mode)'}
-            </p>
+            ) : (
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('partner.businessName')}</label>
+                    <input required value={businessName} onChange={(e) => setBusinessName(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('v35.partnerCategoryLabel')}</label>
+                    <select value={partnerCategory} onChange={(e) => setPartnerCategory(e.target.value as PartnerCategoryV35)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm">
+                      {PARTNER_CATEGORIES.map((c) => (
+                        <option key={c} value={c}>{c.toUpperCase()}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('partner.contactPerson')}</label>
+                    <input required value={contactPerson} onChange={(e) => setContactPerson(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('partner.email')}</label>
+                    <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('partner.phone')}</label>
+                    <input type="tel" required value={phone} onChange={(e) => setPhone(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('partner.destination')}</label>
+                    <select value={destination} onChange={(e) => setDestination(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm">
+                      {DESTINATIONS.map((d) => <option key={d.slug} value={d.slug}>{d.name[locale]}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('v35.partnerBranchLabel')}</label>
+                    <input value={branchName} onChange={(e) => setBranchName(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('v35.partnerHoursLabel')}</label>
+                    <input value={openingHours} onChange={(e) => setOpeningHours(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('v35.partnerServiceTitle')}</label>
+                    <input value={serviceTitle} onChange={(e) => setServiceTitle(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('v35.partnerServicePrice')}</label>
+                    <input type="number" min={0} value={servicePriceVnd} onChange={(e) => setServicePriceVnd(Number(e.target.value))} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm tabular-nums" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('v35.partnerServiceDuration')}</label>
+                    <input type="number" min={15} value={serviceDurationMinutes} onChange={(e) => setServiceDurationMinutes(Number(e.target.value))} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm tabular-nums" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('partner.propertyType')}</label>
+                    <select value={propertyType} onChange={(e) => setPropertyType(e.target.value as PropertyCategory)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm">
+                      {(['homestay', 'villa', 'hotel', 'resort', 'apartment', 'glamping', 'farmstay'] as PropertyCategory[]).map((c) => (
+                        <option key={c} value={c}>{t(`categories.${c}`)}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('partner.roomCount')}</label>
+                    <input type="number" min={1} value={roomCount} onChange={(e) => setRoomCount(Number(e.target.value))} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm tabular-nums" />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('partner.openingDate')}</label>
+                    <input type="date" value={expectedOpeningDate} onChange={(e) => setExpectedOpeningDate(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm tabular-nums" />
+                  </div>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('partner.existingSoftware')}</label>
+                  <input value={existingSoftware} onChange={(e) => setExistingSoftware(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm" />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('partner.notes')}</label>
+                  <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm" />
+                </div>
+                <button type="submit" className="w-full h-12 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white text-sm font-semibold">
+                  {t('v35.partnerRegisterBtn')}
+                </button>
+              </form>
+            )}
           </div>
 
-          {applications.length > 0 && (
-            <div className="bg-white rounded-3xl border border-[#E2E8F0] p-6">
-              <h3 className="font-bold text-sm text-[#10233F] mb-3">Saved Demo Applications ({applications.length})</h3>
-              <ul className="space-y-2 text-xs">
-                {applications.map((a) => (
-                  <li key={a.id} className="rounded-xl bg-[#F6F8FC] p-3">
-                    <div className="font-semibold text-[#172B4D]">{a.businessName}</div>
-                    <div className="text-[#64748B]">{a.destination} · {a.roomCount} rooms</div>
-                  </li>
-                ))}
-              </ul>
+          <aside className="lg:col-span-5 space-y-5">
+            <div className="bg-white rounded-3xl border border-[#E2E8F0] p-6 space-y-3">
+              <Shield className="h-7 w-7 text-[#00B8A9]" />
+              <h3 className="font-bold text-base text-[#10233F]">{t('partner.proCardTitle')}</h3>
+              <p className="text-xs text-[#64748B] leading-relaxed">{t('partner.proCardDesc')}</p>
+              <p className="text-xs font-medium text-[#172B4D]">
+                NTrip Pro URL: {APP_CONFIG.ntripProUrl ? 'Configured' : 'Not configured (Standalone Demo mode)'}
+              </p>
             </div>
-          )}
-        </aside>
-      </div>
+
+            {applications.length > 0 && (
+              <div className="bg-white rounded-3xl border border-[#E2E8F0] p-6">
+                <h3 className="font-bold text-sm text-[#10233F] mb-3">
+                  {t('v35.partnerCountLabel')} ({demoPartners.length})
+                </h3>
+                <ul className="space-y-2 text-xs">
+                  {demoPartners.map((p) => (
+                    <li key={p.partnerId} className="rounded-xl bg-[#F6F8FC] p-3">
+                      <div className="font-semibold text-[#172B4D]">{p.businessName}</div>
+                      <div className="text-[#64748B]">
+                        {p.category.toUpperCase()} · {p.branchName} · {p.openingHours}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </aside>
+        </div>
+      ) : (
+        <div className="space-y-6">
+          <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-5">
+            <div className="flex items-center gap-3">
+              <label className="text-xs font-semibold text-[#64748B]">{t('v35.partnerRoleLabel')}:</label>
+              <select
+                value={role}
+                onChange={(e) => setRole(e.target.value as PartnerRoleV35)}
+                className="rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-1.5 text-xs font-semibold"
+              >
+                {PARTNER_ROLES.map((r) => (
+                  <option key={r} value={r}>{r}</option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-wrap gap-6 text-xs tabular-nums">
+              <div>
+                <div className="text-[#64748B]">{t('v35.partnerRevenueLabel')}</div>
+                <div className="text-base font-bold text-[#10233F]">{fmt(portalStats.grossVnd)}</div>
+              </div>
+              <div>
+                <div className="text-[#64748B]">{t('v35.partnerCommissionLabel')}</div>
+                <div className="text-base font-bold text-[#0066FF]">{fmt(portalStats.estCommissionVnd)}</div>
+              </div>
+              <div>
+                <div className="text-[#64748B]">{t('v35.partnerCountLabel')}</div>
+                <div className="text-base font-bold text-[#10233F]">{demoPartners.length}</div>
+              </div>
+            </div>
+          </div>
+
+          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-4">
+            <h2 className="text-base font-bold text-[#10233F]">{t('v35.partnerIncomingTitle')}</h2>
+
+            {incomingSubOrders.length === 0 ? (
+              <p className="text-xs text-[#64748B]">{t('v35.partnerNoIncoming')}</p>
+            ) : (
+              <div className="space-y-3">
+                {incomingSubOrders.map(({ masterOrderId, bookingDateIso, customerName, sub }) => (
+                  <div key={sub.subOrderId} className="rounded-xl border border-[#E2E8F0] p-4 flex flex-wrap items-center justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="font-bold text-[#0066FF] tabular-nums">{bookingDateIso}</span>
+                        <span className="font-semibold text-[#10233F]">{sub.providerId}</span>
+                        <span className="bg-[#F1F5F9] px-2 py-0.5 rounded-md font-medium">{sub.confirmationStatus}</span>
+                        <span className="text-[#64748B]">{customerName}</span>
+                      </div>
+                      <div className="text-xs text-[#475569]">
+                        {sub.items.map((i) => i.title).join(' · ')}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-[#10233F] tabular-nums mr-2">{fmt(sub.allocatedChargeVnd)}</span>
+                      {sub.confirmationStatus !== 'CANCELLED' &&
+                        sub.confirmationStatus !== 'REJECTED' &&
+                        sub.confirmationStatus !== 'COMPLETED' && (
+                          <>
+                            {(sub.confirmationStatus === 'PENDING_APPROVAL' || sub.confirmationStatus === 'REQUESTED') && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  providerAcceptSubOrder(masterOrderId, sub.subOrderId);
+                                  showToast('CONFIRMED');
+                                }}
+                                className="rounded-lg bg-[#16A34A] text-white px-3 py-1.5 text-xs font-semibold"
+                              >
+                                {t('v35.tlAcceptBtn')}
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                providerRejectSubOrder(masterOrderId, sub.subOrderId);
+                                showToast('REJECTED');
+                              }}
+                              className="rounded-lg border border-[#DC2626] text-[#DC2626] px-3 py-1.5 text-xs font-semibold"
+                            >
+                              {t('v35.tlRejectBtn')}
+                            </button>
+                            {sub.confirmationStatus === 'CONFIRMED' && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  completeSubOrder(masterOrderId, sub.subOrderId);
+                                  showToast('COMPLETED');
+                                }}
+                                className="rounded-lg bg-[#0066FF] text-white px-3 py-1.5 text-xs font-semibold"
+                              >
+                                {t('v35.tlCompleteBtn')}
+                              </button>
+                            )}
+                          </>
+                        )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
     </div>
   );
 }

@@ -125,6 +125,10 @@ const PassPage = lazy(() => import('@/pages/PassPage').then((m) => ({ default: m
 const TimelinePage = lazy(() => import('@/pages/TimelinePage').then((m) => ({ default: m.TimelinePage })));
 const MultiServicePage = lazy(() => import('@/pages/MultiServicePage').then((m) => ({ default: m.MultiServicePage })));
 
+// V3.5 lazy-loaded route modules
+const LocalConciergePage = lazy(() => import('@/pages/LocalConciergePage').then((m) => ({ default: m.LocalConciergePage })));
+const AdminPortalPage = lazy(() => import('@/pages/AdminPortalPage').then((m) => ({ default: m.AdminPortalPage })));
+
 function LocaleShell() {
   const { locale } = useParams<{ locale: string }>();
   const location = useLocation();
@@ -152,6 +156,8 @@ function LocaleShell() {
           <Route path="pass" element={<PassPage />} />
           <Route path="timeline" element={<TimelinePage />} />
           <Route path="multi-service" element={<MultiServicePage />} />
+          <Route path="concierge" element={<LocalConciergePage />} />
+          <Route path="admin" element={<AdminPortalPage />} />
           <Route path="stays" element={<StaysPage />} />
           <Route path="stays/search" element={<FlexibleStaysPage theme="search" />} />
           <Route path="stays/near-me" element={<NearMePage />} />
