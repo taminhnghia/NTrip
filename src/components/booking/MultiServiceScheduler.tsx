@@ -79,6 +79,7 @@ export function MultiServiceScheduler({
         {result.slots.map((slot, idx) => (
           <li
             key={slot.itemId}
+            data-testid="ms-slot-item"
             className={`rounded-2xl border p-4 bg-white transition-colors ${
               slot.valid ? 'border-[#E2E8F0]' : 'border-[#DC2626]/50 bg-[#FEF2F2]/40'
             }`}
@@ -128,6 +129,7 @@ export function MultiServiceScheduler({
                     <Users className="h-3.5 w-3.5 text-[#00B8A9]" />
                     {onChangeGuest ? (
                       <select
+                        data-testid="ms-guest-select"
                         value={slot.guestIndex}
                         onChange={(e) => onChangeGuest(slot.itemId, Number(e.target.value))}
                         aria-label={t('v35.msGuestLabel')}
@@ -184,6 +186,7 @@ export function MultiServiceScheduler({
                   {onMoveItem && result.slots.length > 1 && (
                     <>
                       <button
+                        data-testid="ms-move-up-btn"
                         type="button"
                         disabled={idx === 0}
                         onClick={() => onMoveItem(idx, idx - 1)}
@@ -193,6 +196,7 @@ export function MultiServiceScheduler({
                         <ArrowUp className="h-3.5 w-3.5" />
                       </button>
                       <button
+                        data-testid="ms-move-down-btn"
                         type="button"
                         disabled={idx === result.slots.length - 1}
                         onClick={() => onMoveItem(idx, idx + 1)}
@@ -205,6 +209,7 @@ export function MultiServiceScheduler({
                   )}
                   {onRemoveItem && result.slots.length > 1 && (
                     <button
+                      data-testid="ms-remove-item-btn"
                       type="button"
                       onClick={() => onRemoveItem(slot.itemId)}
                       aria-label={`${t('v35.msRemoveItem')}: ${slot.title}`}

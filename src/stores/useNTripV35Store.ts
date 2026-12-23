@@ -1532,6 +1532,10 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
       },
 
       addMaintenanceBlock: (input) => {
+        const res = get().resourceInventory.find((r) => r.id === input.resourceId);
+        if (res && res.supplierId && input.providerId !== res.supplierId) {
+          throw new Error(`CROSS_PROVIDER_MAINTENANCE_FORBIDDEN:${input.resourceId}`);
+        }
         const block: MaintenanceBlockV45 = {
           ...input,
           blockId: `mnt-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,

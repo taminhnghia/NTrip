@@ -223,8 +223,9 @@ export function GroupTravelPage() {
 
       {!activeTrip ? (
         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-4 max-w-lg">
-          <input value={tripTitle} onChange={(e) => setTripTitle(e.target.value)} className="w-full h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm" />
+          <input data-testid="group-trip-title-input" value={tripTitle} onChange={(e) => setTripTitle(e.target.value)} className="w-full h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm" />
           <button
+            data-testid="group-create-btn"
             type="button"
             onClick={() => {
               createGroupTrip({
@@ -247,7 +248,7 @@ export function GroupTravelPage() {
             <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-base font-bold text-[#172B4D]">{activeTrip.title}</h2>
-                <span className="text-xs font-bold text-[#0066FF] tabular-nums">Mã mời: {activeTrip.demoInviteCode}</span>
+                <span data-testid="group-invite-code" className="text-xs font-bold text-[#0066FF] tabular-nums">Mã mời: {activeTrip.demoInviteCode}</span>
               </div>
               <div className="flex flex-wrap gap-2">
                 {activeTrip.members.map((m) => (
@@ -255,8 +256,9 @@ export function GroupTravelPage() {
                 ))}
               </div>
               <div className="flex gap-2 pt-2">
-                <input value={memberName} onChange={(e) => setMemberName(e.target.value)} placeholder="Tên thành viên mới..." className="flex-1 h-9 rounded-xl border border-[#E2E8F0] px-3 text-xs" />
+                <input data-testid="group-member-input" value={memberName} onChange={(e) => setMemberName(e.target.value)} placeholder="Tên thành viên mới..." className="flex-1 h-9 rounded-xl border border-[#E2E8F0] px-3 text-xs" />
                 <button
+                  data-testid="group-add-member-btn"
                   type="button"
                   onClick={() => {
                     if (!memberName.trim()) return;

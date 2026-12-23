@@ -14,6 +14,7 @@ import { useI18n } from '@/hooks/useI18n';
 import { useCurrency } from '@/hooks/useCurrency';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { useNTripV2Store } from '@/stores/useNTripV2Store';
+import { buildSafeCsv } from '@/utils/csv';
 import {
   computeRewardSummary,
   DEMO_ATTRIBUTION_WINDOW_DAYS,
@@ -161,11 +162,11 @@ export function AffiliateSectionPage({
   const estCommission = commissions.reduce((s, c) => (c.status !== 'REVERSED' ? s + c.commissionAmountVnd : s), 0);
 
   const exportCsv = () => {
-    const header = 'commissionId,orderId,childReservationId,category,eligibleSaleVnd,ratePercent,commissionAmountVnd,status\n';
-    const rows = commissions
-      .map((c) => `${c.id},${c.orderId},${c.childReservationId},${c.category},${c.eligibleSaleVnd},${c.ratePercent},${c.commissionAmountVnd},${c.status}`)
-      .join('\n');
-    const blob = new Blob([header + rows], { type: 'text/csv;charset=utf-8;' });
+    const csv = buildSafeCsv(
+      ['commissionId', 'orderId', 'childReservationId', 'category', 'eligibleSaleVnd', 'ratePercent', 'commissionAmountVnd', 'status'],
+      commissions.map((c) => [c.id, c.orderId, c.childReservationId, c.category, c.eligibleSaleVnd, c.ratePercent, c.commissionAmountVnd, c.status])
+    );
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

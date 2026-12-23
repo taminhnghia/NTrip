@@ -1,5 +1,12 @@
 # CHANGELOG — NTrip
 
+## v5.3.1 — Mega Sprint 12: Transaction Recovery & Release Stabilization (`PILOT_CANDIDATE`) (2026-12-23)
+### Fixed & Hardened
+- **P0 Multi-Service `QUOTE_VARIANT_MISMATCH` Fixed (`src/pages/MultiServicePage.tsx`)**: Added `variantId` to `BuilderItem` and fixed `buildStructuredItems()` to pass `orig.variantId` instead of `orig.serviceId`. Added `invalidateDraftLock()` across draft mutations so stale quotes/holds cannot persist after edits.
+- **Cross-Provider Maintenance Guard & Shared CSV Helper (`src/stores/useNTripV35Store.ts`, `src/utils/csv.ts`)**: Guarded `addMaintenanceBlock` against supplier ownership mismatch; extracted shared `sanitizeCsvCell` and `buildSafeCsv` used by `AdminPortalPage.tsx` and `GrowthV2Pages.tsx`.
+- **6 Missing i18n Keys Recovered & Source Guard**: Added `property.fromPrice`, `common.all`, `mkt.payableNow`, `mkt.payableLater`, `v50.storefrontSectionsLabel`, and `v50.commerceModesLabel` across `vi/en/zh/ja`, and extended `src/tests/checkI18n.ts` to fail on any missing `t('a.b')` literal used in `src/`.
+- **Deterministic E2E Hooks & Regression Suite**: Added stable `data-testid`s across 8 UI modules, updated all 30 desktop journeys (`e2e/ntrip-v53.transactions.spec.ts`) and 10 mobile tests (`e2e/ntrip-v53.mobile.spec.ts`) to resolve all 15 Run #8 CI failures (fixing VI locale assertions, `ntrip-v2-store-v1` key in `J19`, hydration timing & forced-DOM bypass test in `J26`, and `masterOrderId` propagation in `J30`), added `src/tests/ntripV531.test.ts` (**17 suites total**), bumped version to `5.3.1` / SW `ntrip-static-v531`, and published `docs/NTRIP_V531_*.md`. Local Chromium execution and remote CI/Vercel `5.3.1` remain `BLOCKED`.
+
 ## v5.3.0 — Mega Sprint 11: Reliability, Transaction Completeness & Pilot Release (`PILOT_CANDIDATE`) (2026-12-23)
 ### Added & Fixed
 - **Failed GitHub Actions Root Cause Fixed (`package-lock.json`)**: Diagnosed run `51293772472` / job `158451305729` (`ab22c3d`) failing at `npm ci` (`EUSAGE`: lockfile stuck at `1.3.0`, missing `@playwright/test@1.66.1`, `playwright@1.66.1`, `playwright-core@1.66.1`). Regenerated single authoritative `package-lock.json` (`5.3.0`); `npm ci --dry-run` now exits `0`.

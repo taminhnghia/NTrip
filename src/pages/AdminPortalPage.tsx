@@ -9,12 +9,7 @@ import { summarizeLedger } from '@/services/unifiedBookingEngine';
 import { reconcilePlatformFinancials } from '@/services/v45OneCoreService';
 import { useI18n } from '@/hooks/useI18n';
 import { useCurrency } from '@/hooks/useCurrency';
-
-function sanitizeCsvCell(value: string | number): string {
-  const s = String(value);
-  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
-  return `"${safe.replace(/"/g, '""')}"`;
-}
+import { sanitizeCsvCell } from '@/utils/csv';
 
 export function AdminPortalPage() {
   const { t } = useI18n();

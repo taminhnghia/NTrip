@@ -26,6 +26,7 @@ import type { UnifiedCatalogService } from '@/types/v40';
 interface BuilderItem extends MultiServiceItemInputV35 {
   providerId: string;
   branchId: string;
+  variantId: string;
   cancellationPolicy: UnifiedCatalogService['cancellationPolicy'];
   category: StructuredBundleItem['category'];
   confirmationMode: StructuredBundleItem['confirmationMode'];
@@ -52,6 +53,7 @@ function catalogToBuilderItem(
     itemId,
     catalogServiceId: svc.serviceId,
     serviceId: svc.serviceId,
+    variantId: svc.variantId,
     providerId: svc.providerId,
     branchId: svc.branchId,
     cancellationPolicy: svc.cancellationPolicy,
@@ -151,6 +153,15 @@ export function MultiServicePage() {
 
   const isPastDate = serviceDate < todayIso;
 
+  const invalidateDraftLock = () => {
+    setActiveQuoteId(null);
+    setActiveHoldId(null);
+    setQuoteExpiresAtMs(null);
+    setHoldExpiresAtMs(null);
+    setLockConflictReason(null);
+    setDraftKey(`ms-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+  };
+
   const loadComboTemplate = (comboId: string) => {
     const tpl = SMART_COMBO_TEMPLATES_V40.find((c) => c.id === comboId);
     if (!tpl) return;
@@ -166,7 +177,7 @@ export function MultiServicePage() {
         return catalogToBuilderItem(svc, locale, `ci-${Date.now()}-${idx}`, start, nextBase, 0);
       })
     );
-    setDraftKey(`ms-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+    invalidateDraftLock();
   };
 
   const handleDateOrTimeChange = (nextDate: string, nextTime: string) => {
@@ -181,7 +192,7 @@ export function MultiServicePage() {
         }))
       );
     }
-    setDraftKey(`ms-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+    invalidateDraftLock();
   };
 
   const handleAddFromCatalog = (serviceId?: string) => {
@@ -197,7 +208,7 @@ export function MultiServicePage() {
       catalogToBuilderItem(svc, locale, `add-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`, startMs, baseMs, 0),
     ]);
     trackAnalyticsEvent({ type: 'availability_check', serviceId: svc.serviceId, category: svc.category, destinationSlug: svc.destinationSlug });
-    setDraftKey(`ms-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+    invalidateDraftLock();
   };
 
   const handleRunNavi = () => {
@@ -252,7 +263,7 @@ export function MultiServicePage() {
         venueId: orig.venueId,
         branchId: orig.branchId,
         serviceId: orig.serviceId,
-        variantId: orig.serviceId,
+        variantId: orig.variantId,
         title: slot.title,
         category: orig.category,
         guestIndex: slot.guestIndex,
@@ -552,16 +563,16 @@ export function MultiServicePage() {
         </div>
         <div>
           <label className="block text-[11px] font-semibold text-[#64748B] mb-1">{t('v35.msDateLabel')}</label>
-          <input type="date" min={todayIso} value={serviceDate} onChange={(e) => handleDateOrTimeChange(e.target.value, startTime)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2 text-xs tabular-nums" />
+          <input data-testid="ms-date-input" type="date" min={todayIso} value={serviceDate} onChange={(e) => handleDateOrTimeChange(e.target.value, startTime)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2 text-xs tabular-nums" />
           {isPastDate && <p className="text-[11px] text-[#DC2626] mt-1">{t('v35.msConflictPast')}</p>}
         </div>
         <div>
           <label className="block text-[11px] font-semibold text-[#64748B] mb-1">{t('v35.msTimeLabel')}</label>
-          <input type="time" value={startTime} onChange={(e) => handleDateOrTimeChange(serviceDate, e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2 text-xs tabular-nums" />
+          <input data-testid="ms-time-input" type="time" value={startTime} onChange={(e) => handleDateOrTimeChange(serviceDate, e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2 text-xs tabular-nums" />
         </div>
         <div>
           <label className="block text-[11px] font-semibold text-[#64748B] mb-1">{t('v35.msGuestsLabel')}</label>
-          <input type="number" min={1} max={12} value={guestCount} onChange={(e) => setGuestCount(Math.max(1, Number(e.target.value)))} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2 text-xs tabular-nums" />
+          <input data-testid="ms-guest-count-input" type="number" min={1} max={12} value={guestCount} onChange={(e) => { setGuestCount(Math.max(1, Number(e.target.value))); invalidateDraftLock(); }} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2 text-xs tabular-nums" />
         </div>
         <div>
           <label className="block text-[11px] font-semibold text-[#64748B] mb-1">{t('v35.msPaymentModeLabel')}</label>
@@ -576,14 +587,14 @@ export function MultiServicePage() {
       {/* Add Service from Live Unified Catalog */}
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 flex flex-wrap items-center gap-3">
         <span className="text-xs font-semibold text-[#10233F]">{t('v35.msAddServiceTitle')}:</span>
-        <select value={selectedCatalogId} onChange={(e) => setSelectedCatalogId(e.target.value)} className="flex-1 min-w-[220px] rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2 text-xs">
+        <select data-testid="ms-add-service-select" value={selectedCatalogId} onChange={(e) => setSelectedCatalogId(e.target.value)} className="flex-1 min-w-[220px] rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2 text-xs">
           {bookableCatalog.map((svc) => (
             <option key={svc.serviceId} value={svc.serviceId}>
               [{svc.category.toUpperCase()}] {svc.name[locale]} · {svc.resourceOccupancyMinutes} {t('v40.discoverMinShort')} · {fmt(svc.priceVnd)}
             </option>
           ))}
         </select>
-        <button type="button" onClick={() => handleAddFromCatalog()} className="inline-flex items-center gap-1.5 rounded-xl bg-[#10233F] hover:bg-[#172B4D] text-white px-4 py-2 text-xs font-semibold">
+        <button data-testid="ms-add-service-btn" type="button" onClick={() => handleAddFromCatalog()} className="inline-flex items-center gap-1.5 rounded-xl bg-[#10233F] hover:bg-[#172B4D] text-white px-4 py-2 text-xs font-semibold">
           <Plus className="h-3.5 w-3.5" />
           {t('v35.msAddServiceBtn')}
         </button>
@@ -592,21 +603,24 @@ export function MultiServicePage() {
       <MultiServiceScheduler
         result={result}
         maxGuests={guestCount}
-        onMoveItem={(f, to) => setItems((prev) => reorderBundleItems(prev, f, to))}
-        onRemoveItem={(id) => setItems((prev) => prev.filter((it) => it.itemId !== id))}
-        onToggleMode={(id) =>
+        onMoveItem={(f, to) => { setItems((prev) => reorderBundleItems(prev, f, to)); invalidateDraftLock(); }}
+        onRemoveItem={(id) => { setItems((prev) => prev.filter((it) => it.itemId !== id)); invalidateDraftLock(); }}
+        onToggleMode={(id) => {
           setItems((prev) =>
             prev.map((it) => (it.itemId === id ? { ...it, executionMode: it.executionMode === 'sequential' ? 'parallel' : 'sequential' } : it))
-          )
-        }
-        onToggleFlexible={(id) =>
-          setItems((prev) => prev.map((it) => (it.itemId === id ? { ...it, flexibleStart: !it.flexibleStart } : it)))
-        }
-        onChangeGuest={(id, gi) => setItems((prev) => prev.map((it) => (it.itemId === id ? { ...it, guestIndex: gi } : it)))}
+          );
+          invalidateDraftLock();
+        }}
+        onToggleFlexible={(id) => {
+          setItems((prev) => prev.map((it) => (it.itemId === id ? { ...it, flexibleStart: !it.flexibleStart } : it)));
+          invalidateDraftLock();
+        }}
+        onChangeGuest={(id, gi) => { setItems((prev) => prev.map((it) => (it.itemId === id ? { ...it, guestIndex: gi } : it))); invalidateDraftLock(); }}
         onApplySuggestedTime={(id, ms) => {
           setItems((prev) =>
             prev.map((it) => (it.itemId === id ? { ...it, preferredStartMs: ms, offsetMinutesFromBase: Math.round((ms - baseMs) / 60000) } : it))
           );
+          invalidateDraftLock();
           showToast(t('v35.msSlotUpdatedToast'));
         }}
       />
@@ -634,7 +648,7 @@ export function MultiServicePage() {
             <Tag className="h-3 w-3 text-[#0066FF]" />
             {t('v40.promoLabel')}
           </label>
-          <input value={promoCode} onChange={(e) => setPromoCode(e.target.value)} placeholder="COMBO8" className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2 text-xs uppercase" />
+          <input data-testid="ms-promo-input" value={promoCode} onChange={(e) => { setPromoCode(e.target.value); if (activeQuoteId || activeHoldId) invalidateDraftLock(); }} placeholder="COMBO8" className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2 text-xs uppercase" />
           {promoEval && (
             <p className={`text-[10px] mt-1 font-medium ${promoEval.eligible ? 'text-[#16A34A]' : 'text-[#DC2626]'}`}>
               {promoEval.eligible ? `-${fmt(promoEval.discountVnd)}` : promoEval.reason}

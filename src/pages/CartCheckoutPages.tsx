@@ -292,7 +292,7 @@ export function ServiceCheckoutPage() {
         </div>
       )}
 
-      {errorMsg && <div className="rounded-xl bg-[#FEF2F2] text-[#991B1B] p-3 text-xs font-medium">{errorMsg}</div>}
+      {errorMsg && <div role="alert" data-testid="service-checkout-error" className="rounded-xl bg-[#FEF2F2] text-[#991B1B] p-3 text-xs font-medium">{errorMsg}</div>}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-7 space-y-5">
@@ -319,7 +319,7 @@ export function ServiceCheckoutPage() {
           </div>
         </div>
 
-        <aside className="lg:col-span-5 rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-4">
+        <aside data-testid="service-checkout-summary" className="lg:col-span-5 rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-4">
           <h2 className="text-base font-bold text-[#172B4D]">{t('mkt.orderSummary')} ({smartCart.length})</h2>
           <ul className="space-y-2 text-xs max-h-60 overflow-y-auto">
             {smartCart.map((i) => (
@@ -337,6 +337,7 @@ export function ServiceCheckoutPage() {
             )}
           </div>
           <button
+            data-testid="service-checkout-confirm-btn"
             type="button"
             disabled={!report.valid}
             onClick={() => handleConfirm(false)}

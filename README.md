@@ -1,15 +1,15 @@
-# NTrip v5.3.0 (Public Demo — PILOT_CANDIDATE)
+# NTrip v5.3.1 (Public Demo — PILOT_CANDIDATE)
 
 Smart short-term travel discovery, local network, and unified multi-service booking web application. **See it. Love it. Go.**
 
 ## Quick Start
 - Runs immediately in **PUBLIC_DEMO** mode without paid API keys or external database credentials (`all 9 ENABLE_REAL_* flags = false`, independent from NTrip Pro).
-- `npm ci` — clean deterministic dependency install using synced `package-lock.json` (`5.3.0`).
+- `npm ci` — clean deterministic dependency install using synced `package-lock.json` (`5.3.1`).
 - `npm run dev` — start local Vite dev server on port 3000.
 - `npm run lint` — TypeScript check (`tsc --noEmit`).
-- `npm run test:run` — run all 16 automated unit & integration suites including `ntripV53.test.ts` (32 reliability & release-gate checks).
-- `npm run check:i18n` — verify translation key parity, zero empty values, and `{placeholder}` parity across `vi`, `en`, `zh`, and `ja`.
-- `npm run build` — production Vite build (emits `dist/build-meta.json` with `version: "5.3.0"`).
+- `npm run test:run` — run all 17 automated unit & integration suites including `ntripV531.test.ts` (transaction recovery, CSV safety, i18n recovery, release-gate checks).
+- `npm run check:i18n` — verify translation key parity, zero empty values, `{placeholder}` parity, and source `t('...')` key coverage across `vi`, `en`, `zh`, and `ja`.
+- `npm run build` — production Vite build (emits `dist/build-meta.json` with `version: "5.3.1"`).
 - `npm run test:smoke` / `npm run test:e2e` / `npm run test:mobile` — `PW_SUITE`-isolated Playwright browser suites (requires `npx playwright install chromium`; configured in `.github/workflows/ci-e2e.yml`).
 
 ## Key Capabilities (v1.3.0 & Customer Marketplace)

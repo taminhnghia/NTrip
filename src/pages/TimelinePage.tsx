@@ -262,6 +262,7 @@ export function TimelinePage() {
                               <div className="flex flex-wrap gap-2 pt-1">
                                 {(sub.confirmationStatus === 'PENDING_APPROVAL' || sub.confirmationStatus === 'REQUESTED') && (
                                   <button
+                                    data-testid="tl-accept-suborder-btn"
                                     type="button"
                                     onClick={() => handleAction(providerAcceptSubOrder(order.masterOrderId, sub.subOrderId), 'CONFIRMED')}
                                     className="rounded-lg bg-[#16A34A] hover:bg-[#15803D] text-white px-3 py-1.5 text-xs font-semibold"
@@ -270,6 +271,7 @@ export function TimelinePage() {
                                   </button>
                                 )}
                                 <button
+                                  data-testid="tl-reject-suborder-btn"
                                   type="button"
                                   onClick={() => handleAction(providerRejectSubOrder(order.masterOrderId, sub.subOrderId), 'REJECTED')}
                                   className="rounded-lg border border-[#DC2626] text-[#DC2626] hover:bg-[#FEF2F2] px-3 py-1.5 text-xs font-semibold"
@@ -278,6 +280,7 @@ export function TimelinePage() {
                                 </button>
                                 {sub.confirmationStatus === 'CONFIRMED' && (
                                   <button
+                                    data-testid="tl-complete-suborder-btn"
                                     type="button"
                                     onClick={() => handleAction(completeSubOrder(order.masterOrderId, sub.subOrderId), 'COMPLETED')}
                                     className="rounded-lg bg-[#0066FF] hover:bg-[#0052CC] text-white px-3 py-1.5 text-xs font-semibold"
@@ -286,6 +289,7 @@ export function TimelinePage() {
                                   </button>
                                 )}
                                 <button
+                                  data-testid="tl-cancel-suborder-btn"
                                   type="button"
                                   onClick={() => handleAction(cancelSubOrder(order.masterOrderId, sub.subOrderId), 'CANCELLED')}
                                   className="rounded-lg border border-[#CBD5E1] text-[#475569] hover:bg-[#F8FAFC] px-3 py-1.5 text-xs font-semibold"

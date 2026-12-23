@@ -143,6 +143,7 @@ export function PartnerPage() {
 
         <div className="flex flex-wrap gap-2 pt-2">
           <button
+            data-testid="partner-tab-onboarding"
             type="button"
             onClick={() => setActiveTab('onboarding')}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
@@ -153,6 +154,7 @@ export function PartnerPage() {
             {t('v35.partnerTabOnboarding')}
           </button>
           <button
+            data-testid="partner-tab-portal"
             type="button"
             onClick={() => setActiveTab('portal')}
             className={`inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
@@ -184,6 +186,7 @@ export function PartnerPage() {
                     + {t('v35.partnerRegisterBtn')}
                   </button>
                   <button
+                    data-testid="partner-open-portal-after-submit-btn"
                     type="button"
                     onClick={() => setActiveTab('portal')}
                     className="rounded-xl border border-[#0066FF] text-[#0066FF] px-5 py-2 text-xs font-semibold"
@@ -270,7 +273,7 @@ export function PartnerPage() {
                   <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('partner.notes')}</label>
                   <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm" />
                 </div>
-                <button type="submit" className="w-full h-12 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white text-sm font-semibold">
+                <button data-testid="partner-submit-btn" type="submit" className="w-full h-12 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white text-sm font-semibold">
                   {t('v35.partnerRegisterBtn')}
                 </button>
               </form>
@@ -312,6 +315,7 @@ export function PartnerPage() {
             <div className="flex items-center gap-3">
               <label className="text-xs font-semibold text-[#64748B]">{t('v35.partnerRoleLabel')}:</label>
               <select
+                data-testid="partner-role-select"
                 value={role}
                 onChange={(e) => setRole(e.target.value as PartnerRoleV35)}
                 className="rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-1.5 text-xs font-semibold"
@@ -345,9 +349,10 @@ export function PartnerPage() {
             ) : (
               <div className="space-y-3">
                 {incomingSubOrders.map(({ masterOrderId, bookingDateIso, customerName, sub }) => (
-                  <div key={sub.subOrderId} className="rounded-xl border border-[#E2E8F0] p-4 flex flex-wrap items-center justify-between gap-4">
+                  <div key={sub.subOrderId} data-testid="partner-suborder-row" className="rounded-xl border border-[#E2E8F0] p-4 flex flex-wrap items-center justify-between gap-4">
                     <div className="space-y-1">
                       <div className="flex flex-wrap items-center gap-2 text-xs">
+                        <span className="font-mono text-[11px] text-[#64748B]">{masterOrderId}</span>
                         <span className="font-bold text-[#0066FF] tabular-nums">{bookingDateIso}</span>
                         <span className="font-semibold text-[#10233F]">{sub.providerId}</span>
                         <span className="bg-[#F1F5F9] px-2 py-0.5 rounded-md font-medium">{sub.confirmationStatus}</span>
@@ -455,6 +460,7 @@ export function PartnerPage() {
             <h2 className="text-base font-bold text-[#10233F]">{t('v45.partnerMaintTitle')}</h2>
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <select
+                data-testid="partner-maint-resource-select"
                 value={maintResourceId}
                 onChange={(e) => setMaintResourceId(e.target.value)}
                 className="rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2"
@@ -464,18 +470,21 @@ export function PartnerPage() {
                 ))}
               </select>
               <input
+                data-testid="partner-maint-date-input"
                 type="date"
                 value={maintDate}
                 onChange={(e) => setMaintDate(e.target.value)}
                 className="rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2 tabular-nums"
               />
               <input
+                data-testid="partner-maint-reason-input"
                 value={maintReason}
                 onChange={(e) => setMaintReason(e.target.value)}
                 placeholder={t('v45.partnerMaintReason')}
                 className="flex-1 min-w-[160px] rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2"
               />
               <button
+                data-testid="partner-maint-add-btn"
                 type="button"
                 onClick={() => {
                   const res = resourceInventory.find((r) => r.id === maintResourceId);
@@ -501,9 +510,10 @@ export function PartnerPage() {
             ) : (
               <ul className="space-y-2 text-xs">
                 {maintenanceBlocks.map((m) => (
-                  <li key={m.blockId} className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-2 flex items-center justify-between gap-2">
+                  <li key={m.blockId} data-testid="partner-maint-item" className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] px-3 py-2 flex items-center justify-between gap-2">
                     <span><strong>{m.resourceId}</strong> · {m.reason} · {new Date(m.startMs).toISOString().slice(0, 10)}</span>
                     <button
+                      data-testid="partner-maint-remove-btn"
                       type="button"
                       onClick={() => removeMaintenanceBlock(m.blockId)}
                       className="text-[#DC2626] font-semibold hover:underline"

@@ -181,7 +181,7 @@ console.log('\nNTrip V5.3.0 Reliability & Pilot Release Suite (32 tests)');
 // ---------------------------------------------------------------------------
 // 11A & 11B — Lockfile, CI & Playwright Release Engineering
 // ---------------------------------------------------------------------------
-test('V53-01. Single authoritative package-lock.json matches package.json 5.3.0 and includes @playwright/test', () => {
+test('V53-01. Single authoritative package-lock.json matches package.json 5.3.1 and includes @playwright/test', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8')) as {
     version: string;
     devDependencies?: Record<string, string>;
@@ -190,7 +190,7 @@ test('V53-01. Single authoritative package-lock.json matches package.json 5.3.0 
     version: string;
     packages?: Record<string, { version?: string }>;
   };
-  assert.equal(pkg.version, '5.3.0');
+  assert.equal(pkg.version, '5.3.1');
   assert.equal(lock.version, pkg.version);
   assert.equal(lock.packages?.['']?.version, pkg.version);
   assert.ok(lock.packages?.['node_modules/@playwright/test']?.version, '@playwright/test missing from lockfile');
@@ -913,9 +913,11 @@ test('V53-19. Pricing & BigInt allocators reject NaN, Infinity, negative, and pr
 
 test('V53-20. Admin CSV export sanitizes spreadsheet formula injection characters', () => {
   const src = fs.readFileSync(path.join(rootDir, 'src/pages/AdminPortalPage.tsx'), 'utf8');
-  assert.ok(src.includes('function sanitizeCsvCell'));
-  assert.ok(src.includes('/^[=+\\-@\\t\\r]/'));
+  const csvUtil = fs.readFileSync(path.join(rootDir, 'src/utils/csv.ts'), 'utf8');
+  assert.ok(src.includes("from '@/utils/csv'"));
   assert.ok(src.includes('.map(sanitizeCsvCell)'));
+  assert.ok(csvUtil.includes('export function sanitizeCsvCell'));
+  assert.ok(csvUtil.includes('/^[=+\\-@\\t\\r]/'));
 });
 
 test('V53-21. Refund cap strictly bounds cancellation refund to collected cash and cancels remaining receivable', () => {
@@ -1169,13 +1171,13 @@ test('V53-28. All 4 locales (vi, en, zh, ja) have identical key sets', () => {
   assert.ok(viKeys.length >= 1500, `Expected >= 1500 i18n keys, got ${viKeys.length}`);
 });
 
-test('V53-29. Version 5.3.0 parity, PUBLIC_DEMO mode, SW ntrip-static-v530, and all 9 ENABLE_REAL_* === false', () => {
+test('V53-29. Version 5.3.1 parity, PUBLIC_DEMO mode, SW ntrip-static-v531, and all 9 ENABLE_REAL_* === false', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8')) as { version: string };
-  assert.equal(pkg.version, '5.3.0');
-  assert.equal(APP_CONFIG.version, '5.3.0');
+  assert.equal(pkg.version, '5.3.1');
+  assert.equal(APP_CONFIG.version, '5.3.1');
   assert.equal(APP_CONFIG.mode, 'PUBLIC_DEMO');
   const sw = fs.readFileSync(path.join(rootDir, 'public/sw.js'), 'utf8');
-  assert.ok(sw.includes('ntrip-static-v530'), 'public/sw.js must use ntrip-static-v530');
+  assert.ok(sw.includes('ntrip-static-v531'), 'public/sw.js must use ntrip-static-v531');
   const realFlags = Object.entries(CAPABILITY_FLAGS).filter(([k]) => k.startsWith('ENABLE_REAL_'));
   assert.equal(realFlags.length, 9, `Expected 9 ENABLE_REAL_* flags, got ${realFlags.length}`);
   for (const [k, v] of realFlags) {

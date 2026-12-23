@@ -1136,6 +1136,7 @@ export function PropertyDetailPage() {
             {reserveError && <p className="text-xs font-medium text-[#DC2626]">{reserveError}</p>}
 
             <button
+              data-testid="property-book-now-btn"
               type="button"
               onClick={handleBookNow}
               disabled={!availability?.available || allocations.length === 0 || !quote?.valid}
@@ -1207,9 +1208,10 @@ export function PropertyDetailPage() {
           </div>
         </div>
         <button
+          data-testid="property-mobile-book-now-btn"
           type="button"
           onClick={handleBookNow}
-          disabled={!availability?.available || allocations.length === 0}
+          disabled={!availability?.available || allocations.length === 0 || !quote?.valid}
           className="rounded-xl bg-[#0066FF] disabled:bg-[#CBD5E1] px-5 py-2.5 text-sm font-semibold text-white whitespace-nowrap"
         >
           {t('property.bookNow')}

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /**
- * NTrip V5.3.0 — Mobile & Tablet Responsive Transaction Suite (320px, 390px, 768px)
+ * NTrip V5.3.1 — Mobile & Tablet Responsive Transaction Suite (320px, 390px, 768px)
  * Executed via: `npm run test:mobile` (project: mobile, isolated report in playwright-report/mobile).
  * Requires Playwright Chromium (configured in .github/workflows/ci-e2e.yml).
  */
@@ -30,7 +30,7 @@ async function resetOnceBeforeHydration(page: Page) {
   });
 }
 
-test.describe('NTrip V5.3.0 — Mobile & Tablet Responsive Transaction Flows', () => {
+test.describe('NTrip V5.3.1 — Mobile & Tablet Responsive Transaction Flows', () => {
   test.beforeEach(async ({ page }) => {
     await resetOnceBeforeHydration(page);
   });
@@ -69,10 +69,12 @@ test.describe('NTrip V5.3.0 — Mobile & Tablet Responsive Transaction Flows', (
   test('390px accommodation detail exposes enabled reserve action', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/vi/stays');
-    const firstStay = page.locator('a[href*="/vi/stays/"]').filter({ hasNotText: /Giờ|Hourly|Day-use|Qua đêm|Dài ngày|Deals|Near/i }).first();
+    const firstStay = page.getByTestId('property-card-link').first();
+    await expect(firstStay).toBeVisible();
     await firstStay.click();
     await expect(page).toHaveURL(/\/vi\/stays\/.+/);
-    const reserveBtn = page.getByRole('button', { name: /Đặt phòng|Giữ phòng|Reserve|Book/i }).first();
+    const reserveBtn = page.getByTestId('property-mobile-book-now-btn');
+    await expect(reserveBtn).toBeVisible();
     await expect(reserveBtn).toBeEnabled();
   });
 
@@ -81,7 +83,7 @@ test.describe('NTrip V5.3.0 — Mobile & Tablet Responsive Transaction Flows', (
     await page.goto('/vi/coffee/mist-roasters-da-lat-demo');
     await page.getByTestId('venue-book-now-btn').click();
     await expect(page).toHaveURL(/\/vi\/service-checkout/);
-    await page.getByRole('button', { name: /Xác nhận đặt|Confirm/i }).first().click();
+    await page.getByTestId('service-checkout-confirm-btn').click();
     await expect(page).toHaveURL(/\/vi\/service-bookings\/.+/);
   });
 
@@ -117,8 +119,14 @@ test.describe('NTrip V5.3.0 — Mobile & Tablet Responsive Transaction Flows', (
     await expect(page.getByTestId('ms-confirm-order-btn')).toBeDisabled();
     await page.getByTestId('ms-lock-quote-btn').click();
     await expect(page.getByTestId('ms-quote-countdown')).toBeVisible();
+    await expect(page.getByTestId('ms-confirm-order-btn')).toBeEnabled();
     await page.getByTestId('ms-confirm-order-btn').click();
     await expect(page).toHaveURL(/\/vi\/timeline/);
+    const raw = await page.evaluate(() => localStorage.getItem('ntrip-v35-store-v1'));
+    expect(raw).toBeTruthy();
+    const parsed = JSON.parse(raw!) as { state?: { structuredOrders?: Array<{ masterOrderId: string }> } };
+    expect(parsed.state?.structuredOrders?.length).toBe(1);
+    await expect(page.locator('body')).toContainText(parsed.state!.structuredOrders![0].masterOrderId);
   });
 
   test('390px gift pass issue and redeem decrements 2/2 -> 1/2', async ({ page }) => {

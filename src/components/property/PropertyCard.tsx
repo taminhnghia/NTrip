@@ -99,6 +99,7 @@ export function PropertyCard({
       } ${layout === 'list' ? 'flex flex-col sm:flex-row' : 'flex flex-col'}`}
     >
       <Link
+        data-testid="property-card-link"
         to={detailUrl}
         className={`relative block overflow-hidden bg-[#E8EFFA] ${
           layout === 'list' ? 'aspect-[4/3] sm:w-72 sm:shrink-0' : 'aspect-[4/3] w-full'
