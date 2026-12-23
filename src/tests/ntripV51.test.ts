@@ -215,13 +215,13 @@ test('V51-T14. e2e/ntrip-v51.transactions.spec.ts defines all 30 transaction jou
 });
 
 // 09Y: Release Gate
-test('V51-T15. Release gate: v5.1.0 parity, SW v510, PUBLIC_DEMO flags, clean assets, balanced ledger', () => {
+test('V51-T15. Release gate: v5.1.0+ parity, SW cache, PUBLIC_DEMO flags, clean assets, balanced ledger', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8')) as { version: string };
-  assert.equal(pkg.version, '5.1.0');
-  assert.equal(APP_CONFIG.version, '5.1.0');
+  assert.ok(Number.parseFloat(pkg.version) >= 5.1, `Expected >= 5.1, got ${pkg.version}`);
+  assert.equal(APP_CONFIG.version, pkg.version);
   assert.equal(APP_CONFIG.mode, 'PUBLIC_DEMO');
   const sw = fs.readFileSync(path.join(rootDir, 'public/sw.js'), 'utf8');
-  assert.ok(sw.includes('ntrip-static-v510'));
+  assert.match(sw, /ntrip-static-v\d+/);
   for (const [k, v] of Object.entries(CAPABILITY_FLAGS).filter(([key]) => key.startsWith('ENABLE_REAL_'))) {
     assert.equal(v, false, `${k} must remain false in PUBLIC_DEMO`);
   }

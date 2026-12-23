@@ -185,18 +185,21 @@ export function PassPage() {
         </div>
         <div className="flex flex-wrap gap-2 text-xs">
           <input
+            data-testid="gift-recipient-input"
             value={giftRecipient}
             onChange={(e) => setGiftRecipient(e.target.value)}
             placeholder={t('v50.giftRecipientPlaceholder')}
             className="flex-1 min-w-[160px] rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2"
           />
           <input
+            data-testid="gift-message-input"
             value={giftMessage}
             onChange={(e) => setGiftMessage(e.target.value)}
             placeholder={t('v50.giftMessagePlaceholder')}
             className="flex-1 min-w-[200px] rounded-xl border border-[#CBD5E1] bg-[#F8FAFC] px-3 py-2"
           />
           <button
+            data-testid="gift-issue-btn"
             type="button"
             onClick={() => {
               const nowIso = new Date().toISOString().slice(0, 10);
@@ -225,15 +228,16 @@ export function PassPage() {
         {giftPasses.length > 0 && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
             {giftPasses.map((gp) => (
-              <div key={gp.giftPassId} className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 flex items-center justify-between gap-2">
+              <div key={gp.giftPassId} data-testid="gift-pass-card" className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 flex items-center justify-between gap-2">
                 <div>
                   <div className="font-bold text-[#10233F]">{gp.title[locale]} · {gp.recipientName}</div>
-                  <div className="text-[11px] font-mono text-[#0066FF]">{gp.code}</div>
-                  <div className="text-[11px] text-[#64748B] tabular-nums">
+                  <div data-testid="gift-pass-code" className="text-[11px] font-mono text-[#0066FF]">{gp.code}</div>
+                  <div data-testid="gift-pass-remaining" className="text-[11px] text-[#64748B] tabular-nums">
                     {gp.remainingEntitlement}/{gp.totalEntitlement} · {gp.validUntilIso}
                   </div>
                 </div>
                 <button
+                  data-testid="gift-redeem-btn"
                   type="button"
                   onClick={() => {
                     const r = redeemGiftPass({

@@ -562,7 +562,11 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
           return { ok: false, reason: 'HOLD_EXPIRED' };
         }
 
-        // 0. V4.5 optional strict Quote & Hold verification
+        // 0. Reject any explicit client-supplied integrity bypass flag
+        if (ctx && ctx.requireQuoteAndHold === false) {
+          return { ok: false, reason: 'CLIENT_BYPASS_FORBIDDEN' };
+        }
+        // V4.5/V5.2 strict Quote & Hold verification (public UI routes exclusively through submitAuthoritativeOrderV50)
         let matchedQuote: AuthoritativeQuoteRecordV45 | undefined;
         let matchedHold: AuthoritativeHoldRecordV45 | undefined;
         if (ctx?.requireQuoteAndHold) {

@@ -456,12 +456,12 @@ export function TransferDetailPage() {
               addonIds: [],
             });
             return (
-              <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2 text-xs">
+              <div data-testid="transfer-legs-box" className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2 text-xs">
                 <div className="font-bold text-[#10233F]">
                   {matchedRoute.label[locale]} · {matchedRoute.estimatedMinutes}m ({plan.legs.length} {t('v51.transferLegsLabel')})
                 </div>
                 {plan.legs.map((leg) => (
-                  <div key={`${leg.legIndex}-${leg.direction}`} className="flex justify-between text-[#475569] tabular-nums">
+                  <div data-testid="transfer-leg-row" key={`${leg.legIndex}-${leg.direction}`} className="flex justify-between text-[#475569] tabular-nums">
                     <span>#{leg.legIndex + 1} · {leg.direction.toUpperCase()} ({leg.fromBranchId} → {leg.toBranchId})</span>
                     <span>{leg.durationMinutes}m</span>
                   </div>
@@ -498,7 +498,7 @@ export function TransferDetailPage() {
           <input type="text" placeholder={t('mkt.flightNumberPlaceholder')} value={flightNumber} onChange={(e) => setFlightNumber(e.target.value)} className="w-full h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm" />
 
           <label className="flex items-center justify-between gap-2 text-xs rounded-xl border border-[#E2E8F0] p-3 cursor-pointer">
-            <span className="flex items-center gap-2"><input type="checkbox" checked={roundTrip} onChange={(e) => setRoundTrip(e.target.checked)} /> {t('mkt.roundTripOption')}</span>
+            <span className="flex items-center gap-2"><input data-testid="transfer-roundtrip-checkbox" type="checkbox" checked={roundTrip} onChange={(e) => setRoundTrip(e.target.checked)} /> {t('mkt.roundTripOption')}</span>
             <span className="text-[#0F766E] font-semibold">-10% return</span>
           </label>
 
@@ -516,8 +516,8 @@ export function TransferDetailPage() {
           </div>
 
           <div className="flex gap-2">
-            <button type="button" disabled={!quote.valid} onClick={() => handleAdd(false)} className="flex-1 h-11 rounded-xl border border-[#10233F] text-[#10233F] text-sm font-semibold disabled:opacity-40">{t('mkt.addToCart')}</button>
-            <button type="button" disabled={!quote.valid} onClick={() => handleAdd(true)} className="flex-1 h-11 rounded-xl bg-[#0066FF] text-white text-sm font-semibold disabled:opacity-40">{t('mkt.bookNow')}</button>
+            <button data-testid="transfer-add-cart-btn" type="button" disabled={!quote.valid} onClick={() => handleAdd(false)} className="flex-1 h-11 rounded-xl border border-[#10233F] text-[#10233F] text-sm font-semibold disabled:opacity-40">{t('mkt.addToCart')}</button>
+            <button data-testid="transfer-book-now-btn" type="button" disabled={!quote.valid} onClick={() => handleAdd(true)} className="flex-1 h-11 rounded-xl bg-[#0066FF] text-white text-sm font-semibold disabled:opacity-40">{t('mkt.bookNow')}</button>
           </div>
         </aside>
       </div>

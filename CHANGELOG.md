@@ -1,5 +1,12 @@
 # CHANGELOG — NTrip
 
+## v5.2.0 — Mega Sprint 10: Pilot Readiness — Real Transaction QA & UX Excellence (`PILOT_CANDIDATE`) (2026-12-23)
+### Added & Fixed
+- **Client Integrity Bypass Closure (`src/stores/useNTripV35Store.ts`)**: `submitStructuredOrder` explicitly rejects `validationContext: { requireQuoteAndHold: false }` with `CLIENT_BYPASS_FORBIDDEN`; public UI verified to route exclusively through `submitAuthoritativeOrderV50`.
+- **Mutually Exclusive Playwright Projects (`playwright.config.ts`, `package.json`)**: Split into `smoke` (`@smoke`), `desktop` (excludes smoke & mobile), and `mobile` (`320px`/`390px`), with HTML report, trace on failure, and failure screenshots.
+- **30 Strict E2E Transaction Journeys & Mobile Suite**: Authored `e2e/ntrip-v52.transactions.spec.ts` (zero silent `if (await` skips) and `e2e/ntrip-v52.mobile.spec.ts`; added stable `data-testid` hooks on `MultiServicePage`, `PassPage`, `RentalsTransfersPages`, and `LocalServicesPages`; removed stale `NTrip v5.1.0` assertions from legacy E2E specs.
+- **Regression Suite, SW, Release Docs**: Added `src/tests/ntripV52.test.ts` (12 checks; **15 suites total**), bumped version to `5.2.0` and SW cache to `ntrip-static-v520`, and added honest `PILOT_CANDIDATE` docs (`docs/NTRIP_V51_KNOWN_ISSUES.md`, `docs/NTRIP_V52_*.md`). Local Chromium execution remains `BLOCKED` and configured in `.github/workflows/ci-e2e.yml`.
+
 ## v5.1.0 — Mega Sprint 09: One Experience — Full Integration & Stable Release (2026-12-23)
 ### Added & Fixed
 - **P0 Financial Integrity (`src/services/v50SuperCoreService.ts`)**: Fixed `allocateExactBigIntV50` to reject empty weights or zero total weights when `totalAmountVnd > 0`, assert safe-integer conversion bounds, and verify exact `BigInt` sum invariants (covered by 250 deterministic randomized trials).

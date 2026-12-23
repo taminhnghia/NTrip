@@ -650,7 +650,7 @@ export function MultiServicePage() {
       {/* Actions */}
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-4">
         {lockConflictReason && (
-          <div role="alert" className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs text-[#991B1B] flex items-center gap-2">
+          <div role="alert" data-testid="ms-lock-conflict" className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs text-[#991B1B] flex items-center gap-2">
             <AlertTriangle className="h-4 w-4 shrink-0" />
             <span>{t('v51.lockConflictPrefix')}: <strong>{lockConflictReason}</strong></span>
           </div>
@@ -658,26 +658,27 @@ export function MultiServicePage() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="space-y-1">
             <p className="text-xs text-[#64748B] max-w-xl">{t('v35.msDemoFooter')}</p>
-            <p className="text-sm font-bold text-[#10233F] tabular-nums">{t('v35.msSubtotalDemo')}: {fmt(finalPayableTotalVnd)}</p>
+            <p data-testid="ms-subtotal" className="text-sm font-bold text-[#10233F] tabular-nums">{t('v35.msSubtotalDemo')}: {fmt(finalPayableTotalVnd)}</p>
             {activeQuoteId && quoteCountdown && (
-              <p className={`text-[11px] font-medium tabular-nums ${quoteCountdown.expired ? 'text-[#DC2626]' : 'text-[#0F766E]'}`}>
+              <p data-testid="ms-quote-countdown" className={`text-[11px] font-medium tabular-nums ${quoteCountdown.expired ? 'text-[#DC2626]' : 'text-[#0F766E]'}`}>
                 {t('v45.quoteActiveLabel')}: {activeQuoteId} ({quoteCountdown.text})
                 {holdCountdown ? ` · ${t('v51.holdCountdownLabel')}: ${holdCountdown.text}` : ''}
               </p>
             )}
             {!activeQuoteId && (
-              <p className="text-[11px] text-[#64748B]">{t('v51.lockFirstHint')}</p>
+              <p data-testid="ms-lock-hint" className="text-[11px] text-[#64748B]">{t('v51.lockFirstHint')}</p>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
-            <button type="button" onClick={handleLockQuoteAndHold} disabled={!result.allValid || isPastDate || !isOnline} className="inline-flex items-center gap-2 rounded-xl border border-[#00B8A9] text-[#0F766E] hover:bg-[#CCFBF1]/40 disabled:border-[#CBD5E1] disabled:text-[#94A3B8] px-4 py-3 text-xs font-semibold transition-colors">
+            <button data-testid="ms-lock-quote-btn" type="button" onClick={handleLockQuoteAndHold} disabled={!result.allValid || isPastDate || !isOnline} className="inline-flex items-center gap-2 rounded-xl border border-[#00B8A9] text-[#0F766E] hover:bg-[#CCFBF1]/40 disabled:border-[#CBD5E1] disabled:text-[#94A3B8] px-4 py-3 text-xs font-semibold transition-colors">
               {activeQuoteId ? t('v45.quoteRefreshBtn') : t('v45.quoteLockBtn')}
             </button>
-            <button type="button" onClick={handleAddBundleToCart} disabled={!result.allValid || isPastDate} className="inline-flex items-center gap-2 rounded-xl border border-[#0066FF] text-[#0066FF] hover:bg-[#EFF6FF] disabled:border-[#CBD5E1] disabled:text-[#94A3B8] px-4 py-3 text-sm font-semibold transition-colors">
+            <button data-testid="ms-add-cart-btn" type="button" onClick={handleAddBundleToCart} disabled={!result.allValid || isPastDate} className="inline-flex items-center gap-2 rounded-xl border border-[#0066FF] text-[#0066FF] hover:bg-[#EFF6FF] disabled:border-[#CBD5E1] disabled:text-[#94A3B8] px-4 py-3 text-sm font-semibold transition-colors">
               <ShoppingBag className="h-4 w-4" />
               {t('v35.msAddToCartBtn')}
             </button>
             <button
+              data-testid="ms-confirm-order-btn"
               type="button"
               onClick={handleConfirmStructuredOrder}
               disabled={!result.allValid || isPastDate || !isOnline || !activeQuoteId || !activeHoldId || Boolean(quoteCountdown?.expired) || Boolean(holdCountdown?.expired)}

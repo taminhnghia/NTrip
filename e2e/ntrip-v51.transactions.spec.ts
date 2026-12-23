@@ -229,6 +229,6 @@ test.describe('NTrip V5.1.0 — 30 Transaction Acceptance Journeys', () => {
     await page.goto('/vi/admin');
     await page.waitForLoadState('networkidle');
     await expect(page.locator('h1').first()).toBeVisible();
-    await expect(page.locator('footer')).toContainText('NTrip v5.1.0');
+    await expect(page.locator('footer')).toContainText('NTrip v');
   });
 });

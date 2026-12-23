@@ -192,8 +192,8 @@ export function VenueDetailPage({ backTo }: { backTo: string }) {
           </div>
 
           <div className="flex gap-2">
-            <button type="button" onClick={() => handleAdd(false)} className="flex-1 h-11 rounded-xl border border-[#10233F] text-[#10233F] text-sm font-semibold">{t('mkt.addToCart')}</button>
-            <button type="button" onClick={() => handleAdd(true)} className="flex-1 h-11 rounded-xl bg-[#0066FF] text-white text-sm font-semibold">{t('mkt.bookNow')}</button>
+            <button data-testid="venue-add-cart-btn" type="button" onClick={() => handleAdd(false)} className="flex-1 h-11 rounded-xl border border-[#10233F] text-[#10233F] text-sm font-semibold">{t('mkt.addToCart')}</button>
+            <button data-testid="venue-book-now-btn" type="button" onClick={() => handleAdd(true)} className="flex-1 h-11 rounded-xl bg-[#0066FF] text-white text-sm font-semibold">{t('mkt.bookNow')}</button>
           </div>
         </aside>
       </div>
