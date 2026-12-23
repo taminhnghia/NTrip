@@ -17,6 +17,8 @@ import { useMarketplaceStore } from '@/stores/useMarketplaceStore';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { ServiceCard } from '@/components/marketplace/ServiceCard';
 import { SmartImage } from '@/components/common/SmartImage';
+import { IndustryStorefrontView } from '@/components/v50/IndustryStorefrontView';
+import { MOBILITY_ROUTES_V50, calculateMobilityPlanV50 } from '@/services/v50SuperCoreService';
 
 const DEFAULT_START_DATE = format(addDays(new Date(), 3), 'yyyy-MM-dd');
 const DEFAULT_END_DATE = format(addDays(new Date(), 5), 'yyyy-MM-dd');
@@ -222,6 +224,13 @@ export function RentalDetailPage() {
               {vehicle.maintenanceBlocks.map((b) => `${b.startIso.replace('T', ' ')} → ${b.endIso.replace('T', ' ')} (${b.reason})`).join('; ')}
             </div>
           )}
+
+          <IndustryStorefrontView
+            industry="vehicle_rental"
+            locale={locale}
+            activeLabel={t('v50.storefrontSectionsLabel')}
+            modesLabel={t('v50.commerceModesLabel')}
+          />
         </div>
 
         <aside className="lg:col-span-5 rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-4">
@@ -424,6 +433,43 @@ export function TransferDetailPage() {
             <div className="flex items-center gap-2"><Luggage className="h-4 w-4 text-[#0066FF]" /><span>Max {transfer.maxLuggage} bags</span></div>
             <div className="flex items-center gap-2"><Clock className="h-4 w-4 text-[#0066FF]" /><span>{transfer.durationMinutes} min · {transfer.waitingFreeMinutes}m wait</span></div>
           </div>
+          {(() => {
+            const matchedRoute =
+              MOBILITY_ROUTES_V50.find((r) => r.routeId.includes(transfer.destinationSlug.split('-')[0])) ?? MOBILITY_ROUTES_V50[0];
+            const [hh, mm] = pickupTime.split(':').map((n) => Number(n) || 0);
+            const pickupMs = Date.parse(`${date}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00+07:00`);
+            const safePickupMs = Number.isFinite(pickupMs) ? pickupMs : Date.now() + 86400000;
+            const plan = calculateMobilityPlanV50({
+              mode: roundTrip ? 'round_trip_transfer' : 'airport_transfer',
+              routeId: matchedRoute.routeId,
+              pickupBranchId: matchedRoute.originBranchId,
+              returnBranchId: matchedRoute.destinationBranchId,
+              allowCrossBranchReturn: true,
+              pickupUtcMs: safePickupMs,
+              returnUtcMs: roundTrip ? safePickupMs + 2 * 86400000 : undefined,
+              pickupOpeningHour: 5,
+              pickupClosingHour: 23,
+              returnOpeningHour: 5,
+              returnClosingHour: 23,
+              baseRentalPriceVnd: transfer.baseFareVnd,
+              refundableDepositVnd: 0,
+              addonIds: [],
+            });
+            return (
+              <div className="rounded-2xl border border-[#E2E8F0] bg-[#F8FAFC] p-4 space-y-2 text-xs">
+                <div className="font-bold text-[#10233F]">
+                  {matchedRoute.label[locale]} · {matchedRoute.estimatedMinutes}m ({plan.legs.length} {t('v51.transferLegsLabel')})
+                </div>
+                {plan.legs.map((leg) => (
+                  <div key={`${leg.legIndex}-${leg.direction}`} className="flex justify-between text-[#475569] tabular-nums">
+                    <span>#{leg.legIndex + 1} · {leg.direction.toUpperCase()} ({leg.fromBranchId} → {leg.toBranchId})</span>
+                    <span>{leg.durationMinutes}m</span>
+                  </div>
+                ))}
+                {!plan.ok && <p className="text-[#DC2626] font-medium">{plan.reason}</p>}
+              </div>
+            );
+          })()}
         </div>
 
         <aside className="lg:col-span-5 rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-4">

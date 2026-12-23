@@ -1,7 +1,7 @@
 {
   "name": "ntrip",
   "private": true,
-  "version": "5.0.0",
+  "version": "5.1.0",
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
@@ -9,8 +9,8 @@
     "preview": "vite preview",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
-    "test": "tsx src/tests/bookingIntegrity.test.ts && tsx src/tests/reelsV13.test.ts && tsx src/tests/marketplace.test.ts && tsx src/tests/flexibleStay.test.ts && tsx src/tests/phase04c.test.ts && tsx src/tests/ntripV2.test.ts && tsx src/tests/ntripV21.test.ts && tsx src/tests/ntripV25.test.ts && tsx src/tests/ntripV30.test.ts && tsx src/tests/ntripV35.test.ts && tsx src/tests/ntripV40.test.ts && tsx src/tests/ntripV45.test.ts && tsx src/tests/ntripV50.test.ts",
-    "test:run": "tsx src/tests/bookingIntegrity.test.ts && tsx src/tests/reelsV13.test.ts && tsx src/tests/marketplace.test.ts && tsx src/tests/flexibleStay.test.ts && tsx src/tests/phase04c.test.ts && tsx src/tests/ntripV2.test.ts && tsx src/tests/ntripV21.test.ts && tsx src/tests/ntripV25.test.ts && tsx src/tests/ntripV30.test.ts && tsx src/tests/ntripV35.test.ts && tsx src/tests/ntripV40.test.ts && tsx src/tests/ntripV45.test.ts && tsx src/tests/ntripV50.test.ts",
+    "test": "tsx src/tests/bookingIntegrity.test.ts && tsx src/tests/reelsV13.test.ts && tsx src/tests/marketplace.test.ts && tsx src/tests/flexibleStay.test.ts && tsx src/tests/phase04c.test.ts && tsx src/tests/ntripV2.test.ts && tsx src/tests/ntripV21.test.ts && tsx src/tests/ntripV25.test.ts && tsx src/tests/ntripV30.test.ts && tsx src/tests/ntripV35.test.ts && tsx src/tests/ntripV40.test.ts && tsx src/tests/ntripV45.test.ts && tsx src/tests/ntripV50.test.ts && tsx src/tests/ntripV51.test.ts",
+    "test:run": "tsx src/tests/bookingIntegrity.test.ts && tsx src/tests/reelsV13.test.ts && tsx src/tests/marketplace.test.ts && tsx src/tests/flexibleStay.test.ts && tsx src/tests/phase04c.test.ts && tsx src/tests/ntripV2.test.ts && tsx src/tests/ntripV21.test.ts && tsx src/tests/ntripV25.test.ts && tsx src/tests/ntripV30.test.ts && tsx src/tests/ntripV35.test.ts && tsx src/tests/ntripV40.test.ts && tsx src/tests/ntripV45.test.ts && tsx src/tests/ntripV50.test.ts && tsx src/tests/ntripV51.test.ts",
     "test:booking": "tsx src/tests/bookingIntegrity.test.ts && tsx src/tests/flexibleStay.test.ts && tsx src/tests/phase04c.test.ts",
     "test:regression": "npm run test:run",
     "test:v21": "tsx src/tests/ntripV21.test.ts",
@@ -20,6 +20,7 @@
     "test:v40": "tsx src/tests/ntripV40.test.ts",
     "test:v45": "tsx src/tests/ntripV45.test.ts",
     "test:v50": "tsx src/tests/ntripV50.test.ts",
+    "test:v51": "tsx src/tests/ntripV51.test.ts",
     "test:smoke": "playwright test --grep @smoke",
     "test:e2e": "playwright test",
     "test:mobile": "playwright test --project=mobile",

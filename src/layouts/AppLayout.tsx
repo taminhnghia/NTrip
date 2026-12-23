@@ -3,12 +3,12 @@ import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
   Bell,
   Briefcase,
+  CalendarCheck,
   Compass,
   Download,
   Globe,
   Heart,
-  Home,
-  PlaySquare,
+  MapPin,
   RotateCcw,
   Search,
   ShoppingBag,
@@ -375,11 +375,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   <li><Link to={lp('/timeline')} className="hover:text-white">{t('v35.footerTimeline')}</Link></li>
                   <li><Link to={lp('/discover')} className="hover:text-white">{t('v40.footerDiscover')}</Link></li>
                   <li><Link to={lp('/personal-day')} className="hover:text-white">{t('v45.footerPersonalDay')}</Link></li>
-                  <li><Link to={lp('/v5')} className="hover:text-white">{t('v50.footerSuperPlatform')}</Link></li>
                   <li><Link to={lp('/center')} className="hover:text-white">{t('v40.footerCenter')}</Link></li>
-                  <li><Link to={lp('/concierge')} className="hover:text-white">{t('v35.adminFooterLabel')}</Link></li>
-                  <li><Link to={lp('/admin')} className="hover:text-white">{t('v35.adminNavLabel')}</Link></li>
-                  <li><Link to={lp('/partner')} className="hover:text-white">{t('nav.partner')}</Link></li>
                   <li><Link to={lp('/mobility')} className="hover:text-white">{t('v21.mobilityLabel')}</Link></li>
                   <li><Link to={lp('/local')} className="hover:text-white">{t('v21.localLabel')}</Link></li>
                   <li><Link to={lp('/combo-builder')} className="hover:text-white">{t('v21.comboBuilderLabel')}</Link></li>
@@ -387,8 +383,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   <li><Link to={lp('/trip-wallet')} className="hover:text-white">{t('v21.tripWalletLabel')}</Link></li>
                   <li><Link to={lp('/rewards')} className="hover:text-white">{t('v21.rewardsLabel')}</Link></li>
                   <li><Link to={lp('/vouchers')} className="hover:text-white">{t('v21.vouchersLabel')}</Link></li>
-                  <li><Link to={lp('/creator')} className="hover:text-white">{t('v21.creatorLabel')}</Link></li>
-                  <li><Link to={lp('/affiliate')} className="hover:text-white">{t('v21.affiliateLabel')}</Link></li>
                   <li><Link to={lp('/guides')} className="hover:text-white">{t('sections.guidesTitle')}</Link></li>
                   <li><Link to={lp('/about')} className="hover:text-white">{t('v21.aboutLabel')}</Link></li>
                 </ul>
@@ -401,7 +395,14 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   <li><Link to={lp('/contact')} className="hover:text-white">{t('v21.contactLabel')}</Link></li>
                   <li><Link to={lp('/privacy')} className="hover:text-white">{t('v21.privacyLabel')}</Link></li>
                   <li><Link to={lp('/terms')} className="hover:text-white">{t('v21.termsLabel')}</Link></li>
+                  <li className="pt-2 border-t border-white/10 text-[11px] font-semibold text-white/50">{t('v51.operatorToolsHeading')}</li>
+                  <li><Link to={lp('/partner')} className="hover:text-white">{t('nav.partner')}</Link></li>
+                  <li><Link to={lp('/creator')} className="hover:text-white">{t('v21.creatorLabel')}</Link></li>
+                  <li><Link to={lp('/affiliate')} className="hover:text-white">{t('v21.affiliateLabel')}</Link></li>
+                  <li><Link to={lp('/concierge')} className="hover:text-white">{t('v35.adminFooterLabel')}</Link></li>
+                  <li><Link to={lp('/admin')} className="hover:text-white">{t('v35.adminNavLabel')}</Link></li>
                   <li><Link to={lp('/diagnostics')} className="hover:text-white">{t('v21.diagnosticsLabel')}</Link></li>
+                  <li><Link to={lp('/v5')} className="hover:text-white">{t('v51.capabilityShowcaseLabel')}</Link></li>
                   <li>
                     <button
                       type="button"
@@ -432,16 +433,15 @@ export function AppLayout({ children }: { children: ReactNode }) {
         aria-label="Mobile navigation"
       >
         {[
-          { to: '/', label: t('nav.explore'), icon: Home },
-          { to: '/stays', label: t('nav.search'), icon: Search },
-          { to: '/reels', label: t('nav.reels'), icon: PlaySquare },
-          { to: '/trips', label: t('nav.trips'), icon: Briefcase },
-          { to: '/profile', label: t('nav.profile'), icon: User },
+          { to: '/discover', label: t('v51.mobDiscover'), icon: Compass },
+          { to: '/near-me', label: t('v51.mobNearby'), icon: MapPin },
+          { to: '/planner', label: t('v51.mobPlan'), icon: CalendarCheck },
+          { to: '/center', label: t('v51.mobBookings'), icon: Briefcase },
+          { to: '/profile', label: t('v51.mobAccount'), icon: User },
         ].map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
             to={lp(to)}
-            end={to === '/'}
             className={({ isActive }) =>
               `flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
                 isActive ? 'text-[#0066FF]' : 'text-[#64748B]'

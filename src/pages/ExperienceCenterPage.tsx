@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Award, Bookmark, HelpCircle, Layers, RefreshCw, RotateCcw } from 'lucide-react';
+import { Award, Bookmark, Gift, HelpCircle, Layers, RefreshCw, RotateCcw, Users } from 'lucide-react';
 import { useNTripV35Store } from '@/stores/useNTripV35Store';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { useFlexibleStayStore } from '@/stores/useFlexibleStayStore';
@@ -26,32 +26,41 @@ export function ExperienceCenterPage() {
   const savedCatalogIds = useNTripV35Store((s) => s.savedCatalogIds);
   const rewardsPointsDemo = useNTripV35Store((s) => s.rewardsPointsDemo);
   const refundRecords = useNTripV35Store((s) => s.refundRecords);
+  const giftPasses = useNTripV35Store((s) => s.giftPasses);
+  const groupTrips = useNTripV35Store((s) => s.groupTrips);
+  const demoCustomer = useNTripV35Store((s) => s.demoCustomer);
   const supportRequests = useNTripV35Store((s) => s.supportRequests);
   const createSupportRequest = useNTripV35Store((s) => s.createSupportRequest);
   const resetPersonalization = useNTripV35Store((s) => s.resetPersonalization);
 
   const unifiedOrders = useMemo(() => {
+    const seen = new Set<string>();
     const rows: Array<{ id: string; kind: string; date: string; status: string; amountVnd: number; to: string }> = [];
+    const pushUnique = (row: { id: string; kind: string; date: string; status: string; amountVnd: number; to: string }) => {
+      if (seen.has(row.id)) return;
+      seen.add(row.id);
+      rows.push(row);
+    };
     for (const o of structuredOrders) {
-      rows.push({ id: o.masterOrderId, kind: 'Structured Order', date: o.bookingDateIso, status: o.orderStatus, amountVnd: o.totalChargesVnd, to: '/timeline' });
+      pushUnique({ id: o.masterOrderId, kind: 'Structured Order', date: o.bookingDateIso, status: o.orderStatus, amountVnd: o.totalChargesVnd, to: '/timeline' });
     }
     for (const b of legacyStays) {
-      rows.push({ id: b.id, kind: 'Stay', date: b.checkIn, status: b.bookingStatus, amountVnd: b.priceSnapshot.totalPayableVnd, to: `/bookings/${b.id}` });
+      pushUnique({ id: b.id, kind: 'Stay', date: b.checkIn, status: b.bookingStatus, amountVnd: b.priceSnapshot.totalPayableVnd, to: `/bookings/${b.id}` });
     }
     for (const fb of flexBookings) {
-      rows.push({ id: fb.id, kind: 'Flexible Stay', date: fb.startLocalIso.slice(0, 10), status: fb.status, amountVnd: fb.priceSnapshot.totalPayableVnd, to: `/my-bookings/${fb.id}` });
+      pushUnique({ id: fb.id, kind: 'Flexible Stay', date: fb.startLocalIso.slice(0, 10), status: fb.status, amountVnd: fb.priceSnapshot.totalPayableVnd, to: `/my-bookings/${fb.id}` });
     }
     for (const sb of childReservations) {
-      rows.push({ id: sb.id, kind: sb.serviceType, date: sb.date || sb.createdAt.slice(0, 10), status: sb.bookingStatus, amountVnd: sb.totalVnd, to: `/service-bookings/${sb.id}` });
+      pushUnique({ id: sb.id, kind: sb.serviceType, date: sb.date || sb.createdAt.slice(0, 10), status: sb.bookingStatus, amountVnd: sb.totalVnd, to: `/service-bookings/${sb.id}` });
     }
     for (const fo of foodOrders) {
-      rows.push({ id: fo.id, kind: 'Cafe/Food', date: fo.scheduledDate || fo.createdAt.slice(0, 10), status: fo.status, amountVnd: fo.totalVnd, to: '/my-food-orders' });
+      pushUnique({ id: fo.id, kind: 'Cafe/Food', date: fo.scheduledDate || fo.createdAt.slice(0, 10), status: fo.status, amountVnd: fo.totalVnd, to: '/my-food-orders' });
     }
     for (const sa of spaAppointments) {
-      rows.push({ id: sa.id, kind: 'Spa', date: sa.date, status: sa.status, amountVnd: sa.priceVnd, to: '/my-appointments' });
+      pushUnique({ id: sa.id, kind: 'Spa', date: sa.date, status: sa.status, amountVnd: sa.priceVnd, to: '/my-appointments' });
     }
     for (const tf of transferReservations) {
-      rows.push({ id: tf.id, kind: 'Transfer', date: tf.pickupDatetimeIso.slice(0, 10), status: tf.status, amountVnd: tf.totalPriceVnd, to: `/my-transfers/${tf.id}` });
+      pushUnique({ id: tf.id, kind: 'Transfer', date: tf.pickupDatetimeIso.slice(0, 10), status: tf.status, amountVnd: tf.totalPriceVnd, to: `/my-transfers/${tf.id}` });
     }
     return rows.sort((a, b) => b.date.localeCompare(a.date));
   }, [structuredOrders, legacyStays, flexBookings, childReservations, foodOrders, spaAppointments, transferReservations]);
@@ -78,6 +87,9 @@ export function ExperienceCenterPage() {
           {t('v40.centerEyebrow')} · PUBLIC_DEMO
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold text-[#10233F] tracking-tight">{t('v40.centerTitle')}</h1>
+        <p className="text-xs text-[#64748B]">
+          {demoCustomer ? `${demoCustomer.displayName} (${demoCustomer.email})` : t('v51.demoAccountNotice')}
+        </p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -140,6 +152,56 @@ export function ExperienceCenterPage() {
           </div>
         )}
       </section>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-[#10233F] flex items-center gap-2">
+              <Gift className="h-4 w-4 text-[#0066FF]" />
+              {t('v51.centerGiftPasses')} ({giftPasses.length})
+            </h2>
+            <Link to={lp('/pass')} className="text-xs font-semibold text-[#0066FF] hover:underline">
+              {t('v51.manageLink')} →
+            </Link>
+          </div>
+          {giftPasses.length === 0 ? (
+            <p className="text-xs text-[#64748B]">{t('v51.noGiftPasses')}</p>
+          ) : (
+            <div className="space-y-1.5 text-xs">
+              {giftPasses.slice(0, 5).map((gp) => (
+                <div key={gp.giftPassId} className="rounded-lg bg-[#F6F8FC] px-3 py-2 flex items-center justify-between">
+                  <span className="font-mono font-semibold text-[#10233F]">{gp.code}</span>
+                  <span className="text-[#64748B] tabular-nums">{fmt(gp.faceValueVnd)} · {gp.remainingEntitlement}/{gp.totalEntitlement}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+
+        <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <h2 className="text-sm font-bold text-[#10233F] flex items-center gap-2">
+              <Users className="h-4 w-4 text-[#00B8A9]" />
+              {t('v51.centerGroupPlans')} ({groupTrips.length})
+            </h2>
+            <Link to={lp('/group-travel')} className="text-xs font-semibold text-[#0066FF] hover:underline">
+              {t('v51.manageLink')} →
+            </Link>
+          </div>
+          {groupTrips.length === 0 ? (
+            <p className="text-xs text-[#64748B]">{t('v51.noGroupPlans')}</p>
+          ) : (
+            <div className="space-y-1.5 text-xs">
+              {groupTrips.slice(0, 5).map((gt) => (
+                <div key={gt.groupId} className="rounded-lg bg-[#F6F8FC] px-3 py-2 flex items-center justify-between">
+                  <span className="font-semibold text-[#10233F]">{gt.title}</span>
+                  <span className="text-[#64748B] tabular-nums">{gt.participants.length} · {gt.expenses.length}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+      </div>
 
       {savedItems.length > 0 && (
         <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">

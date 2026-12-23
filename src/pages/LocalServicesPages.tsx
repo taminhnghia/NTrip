@@ -15,7 +15,9 @@ import { useMarketplaceStore } from '@/stores/useMarketplaceStore';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { ServiceCard } from '@/components/marketplace/ServiceCard';
 import { SmartImage } from '@/components/common/SmartImage';
+import { IndustryStorefrontView } from '@/components/v50/IndustryStorefrontView';
 import type { LocalVenueKind } from '@/types';
+import type { IndustryKindV50 } from '@/types/v50';
 
 const DEFAULT_DATE = format(addDays(new Date(), 3), 'yyyy-MM-dd');
 
@@ -152,6 +154,12 @@ export function VenueDetailPage({ backTo }: { backTo: string }) {
           <h1 className="text-2xl sm:text-3xl font-bold text-[#172B4D]">{venue.title[locale]}</h1>
           <p className="text-sm text-[#64748B]">{venue.description[locale]}</p>
           <p className="text-xs text-[#64748B]"><strong className="text-[#172B4D]">{t('mkt.address')}:</strong> {venue.address[locale]}</p>
+          <IndustryStorefrontView
+            industry={(venue.kind === 'wellness' ? 'spa' : venue.kind === 'coffee' ? 'cafe' : 'restaurant') as IndustryKindV50}
+            locale={locale}
+            activeLabel={t('v50.storefrontSectionsLabel')}
+            modesLabel={t('v50.commerceModesLabel')}
+          />
         </div>
 
         <aside className="lg:col-span-5 rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-4">
@@ -293,6 +301,12 @@ export function LocalProductDetailPage() {
         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-4">
           <div className="text-xs text-[#64748B]">{product.categoryLabel[locale]} · {product.originNote[locale]}</div>
           <h1 className="text-2xl font-bold text-[#172B4D]">{product.title[locale]}</h1>
+          <IndustryStorefrontView
+            industry="local_retail"
+            locale={locale}
+            activeLabel={t('v50.storefrontSectionsLabel')}
+            modesLabel={t('v50.commerceModesLabel')}
+          />
           <p className="text-sm text-[#64748B]">{product.description[locale]}</p>
           <div className="text-xl font-bold text-[#10233F] tabular-nums">{fmt(product.priceVnd)} <span className="text-xs font-normal text-[#64748B]">/ {product.unitLabel[locale]}</span></div>
           <input type="number" min={1} max={product.stockCount} value={qty} onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))} className="w-28 h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm tabular-nums" />

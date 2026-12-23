@@ -15,7 +15,7 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
 
     steps:
       - name: Checkout
@@ -30,35 +30,66 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Record build metadata
+        run: |
+          set -euo pipefail
+          APP_VER="$(node -p "require('./package.json').version")"
+          echo "### NTrip Release Gate" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Commit SHA: \`${GITHUB_SHA}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Version: \`${APP_VER}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Operating Mode: \`PUBLIC_DEMO\`" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Check i18n parity
         run: npm run check:i18n
 
       - name: TypeScript typecheck
         run: npm run lint
 
-      - name: Run unit & regression test suite
+      - name: Run unit & integration suites
         run: npm run test:run
 
       - name: Build production bundle (PUBLIC_DEMO)
         run: npm run build
 
-      - name: Install Playwright Chromium
+      - name: Install Playwright Chromium with system deps
         run: npx playwright install --with-deps chromium
 
-      - name: Run Playwright smoke, E2E & mobile suites
+      - name: Run Playwright smoke, transaction E2E & mobile suites
         env:
           BASE_URL: ${{ github.event.inputs.base_url }}
         run: |
-          if [ -n "$BASE_URL" ]; then
-            npm run test:smoke && npm run test:e2e && npm run test:mobile
+          set -euo pipefail
+          run_suites() {
+            local target="$1"
+            echo "Running Playwright suites against: ${target}"
+            BASE_URL="${target}" npm run test:smoke
+            BASE_URL="${target}" npm run test:e2e
+            BASE_URL="${target}" npm run test:mobile
+          }
+          if [ -n "${BASE_URL}" ]; then
+            run_suites "${BASE_URL}"
           else
-            npx vite preview --port 3000 --host 127.0.0.1 &
+            npx vite preview --port 3000 --host 127.0.0.1 --strictPort &
             PREVIEW_PID=$!
-            sleep 3
-            BASE_URL=http://127.0.0.1:3000 npm run test:smoke
-            BASE_URL=http://127.0.0.1:3000 npm run test:e2e
-            BASE_URL=http://127.0.0.1:3000 npm run test:mobile
-            kill $PREVIEW_PID || true
+            cleanup() {
+              kill "${PREVIEW_PID}" 2>/dev/null || true
+              wait "${PREVIEW_PID}" 2>/dev/null || true
+            }
+            trap cleanup EXIT INT TERM
+
+            READY=0
+            for i in $(seq 1 30); do
+              if curl -fsS http://127.0.0.1:3000 >/dev/null 2>&1; then
+                READY=1
+                break
+              fi
+              sleep 1
+            done
+            if [ "${READY}" -ne 1 ]; then
+              echo "Preview server failed to become ready on http://127.0.0.1:3000" >&2
+              exit 1
+            fi
+            run_suites "http://127.0.0.1:3000"
           fi
 
       - name: Upload Playwright reports & failure screenshots

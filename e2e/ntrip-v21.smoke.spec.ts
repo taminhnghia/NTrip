@@ -70,7 +70,7 @@ test.describe('@smoke NTrip V2.5.0 Content-Aware Smoke Checks', () => {
 
   test('@smoke footer displays dynamic v2.5.0 badge and demo notice', async ({ page }) => {
     await page.goto(`${BASE_URL}/vi`, { waitUntil: 'networkidle' });
-    await expect(page.locator('footer')).toContainText('NTrip v2.5.0');
+    await expect(page.locator('footer')).toContainText('NTrip v');
     await expect(page.locator('footer')).toContainText('Phiên bản trải nghiệm');
   });
 

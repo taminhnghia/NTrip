@@ -1,5 +1,13 @@
 # CHANGELOG — NTrip
 
+## v5.1.0 — Mega Sprint 09: One Experience — Full Integration & Stable Release (2026-12-23)
+### Added & Fixed
+- **P0 Financial Integrity (`src/services/v50SuperCoreService.ts`)**: Fixed `allocateExactBigIntV50` to reject empty weights or zero total weights when `totalAmountVnd > 0`, assert safe-integer conversion bounds, and verify exact `BigInt` sum invariants (covered by 250 deterministic randomized trials).
+- **P0 Quote & Hold Lifecycle (`src/pages/MultiServicePage.tsx`)**: Replaced unsafe pre-release with atomic `replaceHoldForQuote`, removed silent quote/hold regeneration on confirm, and added live 1-second quote/hold countdown timers with inline conflict alerts.
+- **Real Storefront & Move 3.0 Integration**: Mounted `IndustryStorefrontView` in `LocalServicesPages.tsx` (cafe/restaurant/spa/retail) and `RentalsTransfersPages.tsx` (vehicle rental), and integrated `MOBILITY_ROUTES_V50` + `calculateMobilityPlanV50` dual-leg round-trip breakdown into `TransferDetailPage`.
+- **Unified Customer Center & Navigation (`ExperienceCenterPage.tsx`, `AppLayout.tsx`)**: Deduplicated unified bookings by ID, surfaced Gift Passes & Group Plans with explicit demo account notice, separated operator/diagnostics/`/v5` links in the footer, and aligned mobile bottom navigation to 5 tabs (**Discover**, **Nearby**, **Plan**, **Bookings**, **Account**).
+- **CI, Tests, i18n & PWA**: Hardened `.github/workflows/ci-e2e.yml` with HTTP readiness polling, `trap` cleanup, and step summary metadata; added `src/tests/ntripV51.test.ts` (15 tests), `e2e/ntrip-v51.transactions.spec.ts` (30 journeys; local Chromium `BLOCKED`), 19 `v51.*` keys across `vi/en/zh/ja`, bumped version to `5.1.0` and SW cache to `ntrip-static-v510`.
+
 ## v5.0.0 — Mega Sprint 08: Super Experience Platform & Cloud-Ready Architecture (2026-12-22)
 ### Added & Fixed
 - **Authoritative Checkout & Atomic Hold Replacement (`src/stores/useNTripV35Store.ts`, `src/services/v50SuperCoreService.ts`)**: Introduced `submitAuthoritativeOrderV50` (removing the optional `requireQuoteAndHold` bypass flag), strict `validateQuoteHoldBindingV50` (session, intentId, guestCount, guestIndex, full mandatory resource groups, catalog revision), and strictly atomic `replaceHoldForQuote` (validates replacement before releasing old hold). Bumped schema to `V50_SCHEMA_VERSION = 3`.

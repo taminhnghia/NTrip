@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CalendarClock, CheckCircle2, Layers, Plus, ShoppingBag, Sparkles, Tag, WifiOff } from 'lucide-react';
+import { AlertTriangle, CalendarClock, CheckCircle2, Layers, Plus, ShoppingBag, Sparkles, Tag, WifiOff } from 'lucide-react';
 import {
   dateTimeToUtcMs,
   getDefaultFutureDateIso,
@@ -92,7 +92,8 @@ export function MultiServicePage() {
   const submitAuthoritativeOrderV50 = useNTripV35Store((s) => s.submitAuthoritativeOrderV50);
   const issueQuote = useNTripV35Store((s) => s.issueQuote);
   const createHoldForQuote = useNTripV35Store((s) => s.createHoldForQuote);
-  const releaseHoldById = useNTripV35Store((s) => s.releaseHoldById);
+  const replaceHoldForQuote = useNTripV35Store((s) => s.replaceHoldForQuote);
+  const expireStaleHolds = useNTripV35Store((s) => s.expireStaleHolds);
   const trackAnalyticsEvent = useNTripV35Store((s) => s.trackAnalyticsEvent);
 
   const bookableCatalog = useMemo(
@@ -132,6 +133,15 @@ export function MultiServicePage() {
   const [activeQuoteId, setActiveQuoteId] = useState<string | null>(null);
   const [activeHoldId, setActiveHoldId] = useState<string | null>(null);
   const [quoteExpiresAtMs, setQuoteExpiresAtMs] = useState<number | null>(null);
+  const [holdExpiresAtMs, setHoldExpiresAtMs] = useState<number | null>(null);
+  const [lockConflictReason, setLockConflictReason] = useState<string | null>(null);
+  const [clockMs, setClockMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    if (!activeQuoteId && !activeHoldId) return;
+    const id = window.setInterval(() => setClockMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [activeQuoteId, activeHoldId]);
 
   const resourcesById = useMemo<Record<string, SharedResource>>(() => {
     const map: Record<string, SharedResource> = {};
@@ -268,6 +278,17 @@ export function MultiServicePage() {
       };
     });
 
+  const formatCountdown = (expiresAt: number | null) => {
+    if (!expiresAt) return null;
+    const remSec = Math.max(0, Math.floor((expiresAt - clockMs) / 1000));
+    const m = String(Math.floor(remSec / 60)).padStart(2, '0');
+    const s = String(remSec % 60).padStart(2, '0');
+    return { remSec, text: `${m}:${s}`, expired: remSec === 0 };
+  };
+
+  const quoteCountdown = formatCountdown(quoteExpiresAtMs);
+  const holdCountdown = formatCountdown(holdExpiresAtMs);
+
   const handleLockQuoteAndHold = () => {
     if (!isOnline) {
       showToast(t('v35.msOfflineNotice'));
@@ -277,7 +298,7 @@ export function MultiServicePage() {
       showToast(isPastDate ? t('v35.msConflictPast') : t('v35.msResolveFirstToast'));
       return;
     }
-    if (activeHoldId) releaseHoldById(activeHoldId);
+    setLockConflictReason(null);
     const qRes = issueQuote({
       sessionId: draftKey,
       checkoutIntentId: draftKey,
@@ -299,17 +320,24 @@ export function MultiServicePage() {
       referralCode: creatorCode.trim() || undefined,
     });
     if (!qRes.ok || !qRes.quote) {
+      setLockConflictReason(qRes.reason || 'QUOTE_FAILED');
       showToast(qRes.reason || 'QUOTE_FAILED');
       return;
     }
-    const hRes = createHoldForQuote({ quoteId: qRes.quote.quoteId });
+    // Atomic hold replacement: NEVER release an active valid hold before replacement succeeds
+    const hRes = activeHoldId
+      ? replaceHoldForQuote({ oldHoldId: activeHoldId, newQuoteId: qRes.quote.quoteId })
+      : createHoldForQuote({ quoteId: qRes.quote.quoteId });
     if (!hRes.ok || !hRes.hold) {
+      setLockConflictReason(hRes.reason || 'HOLD_FAILED');
       showToast(hRes.reason || 'HOLD_FAILED');
       return;
     }
     setActiveQuoteId(qRes.quote.quoteId);
     setActiveHoldId(hRes.hold.holdId);
     setQuoteExpiresAtMs(qRes.quote.expiresAtMs);
+    setHoldExpiresAtMs(hRes.hold.expiresAtMs);
+    setClockMs(Date.now());
     showToast(t('v45.quoteLockedToast'));
   };
 
@@ -326,41 +354,18 @@ export function MultiServicePage() {
       showToast(t('v35.msResolveFirstToast'));
       return;
     }
-    // Enforce explicit Quote & Hold lock (07C) — never silently regenerate!
-    let quoteIdToUse = activeQuoteId;
-    let holdIdToUse = activeHoldId;
-    if (!quoteIdToUse || !holdIdToUse) {
-      const qRes = issueQuote({
-        sessionId: draftKey,
-        checkoutIntentId: draftKey,
-        items: result.slots.map((slot, idx) => ({
-          itemKey: slot.itemId,
-          serviceId: items[idx].catalogServiceId,
-          quantity: 1,
-          guestIndex: slot.guestIndex,
-          startMs: slot.startMs,
-          endMs: slot.endMs,
-          selectedResources: slot.resources,
-        })),
-        guestCount,
-        currency,
-        discountTotalVnd: promoEval?.eligible ? promoEval.discountVnd : 0,
-        discountFundingSource: promoEval?.eligible ? 'voucher' : undefined,
-        promoCode: promoEval?.eligible ? promoEval.code : undefined,
-        creatorId: creatorCode.trim() || undefined,
-        referralCode: creatorCode.trim() || undefined,
-      });
-      if (!qRes.ok || !qRes.quote) {
-        showToast(qRes.reason || 'QUOTE_FAILED');
-        return;
-      }
-      const hRes = createHoldForQuote({ quoteId: qRes.quote.quoteId });
-      if (!hRes.ok || !hRes.hold) {
-        showToast(hRes.reason || 'HOLD_FAILED');
-        return;
-      }
-      quoteIdToUse = qRes.quote.quoteId;
-      holdIdToUse = hRes.hold.holdId;
+    // V5.1 strict policy: NEVER silently generate or regenerate expired/missing quotes or holds
+    if (!activeQuoteId || !activeHoldId) {
+      setLockConflictReason('MISSING_QUOTE_OR_HOLD');
+      showToast(t('v51.quoteRequiredToast'));
+      return;
+    }
+    const nowMs = Date.now();
+    if ((quoteExpiresAtMs && quoteExpiresAtMs <= nowMs) || (holdExpiresAtMs && holdExpiresAtMs <= nowMs)) {
+      expireStaleHolds(nowMs);
+      setLockConflictReason('QUOTE_OR_HOLD_EXPIRED');
+      showToast(t('v51.quoteExpiredToast'));
+      return;
     }
 
     trackAnalyticsEvent({ type: 'checkout_start', destinationSlug, valueVnd: finalPayableTotalVnd });
@@ -368,8 +373,8 @@ export function MultiServicePage() {
       idempotencyKey: draftKey,
       sessionId: draftKey,
       checkoutIntentId: draftKey,
-      quoteId: quoteIdToUse,
-      holdId: holdIdToUse,
+      quoteId: activeQuoteId,
+      holdId: activeHoldId,
       customerName: customerName.trim() || 'Guest (Demo)',
       customerEmail: customerEmail.trim() || 'demo@ntrip.local',
       customerPhone: customerPhone.trim() || '0900000000',
@@ -385,12 +390,15 @@ export function MultiServicePage() {
       items: buildStructuredItems(),
     });
     if (!res.ok) {
+      setLockConflictReason(res.reason || 'CHECKOUT_REJECTED');
       showToast(res.reason || t('v35.msResolveFirstToast'));
       return;
     }
     setActiveQuoteId(null);
     setActiveHoldId(null);
     setQuoteExpiresAtMs(null);
+    setHoldExpiresAtMs(null);
+    setLockConflictReason(null);
     setDraftKey(`ms-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
     setPromoCode('');
     showToast(t('v35.msOrderConfirmedToast'));
@@ -640,28 +648,45 @@ export function MultiServicePage() {
       </div>
 
       {/* Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E2E8F0] bg-white p-5">
-        <div className="space-y-1">
-          <p className="text-xs text-[#64748B] max-w-xl">{t('v35.msDemoFooter')}</p>
-          <p className="text-sm font-bold text-[#10233F] tabular-nums">{t('v35.msSubtotalDemo')}: {fmt(finalPayableTotalVnd)}</p>
-          {activeQuoteId && quoteExpiresAtMs && (
-            <p className="text-[11px] font-medium text-[#0F766E] tabular-nums">
-              {t('v45.quoteActiveLabel')}: {activeQuoteId} · {new Date(quoteExpiresAtMs).toTimeString().slice(0, 5)}
-            </p>
-          )}
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button type="button" onClick={handleLockQuoteAndHold} disabled={!result.allValid || isPastDate || !isOnline} className="inline-flex items-center gap-2 rounded-xl border border-[#00B8A9] text-[#0F766E] hover:bg-[#CCFBF1]/40 disabled:border-[#CBD5E1] disabled:text-[#94A3B8] px-4 py-3 text-xs font-semibold transition-colors">
-            {activeQuoteId ? t('v45.quoteRefreshBtn') : t('v45.quoteLockBtn')}
-          </button>
-          <button type="button" onClick={handleAddBundleToCart} disabled={!result.allValid || isPastDate} className="inline-flex items-center gap-2 rounded-xl border border-[#0066FF] text-[#0066FF] hover:bg-[#EFF6FF] disabled:border-[#CBD5E1] disabled:text-[#94A3B8] px-4 py-3 text-sm font-semibold transition-colors">
-            <ShoppingBag className="h-4 w-4" />
-            {t('v35.msAddToCartBtn')}
-          </button>
-          <button type="button" onClick={handleConfirmStructuredOrder} disabled={!result.allValid || isPastDate || !isOnline} className="inline-flex items-center gap-2 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] disabled:bg-[#CBD5E1] text-white px-5 py-3 text-sm font-semibold transition-colors">
-            <CheckCircle2 className="h-4 w-4" />
-            {t('v35.msConfirmOrderBtn')}
-          </button>
+      <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-4">
+        {lockConflictReason && (
+          <div role="alert" className="rounded-xl border border-[#FECACA] bg-[#FEF2F2] px-3.5 py-2.5 text-xs text-[#991B1B] flex items-center gap-2">
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span>{t('v51.lockConflictPrefix')}: <strong>{lockConflictReason}</strong></span>
+          </div>
+        )}
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div className="space-y-1">
+            <p className="text-xs text-[#64748B] max-w-xl">{t('v35.msDemoFooter')}</p>
+            <p className="text-sm font-bold text-[#10233F] tabular-nums">{t('v35.msSubtotalDemo')}: {fmt(finalPayableTotalVnd)}</p>
+            {activeQuoteId && quoteCountdown && (
+              <p className={`text-[11px] font-medium tabular-nums ${quoteCountdown.expired ? 'text-[#DC2626]' : 'text-[#0F766E]'}`}>
+                {t('v45.quoteActiveLabel')}: {activeQuoteId} ({quoteCountdown.text})
+                {holdCountdown ? ` · ${t('v51.holdCountdownLabel')}: ${holdCountdown.text}` : ''}
+              </p>
+            )}
+            {!activeQuoteId && (
+              <p className="text-[11px] text-[#64748B]">{t('v51.lockFirstHint')}</p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button type="button" onClick={handleLockQuoteAndHold} disabled={!result.allValid || isPastDate || !isOnline} className="inline-flex items-center gap-2 rounded-xl border border-[#00B8A9] text-[#0F766E] hover:bg-[#CCFBF1]/40 disabled:border-[#CBD5E1] disabled:text-[#94A3B8] px-4 py-3 text-xs font-semibold transition-colors">
+              {activeQuoteId ? t('v45.quoteRefreshBtn') : t('v45.quoteLockBtn')}
+            </button>
+            <button type="button" onClick={handleAddBundleToCart} disabled={!result.allValid || isPastDate} className="inline-flex items-center gap-2 rounded-xl border border-[#0066FF] text-[#0066FF] hover:bg-[#EFF6FF] disabled:border-[#CBD5E1] disabled:text-[#94A3B8] px-4 py-3 text-sm font-semibold transition-colors">
+              <ShoppingBag className="h-4 w-4" />
+              {t('v35.msAddToCartBtn')}
+            </button>
+            <button
+              type="button"
+              onClick={handleConfirmStructuredOrder}
+              disabled={!result.allValid || isPastDate || !isOnline || !activeQuoteId || !activeHoldId || Boolean(quoteCountdown?.expired) || Boolean(holdCountdown?.expired)}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] disabled:bg-[#CBD5E1] text-white px-5 py-3 text-sm font-semibold transition-colors"
+            >
+              <CheckCircle2 className="h-4 w-4" />
+              {t('v35.msConfirmOrderBtn')}
+            </button>
+          </div>
         </div>
       </div>
     </div>

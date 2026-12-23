@@ -1616,6 +1616,27 @@ export const vi = {
     giftIssuedToast: 'Đã phát hành thẻ quà tặng trải nghiệm Demo.',
     giftRedeemedToast: 'Đã đổi 1 lượt quà tặng thành công.',
   },
+  v51: {
+    quoteRequiredToast: 'Vui lòng khóa báo giá & giữ chỗ trước khi xác nhận.',
+    quoteExpiredToast: 'Báo giá hoặc giữ chỗ đã hết hạn. Vui lòng làm mới và xác nhận lại.',
+    lockConflictPrefix: 'Xung đột khóa giữ chỗ',
+    holdCountdownLabel: 'Giữ chỗ',
+    lockFirstHint: 'Cần khóa báo giá & giữ chỗ trước khi xác nhận đơn hàng.',
+    transferLegsLabel: 'chặng',
+    operatorToolsHeading: 'Công cụ vận hành & chẩn đoán',
+    capabilityShowcaseLabel: 'Trưng bày năng lực nội bộ (/v5)',
+    mobDiscover: 'Khám phá',
+    mobNearby: 'Gần đây',
+    mobPlan: 'Lịch trình',
+    mobBookings: 'Đặt chỗ',
+    mobAccount: 'Tài khoản',
+    demoAccountNotice: 'Chế độ PUBLIC_DEMO — dữ liệu lưu cục bộ trên trình duyệt, không phải xác thực thương mại.',
+    centerGiftPasses: 'Thẻ quà tặng & Experience Pass',
+    centerGroupPlans: 'Kế hoạch nhóm',
+    manageLink: 'Quản lý',
+    noGiftPasses: 'Chưa có thẻ quà tặng mô phỏng nào.',
+    noGroupPlans: 'Chưa có kế hoạch nhóm nào.',
+  },
 };
 
 type DeepString<T> = {

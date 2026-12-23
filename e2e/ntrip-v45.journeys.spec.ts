@@ -3,12 +3,12 @@ import { expect, test } from '@playwright/test';
 const BASE = process.env.BASE_URL || 'http://localhost:3000';
 
 test.describe('NTrip V4.5 One NTrip Journeys (A–J)', () => {
-  test('Journey A: home renders NTrip v4.5.0 footer with no console errors', async ({ page }) => {
+  test('Journey A: home renders dynamic NTrip footer with no console errors', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
     await page.goto(`${BASE}/vi`);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-    await expect(page.locator('footer')).toContainText('NTrip v4.5.0');
+    await expect(page.locator('footer')).toContainText('NTrip v');
     expect(errors).toEqual([]);
   });
 

@@ -259,7 +259,12 @@ export function assertSafeNonNegIntV50(value: unknown, fieldName: string): { ok:
 export function allocateExactBigIntV50(weights: number[], totalAmountVnd: number): { ok: true; allocations: number[] } | { ok: false; reason: string } {
   const tCheck = assertSafeNonNegIntV50(totalAmountVnd, 'totalAmountVnd');
   if (!tCheck.ok) return tCheck;
-  if (weights.length === 0) return { ok: true, allocations: [] };
+  if (weights.length === 0) {
+    if (tCheck.value > 0) {
+      return { ok: false, reason: 'EMPTY_ALLOCATION_WEIGHTS' };
+    }
+    return { ok: true, allocations: [] };
+  }
   for (let i = 0; i < weights.length; i += 1) {
     const wCheck = assertSafeNonNegIntV50(weights[i], `weights[${i}]`);
     if (!wCheck.ok) return wCheck;
@@ -267,8 +272,11 @@ export function allocateExactBigIntV50(weights: number[], totalAmountVnd: number
 
   const totalBig = BigInt(tCheck.value);
   const weightSumBig = weights.reduce((s, w) => s + BigInt(w), 0n);
-  if (weightSumBig === 0n || totalBig === 0n) {
+  if (totalBig === 0n) {
     return { ok: true, allocations: weights.map(() => 0) };
+  }
+  if (weightSumBig === 0n) {
+    return { ok: false, reason: 'ZERO_TOTAL_WEIGHT_FOR_POSITIVE_AMOUNT' };
   }
 
   const floors: bigint[] = [];
@@ -283,7 +291,11 @@ export function allocateExactBigIntV50(weights: number[], totalAmountVnd: number
     sumFloor += q;
   }
 
-  let left = Number(totalBig - sumFloor);
+  const leftBig = totalBig - sumFloor;
+  if (leftBig < 0n || leftBig > BigInt(Number.MAX_SAFE_INTEGER)) {
+    return { ok: false, reason: 'ALLOCATION_REMAINDER_OUT_OF_SAFE_RANGE' };
+  }
+  let left = Number(leftBig);
   remainders.sort((a, b) => (a.rem !== b.rem ? (b.rem > a.rem ? 1 : -1) : a.idx - b.idx));
   for (const r of remainders) {
     if (left <= 0) break;
@@ -291,7 +303,18 @@ export function allocateExactBigIntV50(weights: number[], totalAmountVnd: number
     left -= 1;
   }
 
-  const allocations = floors.map((f) => Number(f));
+  const allocations: number[] = [];
+  let checkSum = 0n;
+  for (const f of floors) {
+    if (f < 0n || f > BigInt(Number.MAX_SAFE_INTEGER)) {
+      return { ok: false, reason: 'ALLOCATION_SAFE_INTEGER_OVERFLOW' };
+    }
+    allocations.push(Number(f));
+    checkSum += f;
+  }
+  if (checkSum !== totalBig) {
+    return { ok: false, reason: 'ALLOCATION_SUM_MISMATCH' };
+  }
   return { ok: true, allocations };
 }
 

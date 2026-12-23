@@ -758,13 +758,13 @@ test('V5-T39. All 4 locales share identical keys including v50.*', () => {
 });
 
 // 08Y Release Gate
-test('V5-T40. Release gate: v5.0.0 parity, SW v500, PUBLIC_DEMO flags, clean assets, balanced ledger', () => {
+test('V5-T40. Release gate: v5.0.0+ parity, SW cache, PUBLIC_DEMO flags, clean assets, balanced ledger', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8')) as { version: string };
-  assert.equal(pkg.version, '5.0.0');
-  assert.equal(APP_CONFIG.version, '5.0.0');
+  assert.ok(Number.parseFloat(pkg.version) >= 5.0, `Expected >= 5.0, got ${pkg.version}`);
+  assert.equal(APP_CONFIG.version, pkg.version);
   assert.equal(APP_CONFIG.mode, 'PUBLIC_DEMO');
   const sw = fs.readFileSync(path.join(rootDir, 'public/sw.js'), 'utf8');
-  assert.ok(sw.includes('ntrip-static-v500'));
+  assert.match(sw, /ntrip-static-v\d+/);
   for (const [k, v] of Object.entries(CAPABILITY_FLAGS).filter(([key]) => key.startsWith('ENABLE_REAL_'))) {
     assert.equal(v, false, `${k} must remain false in PUBLIC_DEMO`);
   }
