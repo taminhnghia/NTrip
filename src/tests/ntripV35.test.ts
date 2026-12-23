@@ -453,14 +453,20 @@ test('11. useNTripV35Store: idempotent order, independent cancel releases own bl
 
   const futureDate = getDefaultFutureDateIso(2);
   const startMs = dateTimeToUtcMs(futureDate, '10:00');
+  const nowMs = startMs - 48 * 3600000;
+  const vipSvc = useNTripV35Store.getState().unifiedCatalog.find((c) => c.serviceId === 'svc-res-vip')!;
+  const bikeSvc = useNTripV35Store.getState().unifiedCatalog.find((c) => c.serviceId === 'svc-veh-vision')!;
+  useNTripV35Store.getState().upsertCatalogService({ ...vipSvc, priceVnd: 1_000_000 });
+  useNTripV35Store.getState().upsertCatalogService({ ...bikeSvc, priceVnd: 150_000 });
+
   const items: StructuredBundleItem[] = [
     {
       bookingItemId: 'bi-1',
-      providerId: 'sup-coastal-bites',
-      venueId: 'ven-rest-dl',
-      branchId: 'da-lat',
-      serviceId: 'svc-vip',
-      variantId: 'svc-vip',
+      providerId: vipSvc.providerId,
+      venueId: vipSvc.venueId,
+      branchId: vipSvc.branchId,
+      serviceId: vipSvc.serviceId,
+      variantId: vipSvc.variantId,
       title: 'VIP Room',
       category: 'restaurant',
       guestIndex: 0,
@@ -486,11 +492,11 @@ test('11. useNTripV35Store: idempotent order, independent cancel releases own bl
     },
     {
       bookingItemId: 'bi-2',
-      providerId: 'sup-dalat-mobility',
-      venueId: 'sup-dalat-mobility',
-      branchId: 'da-lat',
-      serviceId: 'svc-bike',
-      variantId: 'svc-bike',
+      providerId: bikeSvc.providerId,
+      venueId: bikeSvc.venueId,
+      branchId: bikeSvc.branchId,
+      serviceId: bikeSvc.serviceId,
+      variantId: bikeSvc.variantId,
       title: 'Honda Vision',
       category: 'mobility',
       guestIndex: 0,
@@ -516,6 +522,31 @@ test('11. useNTripV35Store: idempotent order, independent cancel releases own bl
     },
   ];
 
+  const qRes = useNTripV35Store.getState().issueQuote({
+    sessionId: 'v35-t11',
+    guestCount: 1,
+    currency: 'VND',
+    nowMs,
+    items: items.map((it) => ({
+      itemKey: it.bookingItemId,
+      serviceId: it.serviceId,
+      quantity: it.quantity,
+      guestIndex: it.guestIndex,
+      startMs: it.startMs,
+      endMs: it.endMs,
+      selectedResources: it.selectedResources,
+    })),
+  });
+  assert.equal(qRes.ok, true, qRes.reason);
+  const hRes = useNTripV35Store.getState().createHoldForQuote({ quoteId: qRes.quote!.quoteId, nowMs });
+  assert.equal(hRes.ok, true, hRes.reason);
+  const validationContext = {
+    requireQuoteAndHold: true,
+    quoteId: qRes.quote!.quoteId,
+    holdId: hRes.hold!.holdId,
+    nowMs,
+  };
+
   const first = useNTripV35Store.getState().submitStructuredOrder({
     idempotencyKey: 'idem-order-1',
     customerName: 'An',
@@ -527,9 +558,10 @@ test('11. useNTripV35Store: idempotent order, independent cancel releases own bl
     paymentMode: 'DEPOSIT',
     depositCollectedVnd: 200_000,
     creatorId: 'navi-creator',
+    validationContext,
     items,
   });
-  assert.equal(first.ok, true);
+  assert.equal(first.ok, true, first.reason);
   assert.equal(first.order?.subOrders.length, 2);
 
   // Duplicate submission returns existing order without creating blocks
@@ -543,6 +575,7 @@ test('11. useNTripV35Store: idempotent order, independent cancel releases own bl
     bookingDateIso: futureDate,
     paymentMode: 'DEPOSIT',
     depositCollectedVnd: 200_000,
+    validationContext,
     items,
   });
   assert.equal(dup.duplicate, true);

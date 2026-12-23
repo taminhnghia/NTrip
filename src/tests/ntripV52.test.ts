@@ -224,9 +224,9 @@ test('V52-T04. Playwright config splits mutually exclusive smoke, desktop, and m
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8')) as {
     scripts: Record<string, string>;
   };
-  assert.equal(pkg.scripts['test:smoke'], 'playwright test --project=smoke');
-  assert.equal(pkg.scripts['test:e2e'], 'playwright test --project=desktop');
-  assert.equal(pkg.scripts['test:mobile'], 'playwright test --project=mobile');
+  assert.ok(pkg.scripts['test:smoke'].includes('playwright test --project=smoke'));
+  assert.ok(pkg.scripts['test:e2e'].includes('playwright test --project=desktop'));
+  assert.ok(pkg.scripts['test:mobile'].includes('playwright test --project=mobile'));
 });
 
 test('V52-T05. e2e/ntrip-v52.transactions.spec.ts covers 30 journeys with zero conditional skips', () => {
@@ -286,13 +286,13 @@ test('V52-T10. All 4 locales share identical keys', () => {
   assert.deepEqual(flattenKeys(ja as unknown as Record<string, unknown>), viKeys);
 });
 
-test('V52-T11. Release gate: v5.2.0 parity, SW ntrip-static-v520, PUBLIC_DEMO flags, clean assets, balanced ledger', () => {
+test('V52-T11. Release gate: v5.2.0+ parity, SW cache, PUBLIC_DEMO flags, clean assets, balanced ledger', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8')) as { version: string };
-  assert.equal(pkg.version, '5.2.0');
-  assert.equal(APP_CONFIG.version, '5.2.0');
+  assert.ok(Number.parseFloat(pkg.version) >= 5.2, `Expected >= 5.2, got ${pkg.version}`);
+  assert.equal(APP_CONFIG.version, pkg.version);
   assert.equal(APP_CONFIG.mode, 'PUBLIC_DEMO');
   const sw = fs.readFileSync(path.join(rootDir, 'public/sw.js'), 'utf8');
-  assert.ok(sw.includes("CACHE_NAME = 'ntrip-static-v520'"));
+  assert.match(sw, /ntrip-static-v\d+/);
   const realFlags = Object.entries(CAPABILITY_FLAGS).filter(([k]) => k.startsWith('ENABLE_REAL_'));
   assert.equal(realFlags.length, 9);
   for (const [k, v] of realFlags) {

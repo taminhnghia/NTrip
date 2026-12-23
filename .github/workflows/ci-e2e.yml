@@ -8,96 +8,228 @@ on:
   workflow_dispatch:
     inputs:
       base_url:
-        description: 'Optional external BASE_URL (leave empty to test local build preview)'
+        description: 'Optional external BASE_URL (e.g. https://ntrip-virid.vercel.app) for deployment verification'
         required: false
         default: ''
 
-jobs:
-  verify:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
+permissions:
+  contents: read
 
+jobs:
+  static_and_unit:
+    name: Install, Lint, i18n, Unit/Integration & Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
 
-      - name: Install dependencies
+      - name: Clean dependency install (npm ci)
         run: npm ci
 
-      - name: Record build metadata
+      - name: Record metadata summary
         run: |
           set -euo pipefail
           APP_VER="$(node -p "require('./package.json').version")"
-          echo "### NTrip Release Gate" >> "$GITHUB_STEP_SUMMARY"
+          echo "### NTrip V${APP_VER} Release Pipeline" >> "$GITHUB_STEP_SUMMARY"
           echo "- Commit SHA: \`${GITHUB_SHA}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- Version: \`${APP_VER}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- Operating Mode: \`PUBLIC_DEMO\`" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Check i18n parity
+      - name: Check 4-locale i18n parity
         run: npm run check:i18n
 
       - name: TypeScript typecheck
         run: npm run lint
 
-      - name: Run unit & integration suites
-        run: npm run test:run
+      - name: Run unit suites
+        run: npm run test:unit
+
+      - name: Run integration & regression suites
+        run: npm run test:integration
 
       - name: Build production bundle (PUBLIC_DEMO)
         run: npm run build
 
-      - name: Install Playwright Chromium with system deps
-        run: npx playwright install --with-deps chromium
+      - name: Upload dist artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-public-demo
+          path: dist/
+          retention-days: 7
 
-      - name: Run Playwright smoke, transaction E2E & mobile suites
+  browser_smoke:
+    name: Browser Smoke (@smoke)
+    needs: static_and_unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-public-demo
+          path: dist/
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run smoke suite against preview or BASE_URL
         env:
           BASE_URL: ${{ github.event.inputs.base_url }}
         run: |
           set -euo pipefail
-          run_suites() {
-            local target="$1"
-            echo "Running Playwright suites against: ${target}"
-            BASE_URL="${target}" npm run test:smoke
-            BASE_URL="${target}" npm run test:e2e
-            BASE_URL="${target}" npm run test:mobile
-          }
           if [ -n "${BASE_URL}" ]; then
-            run_suites "${BASE_URL}"
+            BASE_URL="${BASE_URL}" npm run test:smoke
           else
             npx vite preview --port 3000 --host 127.0.0.1 --strictPort &
             PREVIEW_PID=$!
-            cleanup() {
-              kill "${PREVIEW_PID}" 2>/dev/null || true
-              wait "${PREVIEW_PID}" 2>/dev/null || true
-            }
+            cleanup() { kill "${PREVIEW_PID}" 2>/dev/null || true; wait "${PREVIEW_PID}" 2>/dev/null || true; }
             trap cleanup EXIT INT TERM
-
-            READY=0
-            for i in $(seq 1 30); do
-              if curl -fsS http://127.0.0.1:3000 >/dev/null 2>&1; then
-                READY=1
-                break
-              fi
-              sleep 1
-            done
-            if [ "${READY}" -ne 1 ]; then
-              echo "Preview server failed to become ready on http://127.0.0.1:3000" >&2
-              exit 1
-            fi
-            run_suites "http://127.0.0.1:3000"
+            for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000 >/dev/null 2>&1 && break; sleep 1; done
+            curl -fsS http://127.0.0.1:3000 >/dev/null
+            BASE_URL="http://127.0.0.1:3000" npm run test:smoke
           fi
-
-      - name: Upload Playwright reports & failure screenshots
+      - name: Upload smoke report & traces
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: playwright-report
+          name: playwright-report-smoke
           path: |
-            playwright-report/
-            test-results/
+            playwright-report/smoke/
+            test-results/smoke/
           retention-days: 14
+
+  browser_desktop:
+    name: Browser Desktop Transactions (30 Journeys)
+    needs: static_and_unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-public-demo
+          path: dist/
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run desktop 30-journey transaction suite
+        env:
+          BASE_URL: ${{ github.event.inputs.base_url }}
+        run: |
+          set -euo pipefail
+          if [ -n "${BASE_URL}" ]; then
+            BASE_URL="${BASE_URL}" npm run test:e2e
+          else
+            npx vite preview --port 3000 --host 127.0.0.1 --strictPort &
+            PREVIEW_PID=$!
+            cleanup() { kill "${PREVIEW_PID}" 2>/dev/null || true; wait "${PREVIEW_PID}" 2>/dev/null || true; }
+            trap cleanup EXIT INT TERM
+            for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000 >/dev/null 2>&1 && break; sleep 1; done
+            curl -fsS http://127.0.0.1:3000 >/dev/null
+            BASE_URL="http://127.0.0.1:3000" npm run test:e2e
+          fi
+      - name: Upload desktop report & traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-desktop
+          path: |
+            playwright-report/desktop/
+            test-results/desktop/
+          retention-days: 14
+
+  browser_mobile:
+    name: Browser Mobile Transactions (320/390/768px)
+    needs: static_and_unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-public-demo
+          path: dist/
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run mobile suite
+        env:
+          BASE_URL: ${{ github.event.inputs.base_url }}
+        run: |
+          set -euo pipefail
+          if [ -n "${BASE_URL}" ]; then
+            BASE_URL="${BASE_URL}" npm run test:mobile
+          else
+            npx vite preview --port 3000 --host 127.0.0.1 --strictPort &
+            PREVIEW_PID=$!
+            cleanup() { kill "${PREVIEW_PID}" 2>/dev/null || true; wait "${PREVIEW_PID}" 2>/dev/null || true; }
+            trap cleanup EXIT INT TERM
+            for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000 >/dev/null 2>&1 && break; sleep 1; done
+            curl -fsS http://127.0.0.1:3000 >/dev/null
+            BASE_URL="http://127.0.0.1:3000" npm run test:mobile
+          fi
+      - name: Upload mobile report & traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-mobile
+          path: |
+            playwright-report/mobile/
+            test-results/mobile/
+          retention-days: 14
+
+  deployment_verification:
+    name: Deployment Metadata Check (optional BASE_URL)
+    if: github.event_name == 'workflow_dispatch' && github.event.inputs.base_url != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify live build-meta.json
+        env:
+          BASE_URL: ${{ github.event.inputs.base_url }}
+        run: |
+          set -euo pipefail
+          META="$(curl -fsS "${BASE_URL%/}/build-meta.json")"
+          echo "$META"
+          echo "$META" | grep -q '"environment": "PUBLIC_DEMO"'
+
+  release_gate:
+    name: Aggregate Release Gate
+    if: always()
+    needs: [static_and_unit, browser_smoke, browser_desktop, browser_mobile]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Evaluate aggregate job results
+        run: |
+          set -euo pipefail
+          echo "### Aggregate Release Gate Results" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Commit SHA: \`${GITHUB_SHA}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- static_and_unit: \`${{ needs.static_and_unit.result }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- browser_smoke: \`${{ needs.browser_smoke.result }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- browser_desktop: \`${{ needs.browser_desktop.result }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- browser_mobile: \`${{ needs.browser_mobile.result }}\`" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ needs.static_and_unit.result }}" != "success" ] || \
+             [ "${{ needs.browser_smoke.result }}" != "success" ] || \
+             [ "${{ needs.browser_desktop.result }}" != "success" ] || \
+             [ "${{ needs.browser_mobile.result }}" != "success" ]; then
+            echo "Release gate FAILED because one or more mandatory jobs did not succeed." >&2
+            exit 1
+          fi

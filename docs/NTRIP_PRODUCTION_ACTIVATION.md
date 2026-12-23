@@ -1,21 +1,11 @@
-# NTrip — Production Activation Checklist (Currently Disabled)
+# NTrip — Production Activation Blueprint (`PRODUCTION_ONLY`)
 
-Operating mode remains **`PUBLIC_DEMO`**. All 9 real capability flags stay `false` until explicitly approved:
-- `ENABLE_REAL_PAYMENTS`
-- `ENABLE_REAL_AUTH`
-- `ENABLE_REAL_DATABASE`
-- `ENABLE_REAL_AI`
-- `ENABLE_REAL_VIDEO_STREAMING`
-- `ENABLE_REAL_MAPS`
-- `ENABLE_REAL_EMAIL`
-- `ENABLE_REAL_SMS`
-- `ENABLE_REAL_PUSH`
+All items below are intentionally **disabled** in `PUBLIC_DEMO` (`CAPABILITY_FLAGS.ENABLE_REAL_* === false` for all 9 flags). NTrip remains completely independent from NTrip Pro.
 
-Before enabling commercial production:
-1. Move `unifiedCatalog`, `resourceInventory`, `resourceBlocks`, `ledgerEntries`, `commissionLedger`, and `refundRecords` behind a transactional server database with row-level locking.
-2. Connect verified payment gateway webhooks and idempotent refund execution.
-3. Enable real authentication and RBAC for Customer, Partner, and Admin portals.
-4. Keep NTrip completely independent from NTrip Pro unless an opt-in integration contract is approved.
-5. Provision the 22 independent `ntrip_*` PostgreSQL tables (`docs/NTRIP_V50_DATABASE_DESIGN.md`) and implement the 13 `/api/v5/*` endpoints (`docs/NTRIP_V50_API_CONTRACTS.md`) behind the `CloudRepositorySetV50` interface.
-6. Replace all 13 `UNCONFIGURED_SERVER_ADAPTERS_V50` entries and `UNCONFIGURED_NAVI_AI_ADAPTER_V50` only after server-side secrets, rate limiting, and audit verification are complete.
-
+## Mandatory Prerequisites Before Flipping Any Production Flag
+1. **Independent PostgreSQL Database**: Provision dedicated `ntrip_*` tables (schema contracts in `src/services/v50CloudContracts.ts`) with transactional row-level locking for resource holds and append-only ledger writes.
+2. **Server-Authoritative API Routes (`/api/v5/*`)**: Move quote issuance, hold locking/expiry, checkout confirmation, cancellation, refund calculation, and commission reversal behind authenticated server endpoints. Never trust client-supplied prices, discounts, or bypass flags.
+3. **Authentication & RBAC**: Replace demo profiles with real customer, partner (`Owner`/`Manager`/`Reception`/`Staff`/`Finance`), creator, and admin authentication.
+4. **Real Payment Gateway & Reconciliation**: Integrate payment provider webhooks with idempotency keys, signature verification, separate security deposit escrow handling, and automated daily ledger reconciliation.
+5. **Notifications & Live Maps**: Configure transactional email/SMS providers and optional live routing/maps APIs via server-side environment variables (never hardcoded keys).
+6. **Release Gate Promotion**: Verify green GitHub Actions CI (`static_and_unit`, `browser_smoke`, `browser_desktop`, `browser_mobile`, `release_gate`) and live production `build-meta.json` health check.

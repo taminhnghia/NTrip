@@ -1,5 +1,12 @@
 # CHANGELOG — NTrip
 
+## v5.3.0 — Mega Sprint 11: Reliability, Transaction Completeness & Pilot Release (`PILOT_CANDIDATE`) (2026-12-23)
+### Added & Fixed
+- **Failed GitHub Actions Root Cause Fixed (`package-lock.json`)**: Diagnosed run `51293772472` / job `158451305729` (`ab22c3d`) failing at `npm ci` (`EUSAGE`: lockfile stuck at `1.3.0`, missing `@playwright/test@1.66.1`, `playwright@1.66.1`, `playwright-core@1.66.1`). Regenerated single authoritative `package-lock.json` (`5.3.0`); `npm ci --dry-run` now exits `0`.
+- **Hardened CI & Isolated Playwright Suites (`.github/workflows/ci-e2e.yml`, `playwright.config.ts`, `package.json`)**: Split CI into `static_and_unit`, `browser_smoke`, `browser_desktop`, `browser_mobile`, optional `deployment_verification`, and aggregate `release_gate` (zero `continue-on-error`). Isolated HTML/JSON/results reports via `PW_SUITE`, split `test:unit` / `test:integration`, and added `test:v53` / `test:e2e:legacy`.
+- **Unconditional Legacy Bypass Closure (`src/stores/useNTripV35Store.ts`)**: `submitStructuredOrder` unconditionally derives Quote & Hold requirements from `unifiedCatalog` via `deriveCheckoutPolicyV50` (and enforces them on non-catalog resource items), rejects explicit `requireQuoteAndHold: false` with `CLIENT_BYPASS_FORBIDDEN`, validates structural numeric/interval invariants first, and compares `qi.basePriceVnd * qi.quantity` / `qi.finalPayableVnd` against `item.priceSnapshotVnd`. Migrated legacy order tests in `ntripV35.test.ts`, `ntripV40.test.ts`, and `ntripV45.test.ts` to real quotes & holds.
+- **New V5.3.0 Suites & Release Docs**: Added `src/tests/ntripV53.test.ts` (32 tests; **16 suites total**), `e2e/ntrip-v53.transactions.spec.ts` (30 deep journeys with persisted ID checks & `page.clock` expiry), `e2e/ntrip-v53.mobile.spec.ts` (`320/390/768px`), bumped version to `5.3.0` and SW cache to `ntrip-static-v530`, and published honest `PILOT_CANDIDATE` docs (`docs/NTRIP_V53_*.md`, `docs/NTRIP_PRODUCTION_ACTIVATION.md`). Local Chromium execution (`G16–G17`) and remote `5.3.0` deploy (`G18`) remain `BLOCKED`.
+
 ## v5.2.0 — Mega Sprint 10: Pilot Readiness — Real Transaction QA & UX Excellence (`PILOT_CANDIDATE`) (2026-12-23)
 ### Added & Fixed
 - **Client Integrity Bypass Closure (`src/stores/useNTripV35Store.ts`)**: `submitStructuredOrder` explicitly rejects `validationContext: { requireQuoteAndHold: false }` with `CLIENT_BYPASS_FORBIDDEN`; public UI verified to route exclusively through `submitAuthoritativeOrderV50`.

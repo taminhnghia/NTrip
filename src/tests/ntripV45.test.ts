@@ -107,6 +107,60 @@ function makeBundleItem(
   };
 }
 
+function submitWithQuoteAndHold(
+  store: ReturnType<typeof useNTripV35Store.getState>,
+  input: Parameters<ReturnType<typeof useNTripV35Store.getState>['submitStructuredOrder']>[0],
+  opts?: {
+    beforeSubmit?: () => void;
+    quoteItemsOverride?: StructuredBundleItem[];
+    nowMs?: number;
+  }
+) {
+  const nowMs = opts?.nowMs ?? input.validationContext?.nowMs ?? clock();
+  const qItems = opts?.quoteItemsOverride ?? input.items;
+  for (const it of qItems) {
+    const svc = useNTripV35Store.getState().unifiedCatalog.find((c) => c.serviceId === it.serviceId);
+    if (svc && Number.isFinite(it.priceSnapshotVnd) && it.priceSnapshotVnd >= 0 && svc.priceVnd !== it.priceSnapshotVnd) {
+      store.upsertCatalogService({ ...svc, priceVnd: it.priceSnapshotVnd });
+    }
+  }
+  const guestCount =
+    input.guestCount ??
+    Math.max(1, ...qItems.map((it) => (Number.isInteger(it.guestIndex) && it.guestIndex >= 0 ? it.guestIndex + 1 : 1)));
+  const q = store.issueQuote({
+    sessionId: `sess-${input.idempotencyKey}`,
+    guestCount,
+    currency: input.displayCurrency,
+    promoCode: input.promoCode,
+    creatorId: input.creatorId,
+    referralCode: input.referralCode,
+    nowMs,
+    items: qItems.map((it) => ({
+      itemKey: it.bookingItemId,
+      serviceId: it.serviceId,
+      quantity: it.quantity,
+      guestIndex: it.guestIndex,
+      startMs: it.startMs,
+      endMs: it.endMs,
+      selectedResources: it.selectedResources,
+    })),
+  });
+  if (!q.ok || !q.quote) return { ok: false as const, reason: q.reason };
+  const h = store.createHoldForQuote({ quoteId: q.quote.quoteId, nowMs });
+  if (!h.ok || !h.hold) return { ok: false as const, reason: h.reason };
+  opts?.beforeSubmit?.();
+  return store.submitStructuredOrder({
+    ...input,
+    validationContext: {
+      ...input.validationContext,
+      requireQuoteAndHold: true,
+      quoteId: q.quote.quoteId,
+      holdId: h.hold.holdId,
+      nowMs,
+    },
+  });
+}
+
 function flattenKeys(obj: Record<string, unknown>, prefix = ''): string[] {
   const out: string[] = [];
   for (const [k, v] of Object.entries(obj)) {
@@ -363,20 +417,27 @@ test('T09. Unpublished or archived service cannot be quoted or ordered', () => {
   useNTripV35Store.getState().resetV35();
   const store = useNTripV35Store.getState();
   const wk = store.unifiedCatalog.find((c) => c.serviceId === 'svc-wk-pottery')!;
-  store.upsertCatalogService({ ...wk, publicationStatus: 'DRAFT' });
-  const res = store.submitStructuredOrder({
-    idempotencyKey: 'v45-t09',
-    customerName: 'A',
-    customerEmail: 'a@example.com',
-    customerPhone: '0901',
-    displayCurrency: 'VND',
-    destinationSlug: 'da-lat',
-    bookingDateIso: futureDate,
-    paymentMode: 'FULL',
-    items: [makeBundleItem(wk, baseStartMs)],
-  });
+  const res = submitWithQuoteAndHold(
+    store,
+    {
+      idempotencyKey: 'v45-t09',
+      customerName: 'A',
+      customerEmail: 'a@example.com',
+      customerPhone: '0901',
+      displayCurrency: 'VND',
+      destinationSlug: 'da-lat',
+      bookingDateIso: futureDate,
+      paymentMode: 'FULL',
+      items: [makeBundleItem(wk, baseStartMs)],
+    },
+    {
+      beforeSubmit: () => {
+        store.upsertCatalogService({ ...wk, publicationStatus: 'DRAFT' });
+      },
+    }
+  );
   assert.equal(res.ok, false);
-  assert.ok(res.reason?.startsWith('SERVICE_UNPUBLISHED:'));
+  assert.ok(res.reason?.startsWith('SERVICE_UNPUBLISHED:'), `got ${res.reason}`);
 });
 
 // T10: Stale catalogRevision rejected at checkout
@@ -416,19 +477,23 @@ test('T11. Empty selectedResources rejected when service mandates resources', ()
   useNTripV35Store.getState().resetV35();
   const store = useNTripV35Store.getState();
   const facial = store.unifiedCatalog.find((c) => c.serviceId === 'svc-spa-facial')!;
-  const res = store.submitStructuredOrder({
-    idempotencyKey: 'v45-t11',
-    customerName: 'A',
-    customerEmail: 'a@example.com',
-    customerPhone: '0901',
-    displayCurrency: 'VND',
-    destinationSlug: 'da-lat',
-    bookingDateIso: futureDate,
-    paymentMode: 'FULL',
-    items: [makeBundleItem(facial, baseStartMs, { selectedResources: [] })],
-  });
+  const res = submitWithQuoteAndHold(
+    store,
+    {
+      idempotencyKey: 'v45-t11',
+      customerName: 'A',
+      customerEmail: 'a@example.com',
+      customerPhone: '0901',
+      displayCurrency: 'VND',
+      destinationSlug: 'da-lat',
+      bookingDateIso: futureDate,
+      paymentMode: 'FULL',
+      items: [makeBundleItem(facial, baseStartMs, { selectedResources: [] })],
+    },
+    { quoteItemsOverride: [makeBundleItem(facial, baseStartMs)] }
+  );
   assert.equal(res.ok, false);
-  assert.ok(res.reason?.startsWith('MISSING_MANDATORY_RESOURCES:'));
+  assert.ok(res.reason?.startsWith('MISSING_MANDATORY_RESOURCES:'), `got ${res.reason}`);
 });
 
 // T12: Wrong branchId rejected under enforceCatalogCheck
@@ -436,20 +501,24 @@ test('T12. Branch mismatch rejected when enforceCatalogCheck is enabled', () => 
   useNTripV35Store.getState().resetV35();
   const store = useNTripV35Store.getState();
   const cafe = store.unifiedCatalog.find((c) => c.serviceId === 'svc-cafe-table')!;
-  const res = store.submitStructuredOrder({
-    idempotencyKey: 'v45-t12',
-    customerName: 'A',
-    customerEmail: 'a@example.com',
-    customerPhone: '0901',
-    displayCurrency: 'VND',
-    destinationSlug: 'da-lat',
-    bookingDateIso: futureDate,
-    paymentMode: 'FULL',
-    validationContext: { enforceCatalogCheck: true },
-    items: [makeBundleItem(cafe, baseStartMs, { branchId: 'wrong-branch' })],
-  });
+  const res = submitWithQuoteAndHold(
+    store,
+    {
+      idempotencyKey: 'v45-t12',
+      customerName: 'A',
+      customerEmail: 'a@example.com',
+      customerPhone: '0901',
+      displayCurrency: 'VND',
+      destinationSlug: 'da-lat',
+      bookingDateIso: futureDate,
+      paymentMode: 'FULL',
+      validationContext: { enforceCatalogCheck: true },
+      items: [makeBundleItem(cafe, baseStartMs, { branchId: 'wrong-branch' })],
+    },
+    { quoteItemsOverride: [makeBundleItem(cafe, baseStartMs)] }
+  );
   assert.equal(res.ok, false);
-  assert.ok(res.reason?.startsWith('BRANCH_MISMATCH:'));
+  assert.ok(res.reason?.startsWith('BRANCH_MISMATCH:'), `got ${res.reason}`);
 });
 
 // T13: Wrong providerId rejected
@@ -457,20 +526,24 @@ test('T13. Provider mismatch rejected under enforceCatalogCheck', () => {
   useNTripV35Store.getState().resetV35();
   const store = useNTripV35Store.getState();
   const cafe = store.unifiedCatalog.find((c) => c.serviceId === 'svc-cafe-table')!;
-  const res = store.submitStructuredOrder({
-    idempotencyKey: 'v45-t13',
-    customerName: 'A',
-    customerEmail: 'a@example.com',
-    customerPhone: '0901',
-    displayCurrency: 'VND',
-    destinationSlug: 'da-lat',
-    bookingDateIso: futureDate,
-    paymentMode: 'FULL',
-    validationContext: { enforceCatalogCheck: true },
-    items: [makeBundleItem(cafe, baseStartMs, { providerId: 'sup-rogue' })],
-  });
+  const res = submitWithQuoteAndHold(
+    store,
+    {
+      idempotencyKey: 'v45-t13',
+      customerName: 'A',
+      customerEmail: 'a@example.com',
+      customerPhone: '0901',
+      displayCurrency: 'VND',
+      destinationSlug: 'da-lat',
+      bookingDateIso: futureDate,
+      paymentMode: 'FULL',
+      validationContext: { enforceCatalogCheck: true },
+      items: [makeBundleItem(cafe, baseStartMs, { providerId: 'sup-rogue' })],
+    },
+    { quoteItemsOverride: [makeBundleItem(cafe, baseStartMs)] }
+  );
   assert.equal(res.ok, false);
-  assert.ok(res.reason?.startsWith('PROVIDER_MISMATCH:'));
+  assert.ok(res.reason?.startsWith('PROVIDER_MISMATCH:'), `got ${res.reason}`);
 });
 
 // T14: Fractional quantity rejected
@@ -640,7 +713,7 @@ test('T23. Active maintenance block rejects hold and checkout', () => {
       maintenanceBlocks: useNTripV35Store.getState().maintenanceBlocks,
     })
   );
-  const res = store.submitStructuredOrder({
+  const res = submitWithQuoteAndHold(store, {
     idempotencyKey: 'v45-t23',
     customerName: 'A',
     customerEmail: 'a@example.com',
@@ -652,7 +725,7 @@ test('T23. Active maintenance block rejects hold and checkout', () => {
     items: [makeBundleItem(bike, baseStartMs)],
   });
   assert.equal(res.ok, false);
-  assert.ok(res.reason?.startsWith('MAINTENANCE_CONFLICT:'));
+  assert.ok(res.reason?.startsWith('MAINTENANCE_CONFLICT:'), `got ${res.reason}`);
 });
 
 // T24: Non-blocking vehicle coexists with spa session
@@ -661,7 +734,7 @@ test('T24. 24h vehicle rental does not block guest spa session', () => {
   const store = useNTripV35Store.getState();
   const bike = store.unifiedCatalog.find((c) => c.serviceId === 'svc-veh-vision')!;
   const spa = store.unifiedCatalog.find((c) => c.serviceId === 'svc-spa-facial')!;
-  const res = store.submitStructuredOrder({
+  const res = submitWithQuoteAndHold(store, {
     idempotencyKey: 'v45-t24',
     customerName: 'A',
     customerEmail: 'a@example.com',
@@ -672,7 +745,7 @@ test('T24. 24h vehicle rental does not block guest spa session', () => {
     paymentMode: 'FULL',
     items: [makeBundleItem(bike, baseStartMs), makeBundleItem(spa, baseStartMs + 3600000)],
   });
-  assert.equal(res.ok, true);
+  assert.equal(res.ok, true, res.reason);
 });
 
 // T25: Promo preview & checkout guestCount match
@@ -691,7 +764,7 @@ test('T25. Promo code GROUP100K enforces consistent guestCount at checkout', () 
     alreadyRedeemedCodes: [],
   });
   assert.equal(evalFail.eligible, false);
-  const resFail = store.submitStructuredOrder({
+  const resFail = submitWithQuoteAndHold(store, {
     idempotencyKey: 'v45-t25-fail',
     customerName: 'A',
     customerEmail: 'a@example.com',
@@ -705,7 +778,7 @@ test('T25. Promo code GROUP100K enforces consistent guestCount at checkout', () 
     items: [makeBundleItem(wk, baseStartMs, { priceSnapshotVnd: 1_500_000 })],
   });
   assert.equal(resFail.ok, false);
-  assert.ok(resFail.reason?.startsWith('PROMO_REJECTED:'));
+  assert.ok(resFail.reason?.startsWith('PROMO_REJECTED:'), `got ${resFail.reason}`);
 });
 
 // T26: Exact-sum proportional discount allocation
@@ -730,7 +803,7 @@ test('T27. Discounted multi-provider order reconciles sub-orders, master, and le
   const store = useNTripV35Store.getState();
   const cafe = store.unifiedCatalog.find((c) => c.serviceId === 'svc-cafe-drinks')!;
   const spa = store.unifiedCatalog.find((c) => c.serviceId === 'svc-spa-facial')!;
-  const res = store.submitStructuredOrder({
+  const res = submitWithQuoteAndHold(store, {
     idempotencyKey: 'v45-t27',
     customerName: 'Lan',
     customerEmail: 'lan@example.com',
@@ -746,7 +819,7 @@ test('T27. Discounted multi-provider order reconciles sub-orders, master, and le
       makeBundleItem(spa, baseStartMs + 2 * 3600000, { priceSnapshotVnd: 700_000 }),
     ],
   });
-  assert.equal(res.ok, true);
+  assert.equal(res.ok, true, res.reason);
   const st = useNTripV35Store.getState();
   const report = reconcilePlatformFinancials({
     orders: st.structuredOrders,
@@ -770,7 +843,7 @@ test('T29. Cancelling one sub-order leaves sibling sub-orders & blocks intact', 
   const store = useNTripV35Store.getState();
   const cafe = store.unifiedCatalog.find((c) => c.serviceId === 'svc-cafe-table')!;
   const bike = store.unifiedCatalog.find((c) => c.serviceId === 'svc-veh-vision')!;
-  const r = store.submitStructuredOrder({
+  const r = submitWithQuoteAndHold(store, {
     idempotencyKey: 'v45-t29',
     customerName: 'A',
     customerEmail: 'a@example.com',
@@ -781,6 +854,7 @@ test('T29. Cancelling one sub-order leaves sibling sub-orders & blocks intact', 
     paymentMode: 'FULL',
     items: [makeBundleItem(cafe, baseStartMs), makeBundleItem(bike, baseStartMs + 2 * 3600000)],
   });
+  assert.equal(r.ok, true, r.reason);
   const m = r.order!;
   const cafeSub = m.subOrders.find((s) => s.providerId === cafe.providerId)!;
   assert.equal(store.cancelSubOrder(m.masterOrderId, cafeSub.subOrderId, { hoursBeforeStart: 72 }).ok, true);
@@ -795,7 +869,7 @@ test('T30. Items at same venue preserve individual cancellationPolicy snapshots'
   const store = useNTripV35Store.getState();
   const tbl = store.unifiedCatalog.find((c) => c.serviceId === 'svc-cafe-table')!;
   const drk = store.unifiedCatalog.find((c) => c.serviceId === 'svc-cafe-drinks')!;
-  const r = store.submitStructuredOrder({
+  const r = submitWithQuoteAndHold(store, {
     idempotencyKey: 'v45-t30',
     customerName: 'A',
     customerEmail: 'a@example.com',
@@ -809,7 +883,7 @@ test('T30. Items at same venue preserve individual cancellationPolicy snapshots'
       makeBundleItem(drk, baseStartMs, { cancellationPolicy: 'non_refundable' }),
     ],
   });
-  assert.equal(r.ok, true);
+  assert.equal(r.ok, true, r.reason);
   const policies = r.order!.subOrders.flatMap((s) => s.items.map((i) => i.cancellationPolicy));
   assert.ok(policies.includes('free_24h'));
   assert.ok(policies.includes('non_refundable'));
@@ -864,7 +938,7 @@ test('T33. Provider rejection reverses commission and balances ledger', () => {
   useNTripV35Store.getState().resetV35();
   const store = useNTripV35Store.getState();
   const vip = store.unifiedCatalog.find((c) => c.serviceId === 'svc-res-vip')!;
-  const r = store.submitStructuredOrder({
+  const r = submitWithQuoteAndHold(store, {
     idempotencyKey: 'v45-t33',
     customerName: 'Vy',
     customerEmail: 'vy@example.com',
@@ -878,6 +952,7 @@ test('T33. Provider rejection reverses commission and balances ledger', () => {
     commissionRatePercent: 10,
     items: [makeBundleItem(vip, baseStartMs, { priceSnapshotVnd: 1_000_000 })],
   });
+  assert.equal(r.ok, true, r.reason);
   store.providerRejectSubOrder(r.order!.masterOrderId, r.order!.subOrders[0].subOrderId);
   const st = useNTripV35Store.getState();
   assert.equal(st.commissionLedger[0].remainingCommissionVnd, 0);
@@ -903,6 +978,14 @@ test('T35. Duplicate checkout idempotencyKey returns existing order once', () =>
   useNTripV35Store.getState().resetV35();
   const store = useNTripV35Store.getState();
   const drk = store.unifiedCatalog.find((c) => c.serviceId === 'svc-cafe-drinks')!;
+  const q = store.issueQuote({
+    sessionId: 'v45-t35-sess',
+    guestCount: 1,
+    currency: 'VND',
+    nowMs: clock(),
+    items: [{ itemKey: `bi-${drk.serviceId}-${baseStartMs}`, serviceId: drk.serviceId, quantity: 1, guestIndex: 0, startMs: baseStartMs }],
+  });
+  const h = store.createHoldForQuote({ quoteId: q.quote!.quoteId, nowMs: clock() });
   const payload = {
     idempotencyKey: 'v45-t35-idem',
     customerName: 'A',
@@ -912,11 +995,12 @@ test('T35. Duplicate checkout idempotencyKey returns existing order once', () =>
     destinationSlug: 'da-lat',
     bookingDateIso: futureDate,
     paymentMode: 'FULL' as const,
+    validationContext: { requireQuoteAndHold: true, quoteId: q.quote!.quoteId, holdId: h.hold!.holdId, nowMs: clock() },
     items: [makeBundleItem(drk, baseStartMs)],
   };
   const a = store.submitStructuredOrder(payload);
   const b = store.submitStructuredOrder(payload);
-  assert.equal(a.ok, true);
+  assert.equal(a.ok, true, a.reason);
   assert.equal(b.duplicate, true);
   assert.equal(useNTripV35Store.getState().structuredOrders.length, 1);
 });
@@ -956,7 +1040,7 @@ test('T37. Restaurant private room booking succeeds standalone', () => {
   useNTripV35Store.getState().resetV35();
   const store = useNTripV35Store.getState();
   const vip = store.unifiedCatalog.find((c) => c.serviceId === 'svc-res-vip')!;
-  const r = store.submitStructuredOrder({
+  const r = submitWithQuoteAndHold(store, {
     idempotencyKey: 'v45-t37',
     customerName: 'Diner',
     customerEmail: 'd@example.com',
@@ -967,7 +1051,7 @@ test('T37. Restaurant private room booking succeeds standalone', () => {
     paymentMode: 'DEPOSIT',
     items: [makeBundleItem(vip, dateTimeToUtcMs(futureDate, '18:00'))],
   });
-  assert.equal(r.ok, true);
+  assert.equal(r.ok, true, r.reason);
 });
 
 // T38: Spa 2 guests with separate therapists
@@ -976,7 +1060,7 @@ test('T38. Spa 2-guest combo with distinct therapists books atomically', () => {
   const store = useNTripV35Store.getState();
   const facial = store.unifiedCatalog.find((c) => c.serviceId === 'svc-spa-facial')!;
   const hair = store.unifiedCatalog.find((c) => c.serviceId === 'svc-spa-hair')!;
-  const r = store.submitStructuredOrder({
+  const r = submitWithQuoteAndHold(store, {
     idempotencyKey: 'v45-t38',
     customerName: 'Pair',
     customerEmail: 'p@example.com',
@@ -987,7 +1071,7 @@ test('T38. Spa 2-guest combo with distinct therapists books atomically', () => {
     paymentMode: 'FULL',
     items: [makeBundleItem(facial, baseStartMs, { guestIndex: 0 }), makeBundleItem(hair, baseStartMs, { guestIndex: 1 })],
   });
-  assert.equal(r.ok, true);
+  assert.equal(r.ok, true, r.reason);
 });
 
 // T39: Hotel + vehicle + transfer bundle
@@ -997,7 +1081,7 @@ test('T39. Hotel + 24h vehicle + airport transfer bundle confirms all 3', () => 
   const stay = store.unifiedCatalog.find((c) => c.category === 'accommodation' && c.priceUnit === 'per_night')!;
   const bike = store.unifiedCatalog.find((c) => c.serviceId === 'svc-veh-vision')!;
   const trf = store.unifiedCatalog.find((c) => c.serviceId === 'svc-trf-airport')!;
-  const r = store.submitStructuredOrder({
+  const r = submitWithQuoteAndHold(store, {
     idempotencyKey: 'v45-t39',
     customerName: 'Traveler',
     customerEmail: 'tr@example.com',
@@ -1012,7 +1096,7 @@ test('T39. Hotel + 24h vehicle + airport transfer bundle confirms all 3', () => 
       makeBundleItem(trf, baseStartMs + 2 * 3600000),
     ],
   });
-  assert.equal(r.ok, true);
+  assert.equal(r.ok, true, r.reason);
   assert.equal(r.order!.subOrders.flatMap((s) => s.items).length, 3);
 });
 
@@ -1021,7 +1105,7 @@ test('T40. Standalone pottery workshop books without stay booking', () => {
   useNTripV35Store.getState().resetV35();
   const store = useNTripV35Store.getState();
   const wk = store.unifiedCatalog.find((c) => c.serviceId === 'svc-wk-pottery')!;
-  const r = store.submitStructuredOrder({
+  const r = submitWithQuoteAndHold(store, {
     idempotencyKey: 'v45-t40',
     customerName: 'Local',
     customerEmail: 'l@example.com',
@@ -1032,7 +1116,7 @@ test('T40. Standalone pottery workshop books without stay booking', () => {
     paymentMode: 'PAY_AT_VENUE',
     items: [makeBundleItem(wk, baseStartMs)],
   });
-  assert.equal(r.ok, true);
+  assert.equal(r.ok, true, r.reason);
 });
 
 // T41: Partner publish & capacity update
@@ -1061,7 +1145,7 @@ test('T42. archiveResource blocks archiving when active future confirmed reserva
   useNTripV35Store.getState().resetV35();
   const store = useNTripV35Store.getState();
   const wk = store.unifiedCatalog.find((c) => c.serviceId === 'svc-wk-pottery')!;
-  store.submitStructuredOrder({
+  const placed = submitWithQuoteAndHold(store, {
     idempotencyKey: 'v45-t42',
     customerName: 'A',
     customerEmail: 'a@example.com',
@@ -1072,6 +1156,7 @@ test('T42. archiveResource blocks archiving when active future confirmed reserva
     paymentMode: 'FULL',
     items: [makeBundleItem(wk, baseStartMs)],
   });
+  assert.equal(placed.ok, true, placed.reason);
   const blocked = store.archiveResource('res-wk-dalat-pottery');
   assert.equal(blocked.ok, false);
   assert.equal(blocked.reason, 'ACTIVE_RESERVATIONS_EXIST');
@@ -1092,7 +1177,7 @@ test('T43. Local Referral Network tracks click and records conversion without du
     commissionRatePercent: 5,
   });
   assert.equal(store.recordReferralClick(link.code), true);
-  const res = store.submitStructuredOrder({
+  const res = submitWithQuoteAndHold(store, {
     idempotencyKey: 'v45-t43',
     customerName: 'Guest',
     customerEmail: 'g@example.com',
@@ -1104,7 +1189,7 @@ test('T43. Local Referral Network tracks click and records conversion without du
     referralCode: link.code,
     items: [makeBundleItem(wk, baseStartMs)],
   });
-  assert.equal(res.ok, true);
+  assert.equal(res.ok, true, res.reason);
   const st = useNTripV35Store.getState();
   assert.equal(st.referralLinks[0].clicks, 1);
   assert.equal(st.referralLinks[0].conversions, 1);
@@ -1116,7 +1201,7 @@ test('T44. Duplicate voucher redemption in the same store is rejected', () => {
   useNTripV35Store.getState().resetV35();
   const store = useNTripV35Store.getState();
   const spa = store.unifiedCatalog.find((c) => c.serviceId === 'svc-spa-facial')!;
-  const a = store.submitStructuredOrder({
+  const a = submitWithQuoteAndHold(store, {
     idempotencyKey: 'v45-t44-a',
     customerName: 'A',
     customerEmail: 'a@example.com',
@@ -1128,8 +1213,8 @@ test('T44. Duplicate voucher redemption in the same store is rejected', () => {
     promoCode: 'WELCOME10',
     items: [makeBundleItem(spa, baseStartMs, { priceSnapshotVnd: 600_000 })],
   });
-  assert.equal(a.ok, true);
-  const b = store.submitStructuredOrder({
+  assert.equal(a.ok, true, a.reason);
+  const b = submitWithQuoteAndHold(store, {
     idempotencyKey: 'v45-t44-b',
     customerName: 'B',
     customerEmail: 'b@example.com',
@@ -1142,7 +1227,7 @@ test('T44. Duplicate voucher redemption in the same store is rejected', () => {
     items: [makeBundleItem(spa, baseStartMs + 3 * 3600000, { priceSnapshotVnd: 600_000 })],
   });
   assert.equal(b.ok, false);
-  assert.ok(b.reason?.startsWith('PROMO_REJECTED:'));
+  assert.ok(b.reason?.startsWith('PROMO_REJECTED:'), `got ${b.reason}`);
 });
 
 // T45: Exact integer group split

@@ -43,6 +43,7 @@ import {
 import {
   V50_SCHEMA_VERSION,
   allocateTogetherExpenseV50,
+  deriveCheckoutPolicyV50,
   expireStaleHoldsV50,
   issueGiftPassV50,
   redeemGiftPassV50,
@@ -566,13 +567,46 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
         if (ctx && ctx.requireQuoteAndHold === false) {
           return { ok: false, reason: 'CLIENT_BYPASS_FORBIDDEN' };
         }
-        // V4.5/V5.2 strict Quote & Hold verification (public UI routes exclusively through submitAuthoritativeOrderV50)
+        // Reject WALK_IN_ONLY and malformed numeric/interval inputs immediately before quote/hold lookup
+        for (const item of input.items) {
+          if (item.confirmationMode === 'WALK_IN_ONLY') {
+            return { ok: false, reason: 'WALK_IN_ONLY_NO_ADVANCE_BOOKING' };
+          }
+          if (!Number.isFinite(item.priceSnapshotVnd) || item.priceSnapshotVnd < 0) {
+            return { ok: false, reason: 'INVALID_PRICE' };
+          }
+          if (!Number.isFinite(item.quantity) || !Number.isInteger(item.quantity) || item.quantity <= 0) {
+            return { ok: false, reason: 'INVALID_QUANTITY' };
+          }
+          if (!Number.isInteger(item.guestIndex) || item.guestIndex < 0) {
+            return { ok: false, reason: 'INVALID_GUEST_ASSIGNMENT' };
+          }
+          if (!Number.isFinite(item.startMs) || !Number.isFinite(item.endMs) || item.endMs <= item.startMs) {
+            return { ok: false, reason: 'INVALID_INTERVAL' };
+          }
+        }
+        const catalogById = new Map(state.unifiedCatalog.map((c) => [c.serviceId, c]));
+        // V5.3.0: UNCONDITIONALLY derive Quote & Hold requirements from authoritative catalog policy.
+        // Missing validationContext or omitted requireQuoteAndHold can NEVER bypass validation.
+        let policyRequiresQuote = Boolean(ctx?.requireQuoteAndHold);
+        let policyRequiresHold = Boolean(ctx?.requireQuoteAndHold);
+        for (const item of input.items) {
+          const svc = catalogById.get(item.serviceId);
+          if (svc) {
+            const policy = deriveCheckoutPolicyV50(svc);
+            if (policy.requiresQuote) policyRequiresQuote = true;
+            if (policy.requiresHold) policyRequiresHold = true;
+          } else {
+            policyRequiresQuote = true;
+            if (item.requiredResources.length > 0 || item.selectedResources.length > 0) {
+              policyRequiresHold = true;
+            }
+          }
+        }
         let matchedQuote: AuthoritativeQuoteRecordV45 | undefined;
         let matchedHold: AuthoritativeHoldRecordV45 | undefined;
-        if (ctx?.requireQuoteAndHold) {
-          if (!ctx.quoteId) return { ok: false, reason: 'MISSING_QUOTE' };
-          if (!ctx.holdId) return { ok: false, reason: 'MISSING_HOLD' };
-        }
+        if (policyRequiresQuote && !ctx?.quoteId) return { ok: false, reason: 'MISSING_QUOTE' };
+        if (policyRequiresHold && !ctx?.holdId) return { ok: false, reason: 'MISSING_HOLD' };
         if (ctx?.quoteId) {
           matchedQuote = state.quotes.find((q) => q.quoteId === ctx.quoteId);
           const qCheck = validateAuthoritativeQuote({
@@ -582,6 +616,24 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
             expectedFinalPayableVnd: ctx.expectedSubtotalVnd,
           });
           if (!qCheck.ok) return { ok: false, reason: qCheck.reason };
+          if (matchedQuote) {
+            if (matchedQuote.items.length !== input.items.length) {
+              return { ok: false, reason: 'QUOTE_ITEM_COUNT_MISMATCH' };
+            }
+            for (let i = 0; i < input.items.length; i += 1) {
+              const item = input.items[i];
+              const qi = matchedQuote.items[i];
+              if (qi.serviceId !== item.serviceId) return { ok: false, reason: `QUOTE_ITEM_MISMATCH:${item.serviceId}` };
+              if (qi.quantity !== item.quantity) return { ok: false, reason: `QUOTE_QUANTITY_MISMATCH:${item.serviceId}` };
+              if (qi.guestIndex !== item.guestIndex) return { ok: false, reason: `QUOTE_GUEST_INDEX_MISMATCH:${item.serviceId}` };
+              if (qi.startMs !== item.startMs || qi.endMs !== item.endMs) {
+                return { ok: false, reason: `QUOTE_INTERVAL_MISMATCH:${item.serviceId}` };
+              }
+              if (qi.basePriceVnd * qi.quantity !== item.priceSnapshotVnd && qi.finalPayableVnd !== item.priceSnapshotVnd) {
+                return { ok: false, reason: `QUOTE_PRICE_MISMATCH:${item.serviceId}` };
+              }
+            }
+          }
         }
         if (ctx?.holdId) {
           matchedHold = state.holds.find((h) => h.holdId === ctx.holdId);
@@ -600,7 +652,6 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
         // 1. Validate EVERY item BEFORE creating any order, block, ledger entry, or commission
         const resourcesById: Record<string, SharedResource | undefined> = {};
         for (const r of state.resourceInventory) resourcesById[r.id] = r;
-        const catalogById = new Map(state.unifiedCatalog.map((c) => [c.serviceId, c]));
         // Exclude this checkout's own hold blocks & expired holds during final re-validation
         const tempBlocks: ResourceBlock[] = state.resourceBlocks.filter((b) => {
           if (b.status === 'CANCELLED') return false;
