@@ -126,12 +126,13 @@ jobs:
           path: dist/
       - name: Install Playwright Chromium
         run: npx playwright install --with-deps chromium
-      - name: Run desktop 30-journey transaction suite
+      - name: Run desktop stabilization & full 30-journey transaction suite
         env:
           BASE_URL: ${{ github.event.inputs.base_url }}
         run: |
           set -euo pipefail
           if [ -n "${BASE_URL}" ]; then
+            PW_SUITE=desktop-stage-a BASE_URL="${BASE_URL}" npx playwright test e2e/ntrip-v53.transactions.spec.ts --project=desktop --grep "J02:|J10:|J26:" --retries=0
             BASE_URL="${BASE_URL}" npm run test:e2e
           else
             npx vite preview --port 3000 --host 127.0.0.1 --strictPort &
@@ -140,6 +141,7 @@ jobs:
             trap cleanup EXIT INT TERM
             for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000 >/dev/null 2>&1 && break; sleep 1; done
             curl -fsS http://127.0.0.1:3000 >/dev/null
+            PW_SUITE=desktop-stage-a BASE_URL="http://127.0.0.1:3000" npx playwright test e2e/ntrip-v53.transactions.spec.ts --project=desktop --grep "J02:|J10:|J26:" --retries=0
             BASE_URL="http://127.0.0.1:3000" npm run test:e2e
           fi
       - name: Upload desktop report & traces
@@ -197,24 +199,56 @@ jobs:
           retention-days: 14
 
   deployment_verification:
-    name: Deployment Metadata Check (optional BASE_URL)
-    if: github.event_name == 'workflow_dispatch' && github.event.inputs.base_url != ''
+    name: Deployment Metadata Check (Vercel PUBLIC_DEMO)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    needs: [static_and_unit]
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
-      - name: Verify live build-meta.json
+      - uses: actions/checkout@v4
+      - name: Poll and verify live build-meta.json matches release commit and version
         env:
-          BASE_URL: ${{ github.event.inputs.base_url }}
+          BASE_URL: ${{ github.event.inputs.base_url || 'https://ntrip-virid.vercel.app' }}
+          EXPECTED_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
-          META="$(curl -fsS "${BASE_URL%/}/build-meta.json")"
-          echo "$META"
-          echo "$META" | grep -q '"environment": "PUBLIC_DEMO"'
+          EXPECTED_VER="$(node -p "require('./package.json').version")"
+          EXPECTED_SHORT="${EXPECTED_SHA:0:7}"
+          TARGET="${BASE_URL%/}/build-meta.json"
+          echo "Verifying ${TARGET} expects version=${EXPECTED_VER}, commit=${EXPECTED_SHORT}, environment=PUBLIC_DEMO"
+          MATCHED=0
+          LAST_META=""
+          for attempt in $(seq 1 18); do
+            if META="$(curl -fsS -H 'Cache-Control: no-cache' "${TARGET}?t=$(date +%s)" 2>/dev/null)"; then
+              LAST_META="${META}"
+              CUR_VER="$(echo "${META}" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.version || '');")"
+              CUR_COMMIT="$(echo "${META}" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.commit || '');")"
+              CUR_ENV="$(echo "${META}" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.environment || '');")"
+              echo "Attempt ${attempt}/18: version=${CUR_VER} commit=${CUR_COMMIT} env=${CUR_ENV}"
+              if [ "${CUR_ENV}" = "PUBLIC_DEMO" ] && [ "${CUR_VER}" = "${EXPECTED_VER}" ] && [ "${CUR_COMMIT}" = "${EXPECTED_SHORT}" ]; then
+                MATCHED=1
+                echo "Verified matching Vercel deployment metadata!"
+                echo "### Deployment Verification" >> "$GITHUB_STEP_SUMMARY"
+                echo "- URL: ${BASE_URL}" >> "$GITHUB_STEP_SUMMARY"
+                echo "- Version: \`${CUR_VER}\`" >> "$GITHUB_STEP_SUMMARY"
+                echo "- Commit: \`${CUR_COMMIT}\`" >> "$GITHUB_STEP_SUMMARY"
+                echo "- Environment: \`${CUR_ENV}\`" >> "$GITHUB_STEP_SUMMARY"
+                break
+              fi
+            else
+              echo "Attempt ${attempt}/18: failed to fetch ${TARGET}"
+            fi
+            sleep 10
+          done
+          if [ "${MATCHED}" -ne 1 ]; then
+            echo "Deployment verification MISMATCH/TIMEOUT. Expected version=${EXPECTED_VER} commit=${EXPECTED_SHORT} env=PUBLIC_DEMO. Last meta: ${LAST_META}" >&2
+            exit 1
+          fi
 
   release_gate:
     name: Aggregate Release Gate
     if: always()
-    needs: [static_and_unit, browser_smoke, browser_desktop, browser_mobile]
+    needs: [static_and_unit, browser_smoke, browser_desktop, browser_mobile, deployment_verification]
     runs-on: ubuntu-latest
     steps:
       - name: Evaluate aggregate job results
@@ -226,10 +260,15 @@ jobs:
           echo "- browser_smoke: \`${{ needs.browser_smoke.result }}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- browser_desktop: \`${{ needs.browser_desktop.result }}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- browser_mobile: \`${{ needs.browser_mobile.result }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- deployment_verification: \`${{ needs.deployment_verification.result }}\`" >> "$GITHUB_STEP_SUMMARY"
           if [ "${{ needs.static_and_unit.result }}" != "success" ] || \
              [ "${{ needs.browser_smoke.result }}" != "success" ] || \
              [ "${{ needs.browser_desktop.result }}" != "success" ] || \
              [ "${{ needs.browser_mobile.result }}" != "success" ]; then
             echo "Release gate FAILED because one or more mandatory jobs did not succeed." >&2
+            exit 1
+          fi
+          if [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ] && [ "${{ needs.deployment_verification.result }}" != "success" ]; then
+            echo "Release gate FAILED because Vercel deployment verification did not succeed on main." >&2
             exit 1
           fi

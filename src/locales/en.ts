@@ -1206,6 +1206,7 @@ export const en: TranslationDict = {
     noAddOnsYet: 'No add-on services selected.',
     noMatchesDesc: 'Try adjusting time window, destination, or instant filter.',
     noMatchesTitle: 'No continuously free rooms for this window',
+    resetFilters: 'Reset filters',
     noUnitAvailable: 'No single unit continuously free (incl. turnaround buffer).',
     optionalAddOnsTitle: 'Optional add-ons (never preselected)',
     paidLabel: 'Paid (Demo)',

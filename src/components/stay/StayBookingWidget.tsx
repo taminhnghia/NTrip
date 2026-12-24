@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AlertTriangle, CheckCircle2, Clock, ShieldCheck, Sparkles } from 'lucide-react';
 import { buildRatePlansForRoom, getSupportedStayModes, STAY_ADDONS } from '@/data/stayMasterData';
 import {
@@ -63,14 +63,21 @@ export function StayBookingWidget({
   const user = useNTripStore((s) => s.user);
   const showToast = useNTripStore((s) => s.showToast);
 
+  const [searchParams] = useSearchParams();
   const supportedModes = useMemo(() => getSupportedStayModes(property), [property]);
-  const [mode, setMode] = useState<StayBookingMode>(
-    supportedModes.includes(staySearch.mode) && staySearch.mode !== 'daily' ? staySearch.mode : supportedModes[0]
-  );
+  const urlMode = searchParams.get('mode') as StayBookingMode | null;
+  const initialMode: StayBookingMode =
+    urlMode && supportedModes.includes(urlMode)
+      ? urlMode
+      : supportedModes.includes(staySearch.mode) && staySearch.mode !== 'daily'
+        ? staySearch.mode
+        : supportedModes[0];
+  const urlDur = Number(searchParams.get('dur'));
+  const [mode, setMode] = useState<StayBookingMode>(initialMode);
   const [roomTypeId, setRoomTypeId] = useState(property.roomTypes[0]?.id ?? '');
-  const [date, setDate] = useState(staySearch.date);
-  const [startTime, setStartTime] = useState(staySearch.startTime || '14:00');
-  const [durationHours, setDurationHours] = useState(staySearch.durationHours || 3);
+  const [date, setDate] = useState(searchParams.get('date') || staySearch.date);
+  const [startTime, setStartTime] = useState(searchParams.get('startTime') || staySearch.startTime || '14:00');
+  const [durationHours, setDurationHours] = useState(Number.isFinite(urlDur) && urlDur >= 1 ? Math.round(urlDur) : staySearch.durationHours || 3);
   const [rooms, setRooms] = useState(staySearch.rooms || 1);
   const [adults, setAdults] = useState(staySearch.adults || 2);
   const [children, setChildren] = useState(staySearch.children || 0);

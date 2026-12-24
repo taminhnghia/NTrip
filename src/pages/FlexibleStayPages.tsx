@@ -136,9 +136,12 @@ export function FlexibleStaysPage({
   const flexHolds = useFlexibleStayStore((s) => s.flexHolds);
   const legacyBookings = useNTripStore((s) => s.bookings);
 
+  const todayIso = useMemo(() => utcMsToLocalParts(Date.now()).date, []);
   const [mode, setMode] = useState<StayBookingMode>(initialMode ?? staySearch.mode ?? 'hourly');
   const [destSlug, setDestSlug] = useState(routeDestSlug || searchParams.get('dest') || staySearch.destination || '');
-  const [date, setDate] = useState(staySearch.date);
+  const [date, setDate] = useState(() =>
+    staySearch.date && staySearch.date >= todayIso ? staySearch.date : todayIso
+  );
   const [startTime, setStartTime] = useState(staySearch.startTime || '14:00');
   const [durationHours, setDurationHours] = useState(Number(searchParams.get('dur')) || staySearch.durationHours || 3);
   const [instantOnly, setInstantOnly] = useState(searchParams.get('instant') === '1' || staySearch.instantReadyOnly);
@@ -287,6 +290,31 @@ export function FlexibleStaysPage({
     });
   }, [destSlug, theme, mode, startUtcMs, endUtcMs, roomUnits, allBlocks, staySearch.adults, staySearch.children, instantOnly, ready30Only, freeCancelOnly, amenityFilter, maxBudget, sortBy, durationHours]);
 
+  const handleResetFilters = () => {
+    setDestSlug('');
+    setDate(todayIso);
+    setStartTime('14:00');
+    setDurationHours(3);
+    setInstantOnly(false);
+    setReady30Only(false);
+    setFreeCancelOnly(false);
+    setAmenityFilter([]);
+    setMaxBudget(0);
+    setSortBy('recommended');
+    setAiChips([]);
+    setAiNote(null);
+    setClarifications([]);
+    updateStaySearch({
+      mode,
+      destination: '',
+      date: todayIso,
+      startTime: '14:00',
+      durationHours: 3,
+      instantReadyOnly: false,
+      maxPriceVnd: 0,
+    });
+  };
+
   const activeDest = destSlug ? getDestinationBySlug(destSlug) : undefined;
   const pageTitle =
     theme === 'staycation'
@@ -412,18 +440,18 @@ export function FlexibleStaysPage({
 
         <label className="space-y-1">
           <span className="text-[#64748B] font-medium">{t('stay.dateLabel')}</span>
-          <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full h-10 rounded-xl border border-[#E2E8F0] px-3 tabular-nums" />
+          <input data-testid="stay-date-input" type="date" min={todayIso} value={date} onChange={(e) => setDate(e.target.value)} className="w-full h-10 rounded-xl border border-[#E2E8F0] px-3 tabular-nums" />
         </label>
 
         {mode === 'hourly' ? (
           <div className="grid grid-cols-2 gap-2">
             <label className="space-y-1">
               <span className="text-[#64748B] font-medium">{t('stay.startTimeLabel')}</span>
-              <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="w-full h-10 rounded-xl border border-[#E2E8F0] px-2 tabular-nums" />
+              <input data-testid="stay-start-time-input" type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="w-full h-10 rounded-xl border border-[#E2E8F0] px-2 tabular-nums" />
             </label>
             <label className="space-y-1">
               <span className="text-[#64748B] font-medium">{t('stay.durationLabel')}</span>
-              <select value={durationHours} onChange={(e) => setDurationHours(Number(e.target.value))} className="w-full h-10 rounded-xl border border-[#E2E8F0] bg-white px-2 tabular-nums">
+              <select data-testid="stay-duration-select" value={durationHours} onChange={(e) => setDurationHours(Number(e.target.value))} className="w-full h-10 rounded-xl border border-[#E2E8F0] bg-white px-2 tabular-nums">
                 {[1, 2, 3, 4, 5, 6, 8, 10, 12].map((h) => (
                   <option key={h} value={h}>{h}h</option>
                 ))}
@@ -495,18 +523,30 @@ export function FlexibleStaysPage({
 
       {/* Results Grid */}
       {results.length === 0 ? (
-        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-12 text-center space-y-2">
+        <div data-testid="stay-empty-state" className="rounded-2xl border border-[#E2E8F0] bg-white p-12 text-center space-y-3">
           <p className="text-sm font-semibold text-[#10233F]">{t('stay.noMatchesTitle')}</p>
           <p className="text-xs text-[#64748B]">{t('stay.noMatchesDesc')}</p>
+          <button
+            data-testid="stay-reset-filters-btn"
+            type="button"
+            onClick={handleResetFilters}
+            className="inline-flex items-center justify-center rounded-xl bg-[#0066FF] hover:bg-[#0052CC] px-4 py-2 text-xs font-semibold text-white transition-colors"
+          >
+            {t('stay.resetFilters')}
+          </button>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
           {results.map(({ property, primaryRoom, avail, inst, quote }) => {
             const dest = getDestinationBySlug(property.destinationSlug);
+            const detailHref = lp(
+              `/stays/${property.slug}?mode=${mode}&date=${encodeURIComponent(date)}&startTime=${encodeURIComponent(startTime)}&dur=${durationHours}`
+            );
             return (
               <Link
                 key={property.id}
-                to={lp(`/stays/${property.slug}`)}
+                data-testid="property-card-link"
+                to={detailHref}
                 className="group bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden hover:shadow-md transition-shadow flex flex-col"
               >
                 <div className="relative aspect-[4/3] overflow-hidden bg-[#E8EFFA]">
@@ -662,6 +702,7 @@ export function NearMePage() {
         {nearby.map(({ property, distanceKm }) => (
           <Link
             key={property.id}
+            data-testid="property-card-link"
             to={lp(`/stays/${property.slug}`)}
             className="bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden hover:shadow-md transition-shadow"
           >
@@ -781,7 +822,7 @@ export function StayCollectionDetailPage() {
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {matched.map((p) => (
-          <Link key={p.id} to={lp(`/stays/${p.slug}`)} className="bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden hover:shadow-md transition-shadow">
+          <Link key={p.id} data-testid="property-card-link" to={lp(`/stays/${p.slug}`)} className="bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden hover:shadow-md transition-shadow">
             <div className="aspect-[4/3] overflow-hidden">
               <SmartImage src={p.images[0]} alt={p.name[locale]} className="h-full w-full object-cover" />
             </div>

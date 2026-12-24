@@ -1206,6 +1206,7 @@ export const ja: TranslationDict = {
     noAddOnsYet: '追加サービスはありません。',
     noMatchesDesc: '時間帯・エリア・即時予約フィルターを調整してください。',
     noMatchesTitle: 'この時間帯に連続して空いている部屋がありません',
+    resetFilters: 'フィルターをリセット',
     noUnitAvailable: '連続利用可能な部屋がありません（清掃時間含む）。',
     optionalAddOnsTitle: '任意追加サービス（自動選択なし）',
     paidLabel: '支払済（デモ）',

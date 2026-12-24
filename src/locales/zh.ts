@@ -1206,6 +1206,7 @@ export const zh: TranslationDict = {
     noAddOnsYet: '暂未添加附加服务。',
     noMatchesDesc: '请尝试调整时段、目的地或取消立即入住筛选。',
     noMatchesTitle: '该时段暂无连续空房',
+    resetFilters: '重置筛选',
     noUnitAvailable: '无连续可用房号（含保洁缓冲）。',
     optionalAddOnsTitle: '可选附加服务（不默认勾选）',
     paidLabel: '已支付（演示）',

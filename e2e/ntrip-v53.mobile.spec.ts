@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /**
- * NTrip V5.3.1 — Mobile & Tablet Responsive Transaction Suite (320px, 390px, 768px)
+ * NTrip V5.3.2 — Mobile & Tablet Responsive Transaction Suite (320px, 390px, 768px)
  * Executed via: `npm run test:mobile` (project: mobile, isolated report in playwright-report/mobile).
  * Requires Playwright Chromium (configured in .github/workflows/ci-e2e.yml).
  */
@@ -30,7 +30,7 @@ async function resetOnceBeforeHydration(page: Page) {
   });
 }
 
-test.describe('NTrip V5.3.1 — Mobile & Tablet Responsive Transaction Flows', () => {
+test.describe('NTrip V5.3.2 — Mobile & Tablet Responsive Transaction Flows', () => {
   test.beforeEach(async ({ page }) => {
     await resetOnceBeforeHydration(page);
   });

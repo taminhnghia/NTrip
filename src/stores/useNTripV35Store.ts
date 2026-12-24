@@ -293,7 +293,7 @@ export interface NTripV35StoreState {
     ttlMs?: number;
     nowMs?: number;
   }) => { ok: boolean; reason?: string; hold?: AuthoritativeHoldRecordV45 };
-  releaseHoldById: (holdId: string) => boolean;
+  releaseHoldById: (holdId: string, options?: { sessionId?: string }) => boolean;
   expireStaleHolds: (nowMs?: number) => string[];
   replaceHoldForQuote: (input: {
     oldHoldId: string;
@@ -492,6 +492,12 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
         const state = get();
         const nowMs = input.nowMs ?? Date.now();
         if (input.isOffline) return { ok: false, reason: 'OFFLINE_CONFIRMATION_BLOCKED' };
+        if (!input.idempotencyKey?.trim()) return { ok: false, reason: 'MISSING_IDEMPOTENCY_KEY' };
+        if (!input.sessionId?.trim()) return { ok: false, reason: 'MISSING_SESSION_ID' };
+        if (!input.checkoutIntentId?.trim()) return { ok: false, reason: 'INVALID_CHECKOUT_INTENT' };
+        if (!Number.isInteger(input.guestCount) || input.guestCount < 1) {
+          return { ok: false, reason: 'INVALID_GUEST_COUNT' };
+        }
         const existing = state.structuredOrders.find((o) => o.idempotencyKey === input.idempotencyKey.trim());
         if (existing) return { ok: true, duplicate: true, order: existing };
 
@@ -1592,13 +1598,18 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
         return { ok: true, hold: holdRes.hold };
       },
 
-      releaseHoldById: (holdId) => {
+      releaseHoldById: (holdId, options) => {
         const state = get();
         const hold = state.holds.find((h) => h.holdId === holdId);
-        if (!hold) return false;
+        // Idempotent & safe: never touch missing, already inactive, or CONVERTED (confirmed) holds
+        if (!hold || hold.status !== 'ACTIVE') return false;
+        if (options?.sessionId) {
+          const quote = state.quotes.find((q) => q.quoteId === hold.quoteId);
+          if (quote && quote.sessionId !== options.sessionId) return false;
+        }
         set({
           holds: state.holds.map((h) => (h.holdId === holdId ? { ...h, status: 'RELEASED' as const } : h)),
-          resourceBlocks: state.resourceBlocks.filter((b) => b.refId !== holdId),
+          resourceBlocks: state.resourceBlocks.filter((b) => !(b.refId === holdId && b.status !== 'CONFIRMED')),
         });
         broadcastInventoryChange(holdId, 'HOLD_RELEASED');
         return true;
@@ -1623,9 +1634,21 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
         const state = get();
         const newQuote = state.quotes.find((q) => q.quoteId === newQuoteId);
         if (!newQuote) return { ok: false, reason: 'MISSING_QUOTE' };
+        const oldHold = state.holds.find((h) => h.holdId === oldHoldId);
+        if (oldHold?.status === 'CONVERTED') {
+          return { ok: false, reason: 'OLD_HOLD_ALREADY_CONVERTED' };
+        }
+        if (oldHold) {
+          const oldQuote = state.quotes.find((q) => q.quoteId === oldHold.quoteId);
+          if (oldQuote && oldQuote.sessionId !== newQuote.sessionId) {
+            return { ok: false, reason: 'SESSION_MISMATCH' };
+          }
+        }
         const resourcesById: Record<string, SharedResource> = {};
         for (const r of state.resourceInventory) resourcesById[r.id] = r;
-        const blocksWithoutOld = state.resourceBlocks.filter((b) => b.refId !== oldHoldId);
+        const blocksWithoutOld = state.resourceBlocks.filter(
+          (b) => !(b.refId === oldHoldId && b.status !== 'CONFIRMED')
+        );
         const holdRes = createAuthoritativeHold({
           quote: newQuote,
           resourcesById,
@@ -1641,7 +1664,9 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
         set({
           holds: [
             holdRes.hold,
-            ...state.holds.map((h) => (h.holdId === oldHoldId ? { ...h, status: 'REPLACED' as const } : h)),
+            ...state.holds.map((h) =>
+              h.holdId === oldHoldId && h.status === 'ACTIVE' ? { ...h, status: 'REPLACED' as const } : h
+            ),
           ].slice(0, 100),
           resourceBlocks: [...(holdRes.newBlocks ?? []), ...blocksWithoutOld],
         });

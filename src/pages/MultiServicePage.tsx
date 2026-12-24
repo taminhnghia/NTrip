@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AlertTriangle, CalendarClock, CheckCircle2, Layers, Plus, ShoppingBag, Sparkles, Tag, WifiOff } from 'lucide-react';
 import {
@@ -95,6 +95,7 @@ export function MultiServicePage() {
   const issueQuote = useNTripV35Store((s) => s.issueQuote);
   const createHoldForQuote = useNTripV35Store((s) => s.createHoldForQuote);
   const replaceHoldForQuote = useNTripV35Store((s) => s.replaceHoldForQuote);
+  const releaseHoldById = useNTripV35Store((s) => s.releaseHoldById);
   const expireStaleHolds = useNTripV35Store((s) => s.expireStaleHolds);
   const trackAnalyticsEvent = useNTripV35Store((s) => s.trackAnalyticsEvent);
 
@@ -139,11 +140,25 @@ export function MultiServicePage() {
   const [lockConflictReason, setLockConflictReason] = useState<string | null>(null);
   const [clockMs, setClockMs] = useState<number>(() => Date.now());
 
+  const activeHoldRef = useRef<string | null>(null);
+  const draftKeyRef = useRef<string>(draftKey);
+  activeHoldRef.current = activeHoldId;
+  draftKeyRef.current = draftKey;
+
   useEffect(() => {
     if (!activeQuoteId && !activeHoldId) return;
     const id = window.setInterval(() => setClockMs(Date.now()), 1000);
     return () => window.clearInterval(id);
   }, [activeQuoteId, activeHoldId]);
+
+  useEffect(() => {
+    return () => {
+      if (activeHoldRef.current) {
+        releaseHoldById(activeHoldRef.current, { sessionId: draftKeyRef.current });
+        activeHoldRef.current = null;
+      }
+    };
+  }, [releaseHoldById]);
 
   const resourcesById = useMemo<Record<string, SharedResource>>(() => {
     const map: Record<string, SharedResource> = {};
@@ -154,12 +169,20 @@ export function MultiServicePage() {
   const isPastDate = serviceDate < todayIso;
 
   const invalidateDraftLock = () => {
+    const holdToRelease = activeHoldRef.current;
+    const sessionToRelease = draftKeyRef.current;
+    if (holdToRelease) {
+      releaseHoldById(holdToRelease, { sessionId: sessionToRelease });
+      activeHoldRef.current = null;
+    }
+    const nextKey = `ms-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    draftKeyRef.current = nextKey;
     setActiveQuoteId(null);
     setActiveHoldId(null);
     setQuoteExpiresAtMs(null);
     setHoldExpiresAtMs(null);
     setLockConflictReason(null);
-    setDraftKey(`ms-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+    setDraftKey(nextKey);
   };
 
   const loadComboTemplate = (comboId: string) => {
@@ -365,6 +388,11 @@ export function MultiServicePage() {
       showToast(t('v35.msResolveFirstToast'));
       return;
     }
+    if (!draftKey.trim()) {
+      setLockConflictReason('INVALID_CHECKOUT_INTENT');
+      showToast(t('v51.quoteRequiredToast'));
+      return;
+    }
     // V5.1 strict policy: NEVER silently generate or regenerate expired/missing quotes or holds
     if (!activeQuoteId || !activeHoldId) {
       setLockConflictReason('MISSING_QUOTE_OR_HOLD');
@@ -405,12 +433,15 @@ export function MultiServicePage() {
       showToast(res.reason || t('v35.msResolveFirstToast'));
       return;
     }
+    activeHoldRef.current = null;
+    const nextKey = `ms-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    draftKeyRef.current = nextKey;
     setActiveQuoteId(null);
     setActiveHoldId(null);
     setQuoteExpiresAtMs(null);
     setHoldExpiresAtMs(null);
     setLockConflictReason(null);
-    setDraftKey(`ms-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`);
+    setDraftKey(nextKey);
     setPromoCode('');
     showToast(t('v35.msOrderConfirmedToast'));
     navigate(lp('/timeline'));
@@ -557,7 +588,7 @@ export function MultiServicePage() {
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
         <div>
           <label className="block text-[11px] font-semibold text-[#64748B] mb-1">{t('v35.msDestinationLabel')}</label>
-          <select value={destinationSlug} onChange={(e) => setDestinationSlug(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2 text-xs font-medium">
+          <select value={destinationSlug} onChange={(e) => { setDestinationSlug(e.target.value); invalidateDraftLock(); }} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2 text-xs font-medium">
             {DESTINATIONS.map((d) => <option key={d.slug} value={d.slug}>{d.name[locale]}</option>)}
           </select>
         </div>
@@ -576,7 +607,7 @@ export function MultiServicePage() {
         </div>
         <div>
           <label className="block text-[11px] font-semibold text-[#64748B] mb-1">{t('v35.msPaymentModeLabel')}</label>
-          <select value={paymentMode} onChange={(e) => setPaymentMode(e.target.value as 'FULL' | 'DEPOSIT' | 'PAY_AT_VENUE')} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2 text-xs font-medium">
+          <select value={paymentMode} onChange={(e) => { setPaymentMode(e.target.value as 'FULL' | 'DEPOSIT' | 'PAY_AT_VENUE'); invalidateDraftLock(); }} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2 text-xs font-medium">
             <option value="DEPOSIT">{t('v35.msPayDeposit')}</option>
             <option value="FULL">{t('v35.msPayFull')}</option>
             <option value="PAY_AT_VENUE">{t('v35.msPayAtVenue')}</option>

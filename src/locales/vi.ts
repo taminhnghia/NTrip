@@ -1204,6 +1204,7 @@ export const vi = {
     noAddOnsYet: 'Chưa có dịch vụ bổ sung nào.',
     noMatchesDesc: 'Thử đổi khung giờ, điểm đến hoặc bỏ lọc nhận ngay.',
     noMatchesTitle: 'Không có phòng trống liên tục trong khung giờ này',
+    resetFilters: 'Đặt lại bộ lọc',
     noUnitAvailable: 'Không đủ phòng trống liên tục (đã tính thời gian dọn phòng).',
     optionalAddOnsTitle: 'Dịch vụ cộng thêm tùy chọn (không tự động chọn)',
     paidLabel: 'Đã thanh toán (Demo)',

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
 /**
- * NTrip V5.3.1 — 30 Deep, Deterministic Transaction E2E Journeys
+ * NTrip V5.3.2 — 30 Deep, Deterministic Transaction E2E Journeys
  * - Resets browser storage ONCE before initial hydration via addInitScript,
  *   preserving localStorage across page.reload() calls to genuinely verify persistence.
  * - Asserts real persisted transaction IDs, hold IDs, quote IDs, and exact numeric totals
@@ -35,6 +35,7 @@ interface PersistedV35Snapshot {
     }>;
     resourceBlocks?: Array<{ id: string; refId: string; resourceId: string; status: string }>;
     ledgerEntries?: Array<{ id: string; type: string; amountVnd: number; direction: string }>;
+    commissionLedger?: Array<{ id: string; amountVnd?: number; commissionAmountVnd?: number }>;
     giftPasses?: Array<{ giftPassId: string; code: string; remainingUses: number; totalUses: number }>;
     maintenanceBlocks?: Array<{ blockId: string; reason: string }>;
     demoPartners?: Array<{ partnerId: string; businessName: string }>;
@@ -74,7 +75,7 @@ async function lockQuoteAndHold(page: Page) {
   await expect(page.getByTestId('ms-confirm-order-btn')).toBeEnabled();
 }
 
-test.describe('NTrip V5.3.1 — 30 Deep Transaction E2E Journeys', () => {
+test.describe('NTrip V5.3.2 — 30 Deep Transaction E2E Journeys', () => {
   test.beforeEach(async ({ page }) => {
     await resetOnceBeforeHydration(page);
   });
@@ -95,8 +96,20 @@ test.describe('NTrip V5.3.1 — 30 Deep Transaction E2E Journeys', () => {
   test('J02: hourly stay mode loads filter controls and valid stay listings', async ({ page }) => {
     await page.goto('/vi/stays/hourly');
     await expect(page.locator('h1').first()).toBeVisible();
-    await expect(page.locator('body')).toContainText(/giờ|hour/i);
-    await expect(page.getByTestId('property-card-link').first()).toBeVisible();
+    await expect(page.getByTestId('stay-date-input')).toBeVisible();
+    await expect(page.getByTestId('stay-start-time-input')).toBeVisible();
+    await expect(page.getByTestId('stay-duration-select')).toBeVisible();
+
+    const firstHourlyCard = page.getByTestId('property-card-link').first();
+    await expect(firstHourlyCard).toBeVisible();
+    const href = await firstHourlyCard.getAttribute('href');
+    expect(href).toBeTruthy();
+    expect(href!).toContain('/vi/stays/');
+    expect(href!).toContain('mode=hourly');
+
+    await firstHourlyCard.click();
+    await expect(page).toHaveURL(/\/vi\/stays\/[^/?]+\?.*mode=hourly/);
+    await expect(page.locator('h1').first()).toBeVisible();
   });
 
   test('J03: cafe venue adds reservation option to cart with persisted entry after reload', async ({ page }) => {
@@ -190,20 +203,41 @@ test.describe('NTrip V5.3.1 — 30 Deep Transaction E2E Journeys', () => {
   test('J10: adding catalog service into multi-service builder locks and confirms exact item count', async ({ page }) => {
     await page.goto('/vi/multi-service');
     const slotItems = page.getByTestId('ms-slot-item');
+    // Wait deterministically for the lazy MultiServicePage route & default combo items to mount
+    await expect(slotItems.first()).toBeVisible();
     const initialCount = await slotItems.count();
     expect(initialCount).toBeGreaterThanOrEqual(1);
+
+    await lockQuoteAndHold(page);
+    const preEdit = await readV35State(page);
+    const initialHold = preEdit.holds!.find((h) => h.status === 'ACTIVE');
+    expect(initialHold).toBeTruthy();
+
     await page.getByTestId('ms-add-service-btn').click();
     await expect(slotItems).toHaveCount(initialCount + 1);
+    // Editing the draft must invalidate the previous lock and release the abandoned hold
+    await expect(page.getByTestId('ms-confirm-order-btn')).toBeDisabled();
+    const afterEdit = await readV35State(page);
+    const oldHoldAfterEdit = afterEdit.holds!.find((h) => h.holdId === initialHold!.holdId);
+    expect(oldHoldAfterEdit?.status).toBe('RELEASED');
+
     await lockQuoteAndHold(page);
+    const locked = await readV35State(page);
+    const activeQuote = locked.quotes!.find((q) => q.status === 'ACTIVE');
+    expect(activeQuote).toBeTruthy();
+
     await page.getByTestId('ms-confirm-order-btn').click();
     await expect(page).toHaveURL(/\/vi\/timeline/);
     const st = await readV35State(page);
     expect(st.structuredOrders!.length).toBe(1);
-    const totalItems = st.structuredOrders![0].subOrders.reduce(
-      (sum, so) => sum + (so.items?.length ?? 1),
-      0
-    );
+    const order = st.structuredOrders![0];
+    const totalItems = order.subOrders.reduce((sum, so) => sum + (so.items?.length ?? 1), 0);
     expect(totalItems).toBe(initialCount + 1);
+    expect(order.totalChargesVnd).toBe(activeQuote!.finalPayableVnd);
+    expect(st.resourceBlocks!.filter((b) => b.status === 'CONFIRMED').length).toBeGreaterThanOrEqual(1);
+
+    await page.reload();
+    await expect(page.locator('body')).toContainText(order.masterOrderId);
   });
 
   test('J11: partial sub-order cancellation updates status, keeps sibling confirmed, and balances ledger', async ({ page }) => {
@@ -424,18 +458,30 @@ test.describe('NTrip V5.3.1 — 30 Deep Transaction E2E Journeys', () => {
     const confirmBtn = page.getByTestId('ms-confirm-order-btn');
     await expect(confirmBtn).toBeDisabled();
 
-    // Force-enable button in DOM to prove store/handler strictly refuses unlocked confirmation
+    // Attempt DOM tampering: strip disabled attribute and trigger click.
+    // React's internal disabled prop may suppress the event, OR the handler rejects it cleanly.
     await page.evaluate(() => {
       const btn = document.querySelector('[data-testid="ms-confirm-order-btn"]') as HTMLButtonElement | null;
       if (btn) btn.removeAttribute('disabled');
     });
     await confirmBtn.click();
     await expect(page).toHaveURL(/\/vi\/multi-service/);
-    await expect(page.getByTestId('ms-lock-conflict')).toBeVisible();
+
+    const conflictAlert = page.getByTestId('ms-lock-conflict');
+    if (await conflictAlert.count()) {
+      await expect(conflictAlert).toBeVisible();
+      await expect(conflictAlert).not.toBeEmpty();
+    }
+
+    // Security invariant: zero unauthorized orders, suborders, ledger rows, commissions, or inventory blocks
     const raw = await page.evaluate((key) => localStorage.getItem(key), V35_KEY);
     if (raw) {
       const parsed = JSON.parse(raw) as PersistedV35Snapshot;
-      expect(parsed.state?.structuredOrders?.length ?? 0).toBe(0);
+      const state = parsed.state;
+      expect(state?.structuredOrders?.length ?? 0).toBe(0);
+      expect(state?.ledgerEntries?.length ?? 0).toBe(0);
+      expect(state?.commissionLedger?.length ?? 0).toBe(0);
+      expect(state?.resourceBlocks?.filter((b) => b.status === 'CONFIRMED').length ?? 0).toBe(0);
     }
   });
 
@@ -463,7 +509,7 @@ test.describe('NTrip V5.3.1 — 30 Deep Transaction E2E Journeys', () => {
     await expect(page.locator('body')).toContainText(/404|không tìm thấy|not found/i);
   });
 
-  test('J30: confirmed multi-service order propagates to timeline, center, partner portal, admin ledger, and NTrip v5.3.1 footer', async ({ page }) => {
+  test('J30: confirmed multi-service order propagates to timeline, center, partner portal, admin ledger, and NTrip v5.3.2 footer', async ({ page }) => {
     await page.goto('/vi/multi-service');
     await lockQuoteAndHold(page);
     await page.getByTestId('ms-confirm-order-btn').click();
@@ -484,6 +530,6 @@ test.describe('NTrip V5.3.1 — 30 Deep Transaction E2E Journeys', () => {
 
     await page.goto('/vi/admin');
     await expect(page.locator('body')).toContainText(/cân bằng|balanced/i);
-    await expect(page.locator('footer')).toContainText('NTrip v5.3.1');
+    await expect(page.locator('footer')).toContainText('NTrip v5.3.2');
   });
 });
