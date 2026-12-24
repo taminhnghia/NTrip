@@ -1,8 +1,8 @@
 # NTrip V5.3.2 — Known Issues & Environment Blockers
 
-## Active Blockers (Preventing `STABLE` Promotion)
-1. **Local Playwright Chromium Missing (`BLOCKED`)**: `~/.cache/ms-playwright` does not contain a Chromium binary in this workspace, so `browser_smoke`, `browser_desktop` (Stage A/B), and `browser_mobile` could not be executed locally.
-2. **No `.git` Repository / Remote Push Access (`BLOCKED`)**: Commit, push to `main`, remote GitHub Actions CI for `5.3.2`, and live Vercel `5.3.2` deployment metadata verification must be executed from an environment with Git remote credentials.
+## Reconciled Status (2026-12-24)
+- **RESOLVED — Remote CI & Vercel `5.3.2` Verified**: Commit `ca3f4cc86b6dc8692b224d165ca4329b69034251` passed all 6/6 jobs in GitHub Actions Run [`51616666663`](https://github.com/taminhnghia/NTrip/actions/runs/51616666663) (`static_and_unit`, `browser_smoke`, `browser_desktop`, `browser_mobile`, `deployment_verification`, `release_gate`), and `https://ntrip-virid.vercel.app/build-meta.json` serves `version: "5.3.2"`, `commit: "ca3f4cc"`, `environment: "PUBLIC_DEMO"`. **`V5.3.2 PUBLIC_DEMO` is promoted to `STABLE`.**
+- **Remaining Local Workspace Notes (for `V5.5.0`)**: `~/.cache/ms-playwright` lacks a Chromium binary and this workspace has no `.git` remote; `5.5.0` browser E2E runs in GitHub Actions after push. See `docs/NTRIP_V55_KNOWN_ISSUES.md`.
 
 ## Intentional `PUBLIC_DEMO` Limitations
 - All 9 `CAPABILITY_FLAGS.ENABLE_REAL_*` flags remain `false` (no real payments, auth, smart-lock codes, live AI APIs, or external databases).

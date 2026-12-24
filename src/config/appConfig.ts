@@ -1,8 +1,14 @@
 import type { Locale } from '@/types';
 
-export type AppMode = 'DEMO' | 'PUBLIC_DEMO' | 'STAGING' | 'PRODUCTION';
+export type AppMode = 'DEMO' | 'PUBLIC_DEMO' | 'DEVELOPMENT' | 'STAGING' | 'PRODUCTION';
 
-const VALID_APP_MODES: readonly AppMode[] = ['DEMO', 'PUBLIC_DEMO', 'STAGING', 'PRODUCTION'] as const;
+const VALID_APP_MODES: readonly AppMode[] = [
+  'DEMO',
+  'PUBLIC_DEMO',
+  'DEVELOPMENT',
+  'STAGING',
+  'PRODUCTION',
+] as const;
 
 const env: Partial<Record<string, string | boolean | undefined>> =
   typeof import.meta !== 'undefined' && import.meta.env
@@ -46,7 +52,7 @@ if (resolvedMode.warning) envWarnings.push(resolvedMode.warning);
 const appMode: AppMode = resolvedMode.mode;
 const isDemoLike = appMode === 'DEMO' || appMode === 'PUBLIC_DEMO';
 
-const compiledVersion = typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : '5.3.2';
+const compiledVersion = typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : '5.5.0';
 const compiledBuildId = typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__ ? __BUILD_ID__ : 'local';
 const compiledBuildTime =
   typeof __BUILD_TIME__ !== 'undefined' && __BUILD_TIME__ ? __BUILD_TIME__ : new Date().toISOString();

@@ -46,7 +46,7 @@ export default defineConfig(() => {
               version: pkg.version,
               commit: shortCommit,
               builtAt: buildTime,
-              environment: ['DEMO', 'PUBLIC_DEMO', 'STAGING', 'PRODUCTION'].includes(buildEnv) ? buildEnv : 'PUBLIC_DEMO',
+              environment: ['DEMO', 'PUBLIC_DEMO', 'DEVELOPMENT', 'STAGING', 'PRODUCTION'].includes(buildEnv) ? buildEnv : 'PUBLIC_DEMO',
             };
             fs.writeFileSync(path.resolve(distDir, 'build-meta.json'), JSON.stringify(buildMeta, null, 2));
           }

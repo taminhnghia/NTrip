@@ -406,14 +406,14 @@ test('V532-09. stay.resetFilters key exists and is non-empty across vi/en/zh/ja'
   }
 });
 
-test('V532-10. CI workflow Stage A, Vercel verification, version 5.3.2, SW ntrip-static-v532, PUBLIC_DEMO parity', () => {
+test('V532-10. CI workflow Stage A, Vercel verification, version 5.5.0, SW ntrip-static-v550, PUBLIC_DEMO parity', () => {
   const pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8')) as { version: string };
-  assert.equal(pkg.version, '5.3.2');
-  assert.equal(APP_CONFIG.version, '5.3.2');
+  assert.equal(pkg.version, '5.5.0');
+  assert.equal(APP_CONFIG.version, '5.5.0');
   assert.equal(APP_CONFIG.mode, 'PUBLIC_DEMO');
 
   const sw = fs.readFileSync(path.resolve('public/sw.js'), 'utf8');
-  assert.ok(sw.includes("CACHE_NAME = 'ntrip-static-v532'"));
+  assert.ok(sw.includes("CACHE_NAME = 'ntrip-static-v550'"));
 
   const ci = fs.readFileSync(path.resolve('.github/workflows/ci-e2e.yml'), 'utf8');
   assert.ok(ci.includes('J02:|J10:|J26:'));

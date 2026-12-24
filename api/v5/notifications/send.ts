@@ -1,0 +1,41 @@
+import { z } from 'zod';
+import { assertAuthorized, extractBearerToken, verifySupabaseBearerToken } from '../../../server/lib/auth';
+import { ApiError } from '../../../server/lib/errors';
+import { EMAIL_TEMPLATES, sendTransactionalEmail } from '../../../server/lib/email';
+import { readJsonBody, sendJson, withApiHandler } from '../../_utils';
+
+const SendNotificationSchema = z.object({
+  to: z.string().email().max(180),
+  template: z.enum(EMAIL_TEMPLATES as unknown as [string, ...string[]]),
+  locale: z.enum(['vi', 'en', 'zh', 'ja']).default('vi'),
+  variables: z.record(z.string(), z.union([z.string(), z.number()])).default({}),
+});
+
+export default withApiHandler(['POST'], async ({ req, res, config, correlationId }) => {
+  // Require authenticated privileged role when real email sending is enabled to prevent open relay abuse.
+  if (config.flags.enableRealEmail) {
+    const token = extractBearerToken(req.headers.authorization);
+    const principal = token ? await verifySupabaseBearerToken(token, config) : null;
+    assertAuthorized(principal, ['partner_owner', 'finance', 'admin', 'super_admin']);
+  }
+
+  const raw = await readJsonBody(req);
+  const parsed = SendNotificationSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid notification payload.');
+  }
+  const result = await sendTransactionalEmail(
+    {
+      to: parsed.data.to,
+      template: parsed.data.template as (typeof EMAIL_TEMPLATES)[number],
+      locale: parsed.data.locale,
+      variables: parsed.data.variables,
+    },
+    config
+  );
+  sendJson(res, result.ok ? 200 : 502, {
+    ok: result.ok,
+    correlationId,
+    notification: result,
+  });
+});

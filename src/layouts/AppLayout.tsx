@@ -26,10 +26,12 @@ import { useFlexibleStayStore } from '@/stores/useFlexibleStayStore';
 import { useNTripV2Store } from '@/stores/useNTripV2Store';
 import { useNTripV35Store } from '@/stores/useNTripV35Store';
 import { useOnlineStatus, usePWAInstall, usePWAUpdate } from '@/hooks/usePWA';
+import { useRouteSeo } from '@/hooks/useRouteSeo';
 import { NTripLogo } from '@/components/common/NTripLogo';
 
 export function AppLayout({ children }: { children: ReactNode }) {
   const { locale, currency, t, lp, switchLocale } = useI18n();
+  useRouteSeo(locale);
   const location = useLocation();
   const setCurrency = useNTripStore((s) => s.setCurrency);
   const notifications = useNTripStore((s) => s.notifications);

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://ntrip-virid.vercel.app/vi</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://ntrip-virid.vercel.app/vi" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://ntrip-virid.vercel.app/en" />
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://ntrip-virid.vercel.app/zh" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://ntrip-virid.vercel.app/ja" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://ntrip-virid.vercel.app/vi" />
+  </url>
+  <url>
+    <loc>https://ntrip-virid.vercel.app/vi/stays</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://ntrip-virid.vercel.app/vi/stays" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://ntrip-virid.vercel.app/en/stays" />
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://ntrip-virid.vercel.app/zh/stays" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://ntrip-virid.vercel.app/ja/stays" />
+  </url>
+  <url>
+    <loc>https://ntrip-virid.vercel.app/vi/discover</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://ntrip-virid.vercel.app/vi/discover" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://ntrip-virid.vercel.app/en/discover" />
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://ntrip-virid.vercel.app/zh/discover" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://ntrip-virid.vercel.app/ja/discover" />
+  </url>
+  <url>
+    <loc>https://ntrip-virid.vercel.app/vi/multi-service</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://ntrip-virid.vercel.app/vi/multi-service" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://ntrip-virid.vercel.app/en/multi-service" />
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://ntrip-virid.vercel.app/zh/multi-service" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://ntrip-virid.vercel.app/ja/multi-service" />
+  </url>
+  <url>
+    <loc>https://ntrip-virid.vercel.app/vi/destinations</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://ntrip-virid.vercel.app/vi/destinations" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://ntrip-virid.vercel.app/en/destinations" />
+    <xhtml:link rel="alternate" hreflang="zh-CN" href="https://ntrip-virid.vercel.app/zh/destinations" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://ntrip-virid.vercel.app/ja/destinations" />
+  </url>
+</urlset>
