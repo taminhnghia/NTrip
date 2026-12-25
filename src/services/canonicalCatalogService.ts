@@ -65,6 +65,8 @@ export interface CanonicalCatalogSearchParams {
 export interface ResolvedCatalogItem extends EcosystemCatalogRecord {
   detailRoute: string;
   storefrontRoute: string;
+  isCuratedExact: boolean;
+  isCheckoutPermitted: boolean;
   commerceMode:
     | 'free_reservation'
     | 'deposit_booking'
@@ -103,65 +105,43 @@ function defaultDetailRouteForIndustry(industry: BusinessIndustryKey, slug: stri
 }
 
 /**
- * Resolves any generated catalog record to a guaranteed valid detail route
- * (falling back to curated interactive storefront slugs carrying `?ecoRef=<slug>`
- * so zero generated catalog items produce 404 dead links in demo mode).
+ * Checks whether an exact curated interactive record exists matching `(industry, slug)`.
+ */
+export function hasExactCuratedRecord(item: Pick<EcosystemCatalogRecord, 'industry' | 'slug'>): boolean {
+  switch (item.industry) {
+    case 'coffee':
+      return DEMO_VENUES.some((v) => v.kind === 'coffee' && v.slug === item.slug);
+    case 'restaurant':
+      return DEMO_VENUES.some((v) => v.kind === 'restaurant' && v.slug === item.slug);
+    case 'wellness':
+      return DEMO_VENUES.some((v) => v.kind === 'wellness' && v.slug === item.slug);
+    case 'stay':
+      return PROPERTIES.some((p) => p.slug === item.slug);
+    case 'tour':
+      return DEMO_TOURS.some((t) => t.slug === item.slug);
+    case 'mobility':
+      return DEMO_VEHICLES.some((v) => v.slug === item.slug);
+    case 'workshop':
+      return DEMO_WORKSHOPS.some((w) => w.slug === item.slug);
+    case 'ticket':
+      return DEMO_TICKETS.some((t) => t.slug === item.slug);
+    case 'local_retail':
+      return DEMO_LOCAL_PRODUCTS.some((p) => p.slug === item.slug);
+    case 'package':
+      return DEMO_PACKAGES.some((p) => p.slug === item.slug);
+  }
+}
+
+/**
+ * Resolves any generated catalog record strictly preserving its canonical identity.
+ * - If an exact curated interactive record matches `slug`, routes to that curated detail page.
+ * - Otherwise routes to `/catalog/<industry>/<slug>` (ZERO `?ecoRef=` substitution of another provider/venue).
  */
 export function resolveCatalogDetailRoute(item: EcosystemCatalogRecord): string {
-  switch (item.industry) {
-    case 'coffee': {
-      const exact = DEMO_VENUES.find((v) => v.kind === 'coffee' && v.slug === item.slug);
-      const fallback = DEMO_VENUES.find((v) => v.kind === 'coffee') ?? DEMO_VENUES[0];
-      return exact ? `/coffee/${exact.slug}` : `/coffee/${fallback.slug}?ecoRef=${encodeURIComponent(item.slug)}`;
-    }
-    case 'restaurant': {
-      const exact = DEMO_VENUES.find((v) => v.kind === 'restaurant' && v.slug === item.slug);
-      const fallback = DEMO_VENUES.find((v) => v.kind === 'restaurant') ?? DEMO_VENUES[0];
-      return exact ? `/restaurants/${exact.slug}` : `/restaurants/${fallback.slug}?ecoRef=${encodeURIComponent(item.slug)}`;
-    }
-    case 'wellness': {
-      const exact = DEMO_VENUES.find((v) => v.kind === 'wellness' && v.slug === item.slug);
-      const fallback = DEMO_VENUES.find((v) => v.kind === 'wellness') ?? DEMO_VENUES[0];
-      return exact ? `/wellness/${exact.slug}` : `/wellness/${fallback.slug}?ecoRef=${encodeURIComponent(item.slug)}`;
-    }
-    case 'stay': {
-      const exact = PROPERTIES.find((p) => p.slug === item.slug);
-      const fallback = PROPERTIES[0];
-      return exact ? `/stays/${exact.slug}` : `/stays/${fallback.slug}?ecoRef=${encodeURIComponent(item.slug)}`;
-    }
-    case 'tour': {
-      const exact = DEMO_TOURS.find((t) => t.slug === item.slug);
-      const fallback = DEMO_TOURS[0];
-      return exact ? `/tours/${exact.slug}` : `/tours/${fallback.slug}?ecoRef=${encodeURIComponent(item.slug)}`;
-    }
-    case 'mobility': {
-      const exact = DEMO_VEHICLES.find((v) => v.slug === item.slug);
-      const fallback = DEMO_VEHICLES[0];
-      return exact ? `/rentals/${exact.slug}` : `/rentals/${fallback.slug}?ecoRef=${encodeURIComponent(item.slug)}`;
-    }
-    case 'workshop': {
-      const exact = DEMO_WORKSHOPS.find((w) => w.slug === item.slug);
-      const fallback = DEMO_WORKSHOPS[0];
-      return exact ? `/workshops/${exact.slug}` : `/workshops/${fallback.slug}?ecoRef=${encodeURIComponent(item.slug)}`;
-    }
-    case 'ticket': {
-      const exact = DEMO_TICKETS.find((t) => t.slug === item.slug);
-      const fallback = DEMO_TICKETS[0];
-      return exact ? `/tickets/${exact.slug}` : `/tickets/${fallback.slug}?ecoRef=${encodeURIComponent(item.slug)}`;
-    }
-    case 'local_retail': {
-      const exact = DEMO_LOCAL_PRODUCTS.find((p) => p.slug === item.slug);
-      const fallback = DEMO_LOCAL_PRODUCTS[0];
-      return exact
-        ? `/local-products/${exact.slug}`
-        : `/local-products/${fallback.slug}?ecoRef=${encodeURIComponent(item.slug)}`;
-    }
-    case 'package': {
-      const exact = DEMO_PACKAGES.find((p) => p.slug === item.slug);
-      const fallback = DEMO_PACKAGES[0];
-      return exact ? `/packages/${exact.slug}` : `/packages/${fallback.slug}?ecoRef=${encodeURIComponent(item.slug)}`;
-    }
+  if (hasExactCuratedRecord(item)) {
+    return defaultDetailRouteForIndustry(item.industry, item.slug);
   }
+  return `/catalog/${item.industry}/${encodeURIComponent(item.slug)}`;
 }
 
 function defaultCommerceModeForIndustry(industry: BusinessIndustryKey): ResolvedCatalogItem['commerceMode'] {
@@ -227,13 +207,18 @@ let cachedResolvedItems: ResolvedCatalogItem[] | null = null;
 function getResolvedItems(): ResolvedCatalogItem[] {
   if (cachedResolvedItems) return cachedResolvedItems;
   const ds = generateEcosystemDataset();
-  cachedResolvedItems = ds.items.map((it) => ({
-    ...it,
-    detailRoute: resolveCatalogDetailRoute(it),
-    storefrontRoute: defaultDetailRouteForIndustry(it.industry, it.slug),
-    commerceMode: defaultCommerceModeForIndustry(it.industry),
-    dataSource: 'canonical_ecosystem_demo',
-  }));
+  cachedResolvedItems = ds.items.map((it) => {
+    const isCuratedExact = hasExactCuratedRecord(it);
+    return {
+      ...it,
+      detailRoute: resolveCatalogDetailRoute(it),
+      storefrontRoute: defaultDetailRouteForIndustry(it.industry, it.slug),
+      isCuratedExact,
+      isCheckoutPermitted: isCuratedExact,
+      commerceMode: defaultCommerceModeForIndustry(it.industry),
+      dataSource: 'canonical_ecosystem_demo',
+    };
+  });
   return cachedResolvedItems;
 }
 

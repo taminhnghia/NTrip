@@ -429,12 +429,17 @@ export function NTripSmartMapCanvas({
       },
       () => {
         onGeolocationError?.('Location permission denied. Use manual area selection.');
-      }
+      },
+      { timeout: 8000, maximumAge: 60000 }
     );
   };
 
   return (
     <div
+      data-testid="ntrip-smart-map"
+      data-map-engine={engine}
+      data-map-ready={engine !== 'initializing' ? 'true' : 'false'}
+      data-marker-count={markers.length}
       className={
         isFullscreen
           ? 'fixed inset-0 z-50 bg-[#EAF2FC] overflow-hidden'

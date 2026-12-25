@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   ArrowDown,
   ArrowUp,
@@ -36,11 +37,15 @@ export function PlannerPage() {
   const deleteItinerary = useNTripStore((s) => s.deleteItinerary);
   const showToast = useNTripStore((s) => s.showToast);
 
+  const [searchParams] = useSearchParams();
+  const destParam = searchParams.get('dest') ?? '';
+  const initialDest = DESTINATIONS.some((d) => d.slug === destParam) ? destParam : 'da-lat';
+
   const [selectedId, setSelectedId] = useState<string>(itineraries[0]?.id ?? '');
   const [viewMode, setViewMode] = useState<'list' | 'timeline' | 'budget'>('list');
   const [contingencyPct, setContingencyPct] = useState(10);
   const [showSmartBuilder, setShowSmartBuilder] = useState(false);
-  const [smartDest, setSmartDest] = useState('da-lat');
+  const [smartDest, setSmartDest] = useState(initialDest);
   const [smartDays, setSmartDays] = useState(3);
   const [smartPax, setSmartPax] = useState(2);
   const [smartBudget, setSmartBudget] = useState(6000000);

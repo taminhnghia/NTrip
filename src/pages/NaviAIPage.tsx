@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   CalendarPlus,
   MessageSquarePlus,
@@ -23,6 +23,7 @@ import { useCurrency } from '@/hooks/useCurrency';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { useMarketplaceStore } from '@/stores/useMarketplaceStore';
 import { getDefaultStayDates } from '@/utils/date';
+import { getDestinationBySlug } from '@/data/destinations';
 import { SmartImage } from '@/components/common/SmartImage';
 
 interface NaviSession {
@@ -87,11 +88,32 @@ export function NaviAIPage() {
   const showToast = useNTripStore((s) => s.showToast);
   const addToCart = useMarketplaceStore((s) => s.addToCart);
 
+  const [searchParams] = useSearchParams();
+  const destParam = searchParams.get('dest') ?? '';
+  const destObj = destParam ? getDestinationBySlug(destParam) : undefined;
+  const initialContext: NaviConversationContext | undefined = destObj
+    ? {
+        destinationSlug: destObj.slug,
+        destinationName: destObj.name[locale],
+        serviceKinds: [],
+      }
+    : undefined;
+  const initialDraft = destObj
+    ? locale === 'vi'
+      ? `Gợi ý lịch trình & dịch vụ nổi bật tại ${destObj.name.vi}`
+      : `Suggest itinerary & top services in ${destObj.name[locale]}`
+    : '';
+
   const [sessions, setSessions] = useState<NaviSession[]>([
-    { id: 'sess-default', title: 'Cuộc trò chuyện mới', items: [] },
+    {
+      id: 'sess-default',
+      title: destObj ? destObj.name[locale] : 'Cuộc trò chuyện mới',
+      context: initialContext,
+      items: [],
+    },
   ]);
   const [activeSessionId, setActiveSessionId] = useState('sess-default');
-  const [input, setInput] = useState('');
+  const [input, setInput] = useState(initialDraft);
   const [disabledChips, setDisabledChips] = useState<Record<string, boolean>>({});
 
   const activeSession = sessions.find((s) => s.id === activeSessionId) ?? sessions[0];

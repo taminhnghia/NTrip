@@ -21,7 +21,7 @@ const CORE_ROUTES: Array<{ path: string; expectedHeading?: string }> = [
   { path: '/vi/local' },
   { path: '/vi/near-me' },
   { path: '/vi/coffee' },
-  { path: '/vi/coffee/morning-mist-roasters-da-lat-demo/menu' },
+  { path: '/vi/coffee/mist-roasters-da-lat-demo/menu' },
   { path: '/vi/restaurants' },
   { path: '/vi/wellness' },
   { path: '/vi/workshops' },
@@ -49,34 +49,42 @@ test.describe('@smoke NTrip V2.5.0 Content-Aware Smoke Checks', () => {
       const errors: string[] = [];
       page.on('pageerror', (err) => errors.push(err.message));
 
-      const response = await page.goto(`${BASE_URL}${route.path}`, { waitUntil: 'networkidle' });
+      const response = await page.goto(`${BASE_URL}${route.path}`, { waitUntil: 'domcontentloaded' });
       expect(response?.status() ?? 200).toBeLessThan(400);
       expect(page.url()).toContain('/vi');
 
-      // Wait for any lazy route heading or meaningful content
+      // Deterministic readiness check (avoid networkidle hanging on external map tiles)
+      await expect(page.locator('main, [role="main"], h1').first()).toBeVisible({ timeout: 10000 });
       const bodyText = await page.locator('body').innerText();
       expect(bodyText.trim().length).toBeGreaterThan(40);
       if (route.expectedHeading) {
         await expect(page.getByRole('heading', { level: 1 }).first()).toContainText(route.expectedHeading);
+      }
+      if (route.path === '/vi/stays/near-me' || route.path === '/vi/near-me') {
+        // Ensure Near-Me list or map surface is present without waiting on external tiles
+        await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 10000 });
+        await expect(page.locator('[data-testid="ntrip-smart-map"], [data-testid="property-card-link"]').first()).toBeVisible({ timeout: 10000 });
       }
       expect(errors).toEqual([]);
     });
   }
 
   test('@smoke invalid venue slug shows EntityNotFound instead of silent fallback', async ({ page }) => {
-    await page.goto(`${BASE_URL}/vi/venues/khong-ton-tai-slug-999`, { waitUntil: 'networkidle' });
-    await expect(page.getByText('Không tìm thấy địa điểm này')).toBeVisible();
+    await page.goto(`${BASE_URL}/vi/venues/khong-ton-tai-slug-999`, { waitUntil: 'domcontentloaded' });
+    await expect(page.getByText('Không tìm thấy địa điểm này')).toBeVisible({ timeout: 10000 });
   });
 
-  test('@smoke footer displays dynamic v2.5.0 badge and demo notice', async ({ page }) => {
-    await page.goto(`${BASE_URL}/vi`, { waitUntil: 'networkidle' });
+  test('@smoke footer displays dynamic version badge and demo notice', async ({ page }) => {
+    await page.goto(`${BASE_URL}/vi`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('footer')).toBeVisible({ timeout: 10000 });
     await expect(page.locator('footer')).toContainText('NTrip v');
     await expect(page.locator('footer')).toContainText('Phiên bản trải nghiệm');
   });
 
   test('@smoke mobile viewport 390px renders without horizontal overflow', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`${BASE_URL}/vi`, { waitUntil: 'networkidle' });
+    await page.goto(`${BASE_URL}/vi`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('main, [role="main"], h1').first()).toBeVisible({ timeout: 10000 });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
     expect(overflow).toBe(false);
   });

@@ -38,8 +38,10 @@ const COPY = {
     reels: 'Reels liên quan',
     bundledIn: 'Có trong combo tiết kiệm',
     samePartner: 'Dịch vụ khác cùng đối tác',
-    exploreMore: 'Sản phẩm & dịch vụ cùng khu vực',
+    exploreMore: 'Sản phẩm & dịch vụ cùng điểm đến',
+    exploreOtherDest: 'Gợi ý ở điểm đến khác',
     freeReserve: 'Đặt bàn miễn phí',
+    straightLineSuffix: 'đường thẳng',
   },
   en: {
     heading: 'Connected modules & related services',
@@ -51,8 +53,10 @@ const COPY = {
     reels: 'Related reels',
     bundledIn: 'Included in value bundles',
     samePartner: 'More from this partner',
-    exploreMore: 'More products & services nearby',
+    exploreMore: 'Same destination products & services',
+    exploreOtherDest: 'Explore other destinations',
     freeReserve: 'Free reservation',
+    straightLineSuffix: 'straight-line',
   },
   zh: {
     heading: '关联板块与相关服务',
@@ -64,8 +68,10 @@ const COPY = {
     reels: '相关短视频',
     bundledIn: '包含在超值套餐中',
     samePartner: '该商家其他服务',
-    exploreMore: '同区域更多产品与服务',
+    exploreMore: '同一目的地更多产品与服务',
+    exploreOtherDest: '探索其他目的地',
     freeReserve: '免费预订',
+    straightLineSuffix: '直线距离',
   },
   ja: {
     heading: '関連モジュール・周辺サービス',
@@ -77,8 +83,10 @@ const COPY = {
     reels: '関連リール',
     bundledIn: 'お得パッケージに含まれる',
     samePartner: '同じパートナーの他サービス',
-    exploreMore: '同じエリアの関連サービス',
+    exploreMore: '同じ目的地の製品・サービス',
+    exploreOtherDest: '他の目的地のおすすめ',
     freeReserve: '無料予約',
+    straightLineSuffix: '直線距離',
   },
 } as const;
 
@@ -128,7 +136,7 @@ export function RelatedModulesSection({
               {copy.mapSearch}
             </Link>
             <Link
-              to={lp('/planner')}
+              to={lp(`/planner?dest=${encodeURIComponent(destinationSlug)}`)}
               className="inline-flex items-center gap-1 text-[#172B4D] hover:text-[#0066FF]"
             >
               <CalendarPlus className="h-3.5 w-3.5" />
@@ -261,14 +269,15 @@ export function RelatedModulesSection({
         </div>
       )}
 
-      {/* Cross-Module Related Products & Services Grid */}
+      {/* Same-Destination Related Products & Services Grid */}
       {showRelatedGrid && ctx.relatedItems.length > 0 && (
-        <div className="space-y-3 pt-4 border-t border-[#F1F5F9]">
+        <div data-testid="related-same-destination" className="space-y-3 pt-4 border-t border-[#F1F5F9]">
           <h3 className="text-sm font-bold text-[#10233F]">{copy.exploreMore}</h3>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             {ctx.relatedItems.map((item) => (
               <Link
                 key={item.key}
+                data-relation-scope={item.relationScope}
                 to={lp(item.href)}
                 className="group rounded-xl border border-[#E2E8F0] bg-white hover:border-[#0066FF] overflow-hidden flex flex-col transition-colors"
               >
@@ -292,13 +301,52 @@ export function RelatedModulesSection({
                     </div>
                     <div className="text-xs font-bold text-[#10233F] line-clamp-2 mt-0.5">{item.title}</div>
                   </div>
-                  <div className="flex items-center justify-between text-xs pt-1.5 border-t border-[#F1F5F9]">
+                  <div className="flex items-center justify-between gap-2 text-xs pt-1.5 border-t border-[#F1F5F9]">
                     <span className="font-bold text-[#10233F] tabular-nums">
                       {item.priceVnd === 0 ? copy.freeReserve : fmt(item.priceVnd)}
                     </span>
-                    <span className="text-[11px] font-semibold text-[#0066FF] truncate max-w-[100px]">
-                      {item.subtitle}
+                    <span className="text-[11px] font-semibold text-[#0066FF] truncate max-w-[120px]">
+                      {typeof item.distanceKm === 'number'
+                        ? `~${item.distanceKm.toFixed(1)} km (${copy.straightLineSuffix})`
+                        : item.subtitle}
                     </span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Explicitly Separated Suggestions from Other Destinations */}
+      {showRelatedGrid && ctx.otherDestinationItems.length > 0 && (
+        <div data-testid="related-other-destinations" className="space-y-3 pt-4 border-t border-[#F1F5F9]">
+          <h3 className="text-sm font-bold text-[#475569]">{copy.exploreOtherDest}</h3>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {ctx.otherDestinationItems.map((item) => (
+              <Link
+                key={item.key}
+                data-relation-scope={item.relationScope}
+                to={lp(item.href)}
+                className="group rounded-xl border border-dashed border-[#CBD5E1] bg-[#F8FAFC] hover:border-[#0066FF] overflow-hidden flex flex-col transition-colors"
+              >
+                <div className="aspect-[16/10] overflow-hidden bg-[#F1F5F9]">
+                  <SmartImage
+                    src={item.image}
+                    alt={item.title}
+                    className="h-full w-full object-cover group-hover:scale-105 transition-transform duration-300"
+                  />
+                </div>
+                <div className="p-3 flex-1 flex flex-col justify-between gap-1.5">
+                  <div>
+                    <div className="flex items-center justify-between gap-2 text-[10px] font-bold uppercase">
+                      <span className="text-[#64748B]">{item.moduleLabel}</span>
+                      <span className="text-[#0F766E] truncate max-w-[110px]">{item.subtitle}</span>
+                    </div>
+                    <div className="text-xs font-bold text-[#10233F] line-clamp-2 mt-0.5">{item.title}</div>
+                  </div>
+                  <div className="text-xs font-bold text-[#10233F] tabular-nums pt-1.5 border-t border-[#E2E8F0]">
+                    {item.priceVnd === 0 ? copy.freeReserve : fmt(item.priceVnd)}
                   </div>
                 </div>
               </Link>

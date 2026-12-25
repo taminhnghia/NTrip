@@ -143,6 +143,8 @@ const SuperPlatformV5Page = lazy(() => import('@/pages/SuperPlatformV5Page').the
 // V6.0 lazy-loaded route modules
 const SupportCenterPage = lazy(() => import('@/pages/SupportCenterPage').then((m) => ({ default: m.SupportCenterPage })));
 const PoliciesPage = lazy(() => import('@/pages/PoliciesPage').then((m) => ({ default: m.PoliciesPage })));
+// V6.4 canonical identity detail route
+const CatalogItemDetailPage = lazy(() => import('@/pages/CatalogItemDetailPage').then((m) => ({ default: m.CatalogItemDetailPage })));
 
 function LocaleShell() {
   const { locale } = useParams<{ locale: string }>();
@@ -167,6 +169,7 @@ function LocaleShell() {
           <Routes>
           <Route index element={<HomePage />} />
           <Route path="search" element={<UniversalSearchPage />} />
+          <Route path="catalog/:industry/:slug" element={<CatalogItemDetailPage />} />
           <Route path="today" element={<TodayPage />} />
           <Route path="pass" element={<PassPage />} />
           <Route path="timeline" element={<TimelinePage />} />

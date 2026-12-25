@@ -613,7 +613,8 @@ export function NearMePage() {
       },
       () => {
         setGeoStatus('denied');
-      }
+      },
+      { timeout: 8000, maximumAge: 60000 }
     );
   };
 

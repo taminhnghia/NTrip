@@ -203,8 +203,19 @@ export function CrossSellSection({
   if (suggestions.length === 0) return null;
 
   const handleAdd = (s: CrossSellSuggestion) => {
+    if (!Number.isFinite(s.priceVnd) || s.priceVnd < 0) {
+      showToast('This item has incomplete pricing and cannot be added to cart.');
+      return;
+    }
+    if (s.serviceType === 'LOCAL_PRODUCT') {
+      const prd = DEMO_LOCAL_PRODUCTS.find((x) => x.id === s.serviceId);
+      if (!prd || prd.stockCount <= 0) {
+        showToast('This product is currently out of stock.');
+        return;
+      }
+    }
     const supplier = getPartnerById(s.supplierId);
-    const fee = Math.round(s.priceVnd * 0.04);
+    const fee = s.priceVnd === 0 ? 0 : Math.round(s.priceVnd * 0.04);
     addToCart({
       serviceType: s.serviceType,
       serviceId: s.serviceId,

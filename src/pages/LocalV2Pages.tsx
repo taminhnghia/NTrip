@@ -13,6 +13,7 @@ import {
 import { addDays, format } from 'date-fns';
 import { DEMO_VENUES } from '@/data/diningWellnessData';
 import { DEMO_PARTNERS } from '@/data/partnersData';
+import { DESTINATIONS } from '@/data/destinations';
 import {
   DEMO_CAFE_MENU,
   DEMO_DINING_TABLES,
@@ -850,15 +851,34 @@ function SpaTreatmentsV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number]
 export function WorkshopsListPage() {
   const { locale, lp } = useI18n();
   const { format: fmt } = useCurrency();
+  const [params] = useSearchParams();
+  const [dest, setDest] = useState(params.get('dest') || '');
+  const list = useMemo(
+    () => (dest ? DEMO_WORKSHOPS.filter((w) => w.destinationSlug === dest) : DEMO_WORKSHOPS),
+    [dest]
+  );
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-6">
-      <div className="space-y-1">
-        <div className="text-xs font-semibold text-[#0F766E] uppercase">DEMO WORKSHOPS</div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-[#172B4D]">Workshop & Trải nghiệm thủ công</h1>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div className="space-y-1">
+          <div className="text-xs font-semibold text-[#0F766E] uppercase">DEMO WORKSHOPS</div>
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#172B4D]">Workshop & Trải nghiệm thủ công</h1>
+        </div>
+        <select
+          value={dest}
+          onChange={(e) => setDest(e.target.value)}
+          aria-label="Filter destination"
+          className="h-10 rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm"
+        >
+          <option value="">Tất cả điểm đến</option>
+          {DESTINATIONS.map((d) => (
+            <option key={d.slug} value={d.slug}>{d.name[locale]}</option>
+          ))}
+        </select>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        {DEMO_WORKSHOPS.map((w) => (
+        {list.map((w) => (
           <Link key={w.id} to={lp(`/workshops/${w.slug}`)} className="rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden hover:border-[#0066FF]">
             <div className="aspect-[16/10] bg-[#F1F5F9]">
               <SmartImage src={w.images[0]} alt={w.title[locale]} className="w-full h-full object-cover" />

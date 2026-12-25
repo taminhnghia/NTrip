@@ -16,6 +16,8 @@ import { DEMO_WORKSHOPS } from '@/data/localV2Data';
 import { DEMO_PACKAGES } from '@/data/packagesData';
 import { getPartnerById } from '@/data/partnersData';
 import { DEMO_REELS } from '@/data/contentData';
+import { straightLineDistanceKm } from '@/services/flexibleStayEngine';
+import { validateLatLng } from '@/services/geocodingAdapter';
 import type { Locale, MarketplaceServiceType, TravelPackageItem } from '@/types';
 
 export type InterlinkModuleKey =
@@ -33,6 +35,14 @@ export type InterlinkModuleKey =
   | 'package'
   | 'partner';
 
+export type RelationScope =
+  | 'same_branch'
+  | 'same_provider'
+  | 'same_destination'
+  | 'nearby_verified_coords'
+  | 'other_destination'
+  | 'general_recommendation';
+
 export interface InterlinkCardItem {
   key: string;
   id: string;
@@ -45,6 +55,10 @@ export interface InterlinkCardItem {
   priceVnd: number;
   rating?: number;
   supplierId?: string;
+  destinationSlug?: string;
+  relationScope: RelationScope;
+  /** Straight-line Haversine km ONLY when both source and target have valid coordinates. */
+  distanceKm?: number;
 }
 
 export interface InterlinkQuickLink {
@@ -70,7 +84,10 @@ export interface RelatedEcosystemContext {
   };
   quickModuleLinks: InterlinkQuickLink[];
   containingPackages: InterlinkCardItem[];
+  /** Strictly items in the same destination or verified nearby coordinates — NEVER other destinations. */
   relatedItems: InterlinkCardItem[];
+  /** Explicitly separated suggestions from other destinations when the current destination is sparse. */
+  otherDestinationItems: InterlinkCardItem[];
   samePartnerItems: InterlinkCardItem[];
   relatedReelsCount: number;
 }
@@ -220,12 +237,30 @@ export function getRelatedEcosystemContext(params: {
   currentId?: string;
   currentModule?: InterlinkModuleKey;
   supplierId?: string;
+  sourceCoords?: { lat: number; lng: number };
   locale: Locale;
   maxRelatedItems?: number;
 }): RelatedEcosystemContext {
-  const { destinationSlug, currentId, supplierId, locale, maxRelatedItems = 8 } = params;
+  const { destinationSlug, currentId, currentModule, supplierId, sourceCoords, locale, maxRelatedItems = 8 } = params;
   const destObj = getDestinationBySlug(destinationSlug) ?? DESTINATIONS.find((d) => d.slug === destinationSlug);
   const partnerObj = supplierId ? getPartnerById(supplierId) : undefined;
+  const anchorCoords =
+    sourceCoords && validateLatLng(sourceCoords.lat, sourceCoords.lng).valid
+      ? sourceCoords
+      : destObj?.coordinates && validateLatLng(destObj.coordinates.lat, destObj.coordinates.lng).valid
+        ? destObj.coordinates
+        : undefined;
+
+  const isCurrentEntity = (mod: InterlinkModuleKey, id: string) => {
+    if (!currentId) return false;
+    if (currentModule) return mod === currentModule && id === currentId;
+    return id === currentId;
+  };
+
+  const computeDistanceKm = (target?: { lat: number; lng: number }): number | undefined => {
+    if (!anchorCoords || !target || !validateLatLng(target.lat, target.lng).valid) return undefined;
+    return Number(straightLineDistanceKm(anchorCoords.lat, anchorCoords.lng, target.lat, target.lng).toFixed(1));
+  };
 
   const staysHere = PROPERTIES.filter((p) => p.destinationSlug === destinationSlug);
   const venuesHere = DEMO_VENUES.filter((v) => v.destinationSlug === destinationSlug);
@@ -255,10 +290,10 @@ export function getRelatedEcosystemContext(params: {
     { key: 'packages', label: getInterlinkModuleLabel('package', locale), href: `/packages?dest=${encDest}`, count: packagesHere.length },
   ];
 
-  // Build candidate pool in balanced cross-category round-robin order
+  // Build candidate pool strictly for the current destination (never silently mix other destinations)
   const candidates: InterlinkCardItem[] = [];
   const pushUnique = (item: InterlinkCardItem) => {
-    if (item.id === currentId) return;
+    if (isCurrentEntity(item.module, item.id)) return;
     if (candidates.some((c) => c.key === item.key)) return;
     candidates.push(item);
   };
@@ -276,6 +311,9 @@ export function getRelatedEcosystemContext(params: {
       image: p.images[0],
       priceVnd: p.basePriceVnd,
       rating: p.rating,
+      destinationSlug: p.destinationSlug,
+      relationScope: 'same_destination',
+      distanceKm: computeDistanceKm(p.coordinates),
     });
   }
   if (toursHere[0]) {
@@ -292,6 +330,8 @@ export function getRelatedEcosystemContext(params: {
       priceVnd: t.adultPriceVnd,
       rating: t.rating,
       supplierId: t.supplierId,
+      destinationSlug: t.destinationSlug,
+      relationScope: supplierId && t.supplierId === supplierId ? 'same_branch' : 'same_destination',
     });
   }
   for (const v of [coffeeHere[0], restaurantsHere[0], wellnessHere[0]].filter(Boolean)) {
@@ -307,6 +347,8 @@ export function getRelatedEcosystemContext(params: {
       priceVnd: Math.min(...v.options.map((o) => o.priceVnd)),
       rating: v.rating,
       supplierId: v.supplierId,
+      destinationSlug: v.destinationSlug,
+      relationScope: supplierId && v.supplierId === supplierId ? 'same_branch' : 'same_destination',
     });
   }
   if (ticketsHere[0]) {
@@ -323,6 +365,8 @@ export function getRelatedEcosystemContext(params: {
       priceVnd: tk.options[0]?.priceVnd ?? 0,
       rating: tk.rating,
       supplierId: tk.supplierId,
+      destinationSlug: tk.destinationSlug,
+      relationScope: supplierId && tk.supplierId === supplierId ? 'same_branch' : 'same_destination',
     });
   }
   if (workshopsHere[0]) {
@@ -338,6 +382,8 @@ export function getRelatedEcosystemContext(params: {
       image: w.images[0],
       priceVnd: w.pricePerPersonVnd,
       supplierId: w.supplierId,
+      destinationSlug: w.destinationSlug,
+      relationScope: supplierId && w.supplierId === supplierId ? 'same_branch' : 'same_destination',
     });
   }
   if (vehiclesHere[0]) {
@@ -354,6 +400,8 @@ export function getRelatedEcosystemContext(params: {
       priceVnd: vh.dailyRateVnd,
       rating: vh.rating,
       supplierId: vh.supplierId,
+      destinationSlug: vh.destinationSlug,
+      relationScope: supplierId && vh.supplierId === supplierId ? 'same_branch' : 'same_destination',
     });
   }
   if (transfersHere[0]) {
@@ -370,23 +418,29 @@ export function getRelatedEcosystemContext(params: {
       priceVnd: tr.baseFareVnd,
       rating: tr.rating,
       supplierId: tr.supplierId,
+      destinationSlug: tr.destinationSlug,
+      relationScope: supplierId && tr.supplierId === supplierId ? 'same_branch' : 'same_destination',
     });
   }
   if (productsHere[0]) {
     const pr = productsHere[0];
-    pushUnique({
-      key: `product:${pr.id}`,
-      id: pr.id,
-      module: 'local_product',
-      moduleLabel: getInterlinkModuleLabel('local_product', locale),
-      title: pr.title[locale],
-      subtitle: pr.categoryLabel[locale],
-      href: `/local-products/${pr.slug}`,
-      image: pr.images[0],
-      priceVnd: pr.priceVnd,
-      rating: pr.rating,
-      supplierId: pr.supplierId,
-    });
+    if (pr.stockCount > 0) {
+      pushUnique({
+        key: `product:${pr.id}`,
+        id: pr.id,
+        module: 'local_product',
+        moduleLabel: getInterlinkModuleLabel('local_product', locale),
+        title: pr.title[locale],
+        subtitle: pr.categoryLabel[locale],
+        href: `/local-products/${pr.slug}`,
+        image: pr.images[0],
+        priceVnd: pr.priceVnd,
+        rating: pr.rating,
+        supplierId: pr.supplierId,
+        destinationSlug: pr.destinationSlug,
+        relationScope: supplierId && pr.supplierId === supplierId ? 'same_branch' : 'same_destination',
+      });
+    }
   }
   if (packagesHere[0]) {
     const pk = packagesHere[0];
@@ -402,41 +456,52 @@ export function getRelatedEcosystemContext(params: {
       priceVnd: pk.packagePricePerPersonVnd,
       rating: pk.rating,
       supplierId: pk.supplierId,
+      destinationSlug: pk.destinationSlug,
+      relationScope: supplierId && pk.supplierId === supplierId ? 'same_branch' : 'same_destination',
     });
   }
 
-  // Fallback fill with nearby curated items from other destinations if destination is sparse
+  // Strictly separate recommendations from OTHER destinations (never label them as nearby!)
+  const otherDestinationItems: InterlinkCardItem[] = [];
   if (candidates.length < 4) {
     for (const pr of DEMO_LOCAL_PRODUCTS) {
-      if (candidates.length >= 6) break;
-      pushUnique({
-        key: `product:${pr.id}`,
+      if (otherDestinationItems.length >= 4) break;
+      if (pr.destinationSlug === destinationSlug || pr.stockCount <= 0) continue;
+      if (isCurrentEntity('local_product', pr.id)) continue;
+      otherDestinationItems.push({
+        key: `other-product:${pr.id}`,
         id: pr.id,
         module: 'local_product',
         moduleLabel: getInterlinkModuleLabel('local_product', locale),
         title: pr.title[locale],
-        subtitle: pr.destinationSlug,
+        subtitle: getDestinationBySlug(pr.destinationSlug)?.name[locale] ?? pr.destinationSlug,
         href: `/local-products/${pr.slug}`,
         image: pr.images[0],
         priceVnd: pr.priceVnd,
         rating: pr.rating,
         supplierId: pr.supplierId,
+        destinationSlug: pr.destinationSlug,
+        relationScope: 'other_destination',
       });
     }
     for (const pk of DEMO_PACKAGES) {
-      if (candidates.length >= 6) break;
-      pushUnique({
-        key: `package:${pk.id}`,
+      if (otherDestinationItems.length >= 4) break;
+      if (pk.destinationSlug === destinationSlug) continue;
+      if (isCurrentEntity('package', pk.id)) continue;
+      otherDestinationItems.push({
+        key: `other-package:${pk.id}`,
         id: pk.id,
         module: 'package',
         moduleLabel: getInterlinkModuleLabel('package', locale),
         title: pk.title[locale],
-        subtitle: pk.destinationSlug,
+        subtitle: getDestinationBySlug(pk.destinationSlug)?.name[locale] ?? pk.destinationSlug,
         href: `/packages/${pk.slug}`,
         image: pk.images[0],
         priceVnd: pk.packagePricePerPersonVnd,
         rating: pk.rating,
         supplierId: pk.supplierId,
+        destinationSlug: pk.destinationSlug,
+        relationScope: 'other_destination',
       });
     }
   }
@@ -453,10 +518,18 @@ export function getRelatedEcosystemContext(params: {
     priceVnd: pk.packagePricePerPersonVnd,
     rating: pk.rating,
     supplierId: pk.supplierId,
+    destinationSlug: pk.destinationSlug,
+    relationScope: pk.destinationSlug === destinationSlug ? 'same_destination' : 'general_recommendation',
   }));
 
   const samePartnerItems: InterlinkCardItem[] = supplierId
-    ? getAllPartnerCrossModuleItems(supplierId, locale).filter((it) => it.id !== currentId).slice(0, 6)
+    ? getAllPartnerCrossModuleItems(supplierId, locale)
+        .filter((it) => !isCurrentEntity(it.module, it.id))
+        .map((it): InterlinkCardItem => ({
+          ...it,
+          relationScope: it.destinationSlug === destinationSlug ? 'same_branch' : 'same_provider',
+        }))
+        .slice(0, 6)
     : [];
 
   const relatedReelsCount = DEMO_REELS.filter(
@@ -484,6 +557,7 @@ export function getRelatedEcosystemContext(params: {
     quickModuleLinks,
     containingPackages,
     relatedItems: candidates.slice(0, maxRelatedItems),
+    otherDestinationItems,
     samePartnerItems,
     relatedReelsCount,
   };
@@ -508,6 +582,8 @@ export function getAllPartnerCrossModuleItems(supplierId: string, locale: Locale
       priceVnd: Math.min(...v.options.map((o) => o.priceVnd)),
       rating: v.rating,
       supplierId,
+      destinationSlug: v.destinationSlug,
+      relationScope: 'same_provider',
     });
   }
   for (const t of DEMO_TOURS.filter((x) => x.supplierId === supplierId)) {
@@ -523,6 +599,8 @@ export function getAllPartnerCrossModuleItems(supplierId: string, locale: Locale
       priceVnd: t.adultPriceVnd,
       rating: t.rating,
       supplierId,
+      destinationSlug: t.destinationSlug,
+      relationScope: 'same_provider',
     });
   }
   for (const tk of DEMO_TICKETS.filter((x) => x.supplierId === supplierId)) {
@@ -538,6 +616,8 @@ export function getAllPartnerCrossModuleItems(supplierId: string, locale: Locale
       priceVnd: tk.options[0]?.priceVnd ?? 0,
       rating: tk.rating,
       supplierId,
+      destinationSlug: tk.destinationSlug,
+      relationScope: 'same_provider',
     });
   }
   for (const vh of DEMO_VEHICLES.filter((x) => x.supplierId === supplierId)) {
@@ -553,6 +633,8 @@ export function getAllPartnerCrossModuleItems(supplierId: string, locale: Locale
       priceVnd: vh.dailyRateVnd,
       rating: vh.rating,
       supplierId,
+      destinationSlug: vh.destinationSlug,
+      relationScope: 'same_provider',
     });
   }
   for (const tr of DEMO_TRANSFERS.filter((x) => x.supplierId === supplierId)) {
@@ -568,6 +650,8 @@ export function getAllPartnerCrossModuleItems(supplierId: string, locale: Locale
       priceVnd: tr.baseFareVnd,
       rating: tr.rating,
       supplierId,
+      destinationSlug: tr.destinationSlug,
+      relationScope: 'same_provider',
     });
   }
   for (const ws of DEMO_WORKSHOPS.filter((x) => x.supplierId === supplierId)) {
@@ -582,6 +666,8 @@ export function getAllPartnerCrossModuleItems(supplierId: string, locale: Locale
       image: ws.images[0],
       priceVnd: ws.pricePerPersonVnd,
       supplierId,
+      destinationSlug: ws.destinationSlug,
+      relationScope: 'same_provider',
     });
   }
   for (const pr of DEMO_LOCAL_PRODUCTS.filter((x) => x.supplierId === supplierId)) {
@@ -597,6 +683,8 @@ export function getAllPartnerCrossModuleItems(supplierId: string, locale: Locale
       priceVnd: pr.priceVnd,
       rating: pr.rating,
       supplierId,
+      destinationSlug: pr.destinationSlug,
+      relationScope: 'same_provider',
     });
   }
   for (const pk of DEMO_PACKAGES.filter((x) => x.supplierId === supplierId)) {
@@ -612,6 +700,8 @@ export function getAllPartnerCrossModuleItems(supplierId: string, locale: Locale
       priceVnd: pk.packagePricePerPersonVnd,
       rating: pk.rating,
       supplierId,
+      destinationSlug: pk.destinationSlug,
+      relationScope: 'same_provider',
     });
   }
 

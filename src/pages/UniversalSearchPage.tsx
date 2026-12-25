@@ -54,7 +54,7 @@ export function UniversalSearchPage() {
 
   const qParam = params.get('q') ?? '';
   const catParam = (params.get('cat') as UniversalSearchCategory) || 'all';
-  const cityParam = params.get('city') ?? '';
+  const cityParam = params.get('city') ?? params.get('dest') ?? '';
   const sortParam = (params.get('sort') as 'recommended' | 'price_asc' | 'rating_desc') || 'recommended';
   const maxPriceParam = Number(params.get('maxPrice') || '0') || undefined;
 

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { addDays, format } from 'date-fns';
 import { ArrowLeft, Check, Coffee, ExternalLink, Map as MapIcon, List as ListIcon, Sparkles, Utensils } from 'lucide-react';
 import { DEMO_VENUES, DEMO_LOCAL_PRODUCTS, getVenueBySlug, getLocalProductBySlug } from '@/data/diningWellnessData';
@@ -331,24 +331,17 @@ export function VenueDetailPage({ backTo }: { backTo: string }) {
     if (goCheckout) navigate(lp('/service-checkout'));
   };
 
+  // Never substitute an unrelated curated venue for a legacy `?ecoRef=` catalog reference.
+  if (ecoRefItem) {
+    return <Navigate to={lp(ecoRefItem.detailRoute)} replace />;
+  }
+
   return (
     <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8 space-y-6">
       <Link to={lp(backTo)} className="inline-flex items-center gap-1.5 text-sm text-[#64748B] hover:text-[#0066FF]">
         <ArrowLeft className="h-4 w-4" />
         {t('common.back')}
       </Link>
-      {ecoRefItem && (
-        <div
-          data-testid="eco-ref-banner"
-          className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2"
-        >
-          <span>
-            <strong>Illustrative demo catalog reference:</strong> {ecoRefItem.title[locale]} ({ecoRefItem.destinationSlug}) ·{' '}
-            {fmt(ecoRefItem.priceVnd)}
-          </span>
-          <span className="font-mono text-[11px] text-amber-800">{ecoRefItem.slug}</span>
-        </div>
-      )}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-7 space-y-4">
           <MediaGalleryLightbox images={venue.images} alt={venue.title[locale]} />
@@ -615,14 +608,34 @@ export function WellnessDetailPage() {
 
 export function LocalProductsListPage() {
   const { locale, t, lp } = useI18n();
+  const [params] = useSearchParams();
+  const [dest, setDest] = useState(params.get('dest') || '');
+  const list = useMemo(
+    () => (dest ? DEMO_LOCAL_PRODUCTS.filter((p) => p.destinationSlug === dest) : DEMO_LOCAL_PRODUCTS),
+    [dest]
+  );
+
   return (
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-8 space-y-6">
-      <div>
-        <p className="text-xs text-[#64748B]">{t('mkt.demoBanner')}</p>
-        <h1 className="text-2xl sm:text-3xl font-bold text-[#172B4D] mt-1">{t('mkt.localProductsTitle')}</h1>
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+        <div>
+          <p className="text-xs text-[#64748B]">{t('mkt.demoBanner')}</p>
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#172B4D] mt-1">{t('mkt.localProductsTitle')}</h1>
+        </div>
+        <select
+          value={dest}
+          onChange={(e) => setDest(e.target.value)}
+          aria-label="Filter destination"
+          className="h-10 rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm"
+        >
+          <option value="">{t('mkt.allDestinations')}</option>
+          {DESTINATIONS.map((d) => (
+            <option key={d.slug} value={d.slug}>{d.name[locale]}</option>
+          ))}
+        </select>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-        {DEMO_LOCAL_PRODUCTS.map((p) => (
+        {list.map((p) => (
           <ServiceCard
             key={p.id}
             saveKey={`product:${p.id}`}

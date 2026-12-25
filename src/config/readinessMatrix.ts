@@ -22,9 +22,9 @@ export interface ReadinessMatrixItem {
 export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
   {
     gate: 'Gate 01',
-    area: 'Codebase Audit, Lockfile Recovery & Business Ops (V6.3.0)',
+    area: 'Codebase Audit, Canonical Identity & Ecosystem Acceptance (V6.4.0)',
     status: 'PASS',
-    evidence: 'package-lock.json regenerated cleanly under Node 22/npm 10.9.9 (npm ci --dry-run exit 0); canonical catalog service bridges 50 destinations + 2,400 listings = 2,450 total records; 12-mode commerce state machine, mobile fullscreen Smart Map 3.0, and 25-journey executable suite added.',
+    evidence: 'SMP51–60 completed: smoke test networkidle timeout eliminated, zero ?ecoRef= substitution (dedicated /catalog/:industry/:slug identity route with discovery-only checkout guard), honest same-destination vs other-destination recommendation scopes, full ?dest= propagation, deterministic map readiness attributes, and 30-point V6.4.0 acceptance suite.',
     blockerForCommercial: false,
   },
   {
@@ -36,7 +36,7 @@ export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
   },
   {
     gate: 'Gate 02',
-    area: 'Remote V6.3.0 Push & Vercel Deploy',
+    area: 'Remote V6.4.0 Push & Vercel Deploy',
     status: 'BLOCKED',
     evidence: 'No .git remote or Vercel CLI token in this container; remote deploy & build-meta.json verification must run after push.',
     blockerForCommercial: true,
@@ -87,7 +87,7 @@ export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
     gate: 'Gate 09',
     area: 'Smart Map 3.0 (OpenFreeMap / Leaflet OSM Fallback)',
     status: 'NOT TESTED',
-    evidence: 'MapLibre GL JS + OpenFreeMap primary and Leaflet + OSM raster fallback implemented with caching geocoding adapter & PropertyLocationPicker; live browser tile rendering not tested in this headless container.',
+    evidence: 'MapLibre GL JS + OpenFreeMap primary and Leaflet + OSM raster fallback expose deterministic data-map-engine/data-map-ready/data-marker-count attributes plus retry/fullscreen; live browser tile rendering remains NOT TESTED in this headless container.',
     blockerForCommercial: false,
   },
   {
@@ -115,7 +115,7 @@ export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
     gate: 'Gate 13',
     area: 'Automated Unit & Integration Suites',
     status: 'PASS',
-    evidence: 'All 27 unit/integration suites pass with exit code 0 (incl. 25-journey V6.3.0 acceptance), plus 4-locale i18n parity and check:data master data quality checks.',
+    evidence: 'All 28 unit/integration suites pass with exit code 0 (incl. 25-journey V6.3.0 and 30-point SMP51–60 V6.4.0 acceptance), plus 4-locale i18n parity and check:data master data quality checks.',
     blockerForCommercial: false,
   },
   {
