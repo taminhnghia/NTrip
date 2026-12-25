@@ -60,14 +60,43 @@ test.describe('@smoke NTrip V2.5.0 Content-Aware Smoke Checks', () => {
       if (route.expectedHeading) {
         await expect(page.getByRole('heading', { level: 1 }).first()).toContainText(route.expectedHeading);
       }
-      if (route.path === '/vi/stays/near-me' || route.path === '/vi/near-me') {
-        // Ensure Near-Me list or map surface is present without waiting on external tiles
+      if (route.path === '/vi/stays/near-me') {
         await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 10000 });
-        await expect(page.locator('[data-testid="ntrip-smart-map"], [data-testid="property-card-link"]').first()).toBeVisible({ timeout: 10000 });
+        await expect(
+          page.locator('[data-testid="ntrip-smart-map"], [data-testid="property-card-link"], [data-testid="near-me-empty-state"]').first()
+        ).toBeVisible({ timeout: 10000 });
+      }
+      if (route.path === '/vi/near-me') {
+        await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible({ timeout: 10000 });
+        await expect(page.locator('[data-testid="ntrip-smart-map"]').first()).toBeVisible({ timeout: 10000 });
+        await expect(
+          page.locator('[data-testid="near-me-venue-card"], [data-testid="near-me-empty-state"]').first()
+        ).toBeVisible({ timeout: 10000 });
       }
       expect(errors).toEqual([]);
     });
   }
+
+  test('@smoke /vi/near-me supports manual destination switching and geolocation denied fallback', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'geolocation', {
+        configurable: true,
+        value: {
+          getCurrentPosition: (_ok: unknown, err: (e: { code: number; message: string }) => void) => {
+            err({ code: 1, message: 'Permission denied' });
+          },
+        },
+      });
+    });
+    await page.goto(`${BASE_URL}/vi/near-me`, { waitUntil: 'domcontentloaded' });
+    await expect(page.locator('[data-testid="ntrip-smart-map"]').first()).toBeVisible({ timeout: 10000 });
+    await page.locator('[data-testid="near-me-geo-btn"]').click();
+    await expect(page.locator('[data-testid="near-me-geo-notice"]')).toBeVisible({ timeout: 5000 });
+    await page.locator('[data-testid="near-me-dest-select"]').selectOption('phu-quoc');
+    await expect(
+      page.locator('[data-testid="near-me-venue-card"], [data-testid="near-me-empty-state"]').first()
+    ).toBeVisible({ timeout: 5000 });
+  });
 
   test('@smoke invalid venue slug shows EntityNotFound instead of silent fallback', async ({ page }) => {
     await page.goto(`${BASE_URL}/vi/venues/khong-ton-tai-slug-999`, { waitUntil: 'domcontentloaded' });

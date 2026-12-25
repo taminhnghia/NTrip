@@ -61,7 +61,7 @@ async function main() {
   // SMP31 Lockfile & version integrity
   await test('J00-LOCK. package-lock.json contains maplibre-gl, leaflet, @types/leaflet, @types/geojson matching package.json', () => {
     const meta = readReleaseMetadata();
-    assert.match(meta.version, /^6\.[3-9]\.\d+$/);
+    assert.match(meta.version, /^(6\.[3-9]|[78]\.\d+)\.\d+$/);
     assert.equal(meta.swCacheName, `ntrip-static-v${meta.version.replace(/\./g, '')}`);
     const lock = JSON.parse(fs.readFileSync(path.resolve('package-lock.json'), 'utf8')) as {
       version: string;

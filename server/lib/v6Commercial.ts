@@ -7,11 +7,18 @@
 import type { ServerConfig } from '../../src/config/serverEnv';
 
 export type IntegrationLifecycleState = 'verified' | 'configured' | 'implemented' | 'unavailable';
+export type ServiceConfigStatus =
+  | 'NOT_CONFIGURED'
+  | 'CONFIGURED_UNVERIFIED'
+  | 'VERIFIED'
+  | 'FAILED'
+  | 'OPTIONAL_DISABLED';
 
 export interface ControlCenterCheckItem {
   key: string;
   label: string;
   state: IntegrationLifecycleState;
+  configStatus: ServiceConfigStatus;
   detail: string;
 }
 
@@ -221,6 +228,7 @@ export function buildControlCenterSnapshot(config: ServerConfig, version: string
       key: 'database',
       label: 'Supabase PostgreSQL',
       state: config.flags.enableRealDatabase ? 'configured' : config.supabase.configured ? 'implemented' : 'unavailable',
+      configStatus: config.supabase.configured ? 'CONFIGURED_UNVERIFIED' : 'NOT_CONFIGURED',
       detail: config.flags.enableRealDatabase
         ? 'Real DB flag enabled (run live probe before commercial launch).'
         : 'Migrations 0001–0007 ready; disabled in current environment.',
@@ -229,6 +237,11 @@ export function buildControlCenterSnapshot(config: ServerConfig, version: string
       key: 'auth',
       label: 'Authentication (Supabase Auth)',
       state: config.flags.enableRealAuth ? 'configured' : 'implemented',
+      configStatus: config.flags.enableRealAuth
+        ? 'CONFIGURED_UNVERIFIED'
+        : config.supabase.url && config.supabase.anonKey
+          ? 'CONFIGURED_UNVERIFIED'
+          : 'NOT_CONFIGURED',
       detail: config.flags.enableRealAuth
         ? 'Bearer JWT enforcement active.'
         : 'Demo session simulation active; JWT verifier implemented.',
@@ -237,6 +250,7 @@ export function buildControlCenterSnapshot(config: ServerConfig, version: string
       key: 'payments',
       label: 'Payment Provider (PayOS)',
       state: config.flags.enableRealPayments ? 'configured' : config.payos.configured ? 'implemented' : 'unavailable',
+      configStatus: config.payos.configured ? 'CONFIGURED_UNVERIFIED' : 'NOT_CONFIGURED',
       detail: config.flags.enableRealPayments
         ? 'Real PayOS adapter enabled.'
         : 'Webhook + DB-authoritative verification implemented; disabled.',
@@ -245,6 +259,7 @@ export function buildControlCenterSnapshot(config: ServerConfig, version: string
       key: 'email',
       label: 'Transactional Email (Resend)',
       state: config.flags.enableRealEmail ? 'configured' : config.email.configured ? 'implemented' : 'unavailable',
+      configStatus: config.email.configured ? 'CONFIGURED_UNVERIFIED' : 'NOT_CONFIGURED',
       detail: config.flags.enableRealEmail
         ? `Provider ${config.email.provider} enabled (10 multilingual templates).`
         : '10 escaped multilingual templates ready; delivery disabled.',
@@ -253,14 +268,16 @@ export function buildControlCenterSnapshot(config: ServerConfig, version: string
       key: 'maps',
       label: 'Geo / Maps Provider',
       state: config.googleMaps.serverKeyConfigured ? 'configured' : 'implemented',
+      configStatus: config.googleMaps.serverKeyConfigured ? 'CONFIGURED_UNVERIFIED' : 'OPTIONAL_DISABLED',
       detail: config.googleMaps.serverKeyConfigured
         ? 'Server Maps key configured.'
-        : 'Offline Haversine + clustering geo engine active (zero paid deps).',
+        : 'OpenFreeMap + Leaflet OSM fallback active (zero paid API key required).',
     },
     {
       key: 'ai',
       label: 'NAVI AI Provider',
       state: config.ai.configured ? 'configured' : 'implemented',
+      configStatus: config.ai.configured ? 'CONFIGURED_UNVERIFIED' : 'OPTIONAL_DISABLED',
       detail: config.ai.configured
         ? 'Server AI key configured.'
         : 'Grounded local catalog concierge active (no fabricated live prices).',
@@ -269,6 +286,7 @@ export function buildControlCenterSnapshot(config: ServerConfig, version: string
       key: 'monitoring',
       label: 'Error Monitoring (Sentry)',
       state: config.flags.enableSentry ? 'configured' : 'unavailable',
+      configStatus: config.sentry.dsn ? 'CONFIGURED_UNVERIFIED' : 'NOT_CONFIGURED',
       detail: config.flags.enableSentry
         ? 'PII-scrubbed Sentry adapter enabled.'
         : 'Adapter implemented; awaiting SENTRY_DSN outside PUBLIC_DEMO.',
@@ -277,6 +295,7 @@ export function buildControlCenterSnapshot(config: ServerConfig, version: string
       key: 'ntripConnect',
       label: 'NTrip Connect (Optional)',
       state: config.flags.enableNtripProSync ? 'configured' : 'implemented',
+      configStatus: config.ntripPro.configured ? 'CONFIGURED_UNVERIFIED' : 'OPTIONAL_DISABLED',
       detail: config.flags.enableNtripProSync
         ? 'Versioned HMAC sync enabled.'
         : 'Disabled by default; NTrip operates 100% independently.',
@@ -285,6 +304,7 @@ export function buildControlCenterSnapshot(config: ServerConfig, version: string
       key: 'jobs',
       label: 'Background Jobs',
       state: config.flags.enableRealDatabase ? 'configured' : 'implemented',
+      configStatus: config.security.cronSecret ? 'CONFIGURED_UNVERIFIED' : 'NOT_CONFIGURED',
       detail: 'Hold-expiry, reconciliation & marketing queue tracked in ntrip_background_jobs.',
     },
   ];

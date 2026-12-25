@@ -221,12 +221,16 @@ function getResolvedItems(): ResolvedCatalogItem[] {
   const ds = generateEcosystemDataset();
   cachedResolvedItems = ds.items.map((it) => {
     const isCuratedExact = hasExactCuratedRecord(it);
+    const commerceMode = defaultCommerceModeForIndustry(it.industry);
+    const branchId = `${it.supplierId}-branch-${it.destinationSlug}`;
     const completeness = evaluateListingCompleteness({
       id: it.id,
       slug: it.slug,
       industry: it.industry,
       supplierId: it.supplierId,
+      branchId,
       destinationSlug: it.destinationSlug,
+      commerceMode,
       titleVi: it.title.vi,
       titleEn: it.title.en,
       lat: it.lat,
@@ -256,7 +260,7 @@ function getResolvedItems(): ResolvedCatalogItem[] {
       isCuratedExact,
       isCheckoutPermitted: completeness.isSimulatedCheckoutPermitted,
       completeness,
-      commerceMode: defaultCommerceModeForIndustry(it.industry),
+      commerceMode,
       dataSource: 'canonical_ecosystem_demo',
     };
   });

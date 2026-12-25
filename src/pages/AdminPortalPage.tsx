@@ -25,10 +25,18 @@ import {
 
 type AdminTab = 'overview' | 'catalog' | 'control_center' | 'bi';
 
+type ServiceConfigStatus =
+  | 'NOT_CONFIGURED'
+  | 'CONFIGURED_UNVERIFIED'
+  | 'VERIFIED'
+  | 'FAILED'
+  | 'OPTIONAL_DISABLED';
+
 interface ControlCenterIntegration {
   key: string;
   label: string;
   state: 'verified' | 'configured' | 'implemented' | 'unavailable';
+  configStatus?: ServiceConfigStatus;
   detail: string;
 }
 
@@ -50,15 +58,15 @@ function buildLocalControlCenterFallback(): ControlCenterData {
     commercialMode: APP_CONFIG.capabilityFlags.ENABLE_REAL_PAYMENTS ? 'COMMERCIAL_ACTIVE' : 'COMMERCIAL_DISABLED',
     featureFlags: { ...APP_CONFIG.capabilityFlags },
     integrations: [
-      { key: 'database', label: 'Supabase PostgreSQL', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_DATABASE ? 'configured' : 'implemented', detail: 'Migrations 0001–0007 ready; inactive in PUBLIC_DEMO.' },
-      { key: 'auth', label: 'Authentication (Supabase Auth)', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_AUTH ? 'configured' : 'implemented', detail: 'Demo role switcher active; JWT verification ready server-side.' },
-      { key: 'payments', label: 'Payment Provider (PayOS)', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_PAYMENTS ? 'configured' : 'unavailable', detail: 'DB-authoritative webhook verifier ready; live payments disabled.' },
-      { key: 'email', label: 'Transactional Email (Resend)', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_EMAIL ? 'configured' : 'implemented', detail: '10 escaped multilingual templates + Idempotency-Key ready; sending disabled.' },
-      { key: 'maps', label: 'Smart Map 3.0 (OpenFreeMap / Leaflet OSM)', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_MAPS ? 'configured' : 'implemented', detail: 'MapLibre GL JS + OpenFreeMap primary with Leaflet + OSM raster fallback; live browser rendering pending CI verification.' },
-      { key: 'ai', label: 'NAVI AI Provider', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_AI ? 'configured' : 'implemented', detail: 'Grounded local catalog concierge active (no fabricated live prices).' },
-      { key: 'monitoring', label: 'Error Monitoring (Sentry)', state: 'unavailable', detail: 'PII-scrubbing adapter implemented; SENTRY_DSN not configured.' },
-      { key: 'ntripConnect', label: 'NTrip Connect (Optional)', state: 'implemented', detail: 'Versioned HMAC v1.0 contract ready; NTrip stays independent.' },
-      { key: 'jobs', label: 'Background Jobs', state: 'implemented', detail: 'GET/POST Vercel Cron job runner ready (hold expiry, reconciliation).' },
+      { key: 'database', label: 'Supabase PostgreSQL', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_DATABASE ? 'configured' : 'implemented', configStatus: APP_CONFIG.capabilityFlags.ENABLE_REAL_DATABASE ? 'CONFIGURED_UNVERIFIED' : 'NOT_CONFIGURED', detail: 'Migrations 0001–0007 ready; inactive in PUBLIC_DEMO.' },
+      { key: 'auth', label: 'Authentication (Supabase Auth)', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_AUTH ? 'configured' : 'implemented', configStatus: APP_CONFIG.capabilityFlags.ENABLE_REAL_AUTH ? 'CONFIGURED_UNVERIFIED' : 'NOT_CONFIGURED', detail: 'Demo role switcher active; JWT verification ready server-side.' },
+      { key: 'payments', label: 'Payment Provider (PayOS)', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_PAYMENTS ? 'configured' : 'unavailable', configStatus: APP_CONFIG.capabilityFlags.ENABLE_REAL_PAYMENTS ? 'CONFIGURED_UNVERIFIED' : 'NOT_CONFIGURED', detail: 'DB-authoritative webhook verifier ready; live payments disabled.' },
+      { key: 'email', label: 'Transactional Email (Resend)', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_EMAIL ? 'configured' : 'implemented', configStatus: APP_CONFIG.capabilityFlags.ENABLE_REAL_EMAIL ? 'CONFIGURED_UNVERIFIED' : 'NOT_CONFIGURED', detail: '10 escaped multilingual templates + Idempotency-Key ready; sending disabled.' },
+      { key: 'maps', label: 'Smart Map 3.0 (OpenFreeMap / Leaflet OSM)', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_MAPS ? 'configured' : 'implemented', configStatus: APP_CONFIG.capabilityFlags.ENABLE_REAL_MAPS ? 'CONFIGURED_UNVERIFIED' : 'OPTIONAL_DISABLED', detail: 'MapLibre GL JS + OpenFreeMap primary with Leaflet + OSM raster fallback; zero paid key required.' },
+      { key: 'ai', label: 'NAVI AI Provider', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_AI ? 'configured' : 'implemented', configStatus: APP_CONFIG.capabilityFlags.ENABLE_REAL_AI ? 'CONFIGURED_UNVERIFIED' : 'OPTIONAL_DISABLED', detail: 'Grounded local catalog concierge active (no fabricated live prices).' },
+      { key: 'monitoring', label: 'Error Monitoring (Sentry)', state: 'unavailable', configStatus: 'NOT_CONFIGURED', detail: 'PII-scrubbing adapter implemented; SENTRY_DSN not configured.' },
+      { key: 'ntripConnect', label: 'NTrip Connect (Optional)', state: 'implemented', configStatus: 'OPTIONAL_DISABLED', detail: 'Versioned HMAC v1.0 contract ready; NTrip stays independent.' },
+      { key: 'jobs', label: 'Background Jobs', state: 'implemented', configStatus: 'NOT_CONFIGURED', detail: 'GET/POST Vercel Cron job runner ready (hold expiry, reconciliation).' },
     ],
     checklist: [
       { id: 'demo-mode', label: 'PUBLIC_DEMO isolated from production credentials', passed: APP_CONFIG.isDemoLike, blocking: false },
@@ -78,6 +86,7 @@ export function AdminPortalPage() {
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [ccData, setCcData] = useState<ControlCenterData>(() => buildLocalControlCenterFallback());
   const [probing, setProbing] = useState(false);
+  const [envGroupFilter, setEnvGroupFilter] = useState<string>('ALL');
 
   const bookings = useNTripStore((s) => s.bookings);
   const flexBookings = useFlexibleStayStore((s) => s.flexBookings);
@@ -369,7 +378,7 @@ export function AdminPortalPage() {
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-sm font-bold text-[#10233F]">{item.label}</span>
                     <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-lg border ${stateStyle(item.state)}`}>
-                      {item.state}
+                      {item.configStatus ?? item.state}
                     </span>
                   </div>
                   <p className="text-xs text-[#64748B] leading-relaxed">{item.detail}</p>
@@ -468,14 +477,26 @@ export function AdminPortalPage() {
             </div>
           </section>
 
-          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-4">
-            <div>
-              <h2 className="text-sm font-bold text-[#10233F]">
-                Environment Configuration Wizard (Exact .env.example Names — Zero Secret Values)
-              </h2>
-              <p className="text-xs text-[#64748B]">
-                Configure SERVER variables exclusively in Vercel Project Settings. Never prefix secrets with VITE_.
-              </p>
+          <section data-testid="admin-env-wizard" className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold text-[#10233F]">
+                  Environment Configuration Wizard (Exact Source-Extracted Names — Zero Secret Values)
+                </h2>
+                <p className="text-xs text-[#64748B]">
+                  Configure SERVER variables exclusively in Vercel Project Settings. Never prefix secrets with VITE_. See docs/NTRIP_MASTER_SERVICE_SETUP.md.
+                </p>
+              </div>
+              <select
+                value={envGroupFilter}
+                onChange={(e) => setEnvGroupFilter(e.target.value)}
+                className="h-9 rounded-xl border border-[#E2E8F0] bg-white px-3 text-xs text-[#172B4D]"
+              >
+                <option value="ALL">All Groups ({ENV_WIZARD_ENTRIES.length})</option>
+                {Array.from(new Set(ENV_WIZARD_ENTRIES.map((e) => e.group))).map((g) => (
+                  <option key={g} value={g}>{g}</option>
+                ))}
+              </select>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
@@ -489,7 +510,7 @@ export function AdminPortalPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F1F5F9]">
-                  {ENV_WIZARD_ENTRIES.map((entry) => (
+                  {ENV_WIZARD_ENTRIES.filter((e) => envGroupFilter === 'ALL' || e.group === envGroupFilter).map((entry) => (
                     <tr key={entry.name}>
                       <td className="py-2 pr-3 font-mono text-[11px] font-semibold text-[#10233F] whitespace-nowrap">
                         {entry.name}

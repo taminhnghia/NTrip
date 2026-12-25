@@ -38,7 +38,9 @@ export interface CompletenessCheckInput {
   slug: string;
   industry: BusinessIndustryKey;
   supplierId: string;
+  branchId?: string;
   destinationSlug: string;
+  commerceMode?: string;
   titleVi: string;
   titleEn: string;
   lat: number;
@@ -86,6 +88,7 @@ export interface ListingCompletenessResult {
   listingState: ListingEligibilityState;
   providerVerificationStatus: ProviderVerificationStatus;
   publicationStatus: PublicationStatus;
+  operationalAvailability: AvailabilityOperationalState;
   completenessScore: number; // 0–100 integer
   checks: CompletenessChecks;
   missingFields: Array<keyof CompletenessChecks>;
@@ -132,9 +135,22 @@ export function evaluateListingCompleteness(input: CompletenessCheckInput): List
       ? typeof input.stockCount === 'number' && input.stockCount > 0
       : true;
 
+  const zeroPriceAllowed =
+    input.commerceMode === 'free_reservation' ||
+    input.commerceMode === 'discovery_only' ||
+    input.commerceMode === 'quotation_request';
+  const validPrice =
+    Number.isFinite(input.priceVnd) &&
+    Number.isInteger(input.priceVnd) &&
+    (zeroPriceAllowed ? input.priceVnd >= 0 : input.priceVnd > 0);
+  const validBranch =
+    input.branchId !== undefined
+      ? input.branchId.trim().length > 0 && input.branchId.includes(input.supplierId)
+      : Boolean(input.supplierId && input.destinationSlug);
+
   const checks: CompletenessChecks = {
     providerIdentity: Boolean(input.supplierId && input.supplierId.trim().length > 0),
-    branchIdentity: Boolean(input.supplierId && input.destinationSlug),
+    branchIdentity: validBranch,
     serviceOrProductIdentity: Boolean(
       input.id && input.slug && input.titleVi.trim().length > 0 && input.titleEn.trim().length > 0
     ),
@@ -143,9 +159,9 @@ export function evaluateListingCompleteness(input: CompletenessCheckInput): List
     address: Boolean(input.addressVi && input.addressVi.trim().length >= 5),
     openingHours: Boolean(input.openingHours && input.openingHours.includes('-')),
     media: Boolean(input.image && (input.galleryImages?.length ?? 1) >= 2),
-    pricing: Number.isFinite(input.priceVnd) && input.priceVnd > 0,
+    pricing: validPrice,
     availability: operationalState === 'available' && inStock,
-    capacity: Number.isFinite(input.capacity) && input.capacity >= 1,
+    capacity: Number.isInteger(input.capacity) && input.capacity >= 1,
     resourceConfig: Boolean(input.hasResourceConfig),
     bookingPolicy: Boolean(input.hasBookingPolicy),
     fulfillmentConfig: Boolean(input.fulfillmentModes && input.fulfillmentModes.length > 0),
@@ -199,6 +215,7 @@ export function evaluateListingCompleteness(input: CompletenessCheckInput): List
     listingState,
     providerVerificationStatus,
     publicationStatus,
+    operationalAvailability: operationalState,
     completenessScore: Math.max(0, Math.min(100, score)),
     checks,
     missingFields,

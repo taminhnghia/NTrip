@@ -35,6 +35,9 @@ import type { FoodOrderLine } from '@/types/v2';
 import { SmartImage } from '@/components/common/SmartImage';
 import { EntityNotFound } from '@/components/common/EntityStates';
 import { RelatedModulesSection } from '@/components/common/RelatedModulesSection';
+import { NTripSmartMapCanvas, type SmartMapMarker } from '@/components/maps/NTripSmartMapCanvas';
+import { straightLineDistanceKm } from '@/services/flexibleStayEngine';
+import { searchCanonicalCatalog } from '@/services/canonicalCatalogService';
 
 const TOMORROW = format(addDays(new Date(), 1), 'yyyy-MM-dd');
 
@@ -108,73 +111,253 @@ export function LocalMarketplaceHubPage() {
 
 export function NearMeV2Page() {
   const { locale, lp } = useI18n();
-  const [geoState, setGeoState] = useState<'idle' | 'granted' | 'denied'>('idle');
+  const { format: fmt } = useCurrency();
+  const [geoState, setGeoState] = useState<'idle' | 'locating' | 'granted' | 'denied' | 'unavailable' | 'timeout'>('idle');
+  const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [selectedDest, setSelectedDest] = useState('da-lat');
+  const [radiusKm, setRadiusKm] = useState<number>(10);
+  const [selectedMarkerId, setSelectedMarkerId] = useState<string | null>(null);
 
   const requestGeo = () => {
-    if (!navigator.geolocation) {
-      setGeoState('denied');
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setGeoState('unavailable');
       return;
     }
+    setGeoState('locating');
     navigator.geolocation.getCurrentPosition(
-      () => setGeoState('granted'),
-      () => setGeoState('denied')
+      (pos) => {
+        setUserCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setGeoState('granted');
+      },
+      (err) => {
+        if (err.code === 1) setGeoState('denied');
+        else if (err.code === 3) setGeoState('timeout');
+        else setGeoState('unavailable');
+      },
+      { timeout: 8000, maximumAge: 60000 }
     );
   };
 
-  const nearbyVenues = useMemo(
+  const anchorDest = useMemo(
+    () => DESTINATIONS.find((d) => d.slug === selectedDest) ?? DESTINATIONS[0],
+    [selectedDest]
+  );
+
+  const anchorCoords = useMemo<{ lat: number; lng: number }>(() => {
+    if (geoState === 'granted' && userCoords) return userCoords;
+    return anchorDest.coordinates ?? { lat: 11.9404, lng: 108.4583 };
+  }, [geoState, userCoords, anchorDest]);
+
+  const curatedNearby = useMemo(
     () => DEMO_VENUES.filter((v) => v.destinationSlug === selectedDest),
     [selectedDest]
   );
 
+  const catalogNearby = useMemo(() => {
+    const res = searchCanonicalCatalog({
+      destinationSlug: selectedDest,
+      page: 1,
+      pageSize: 36,
+      locale,
+    });
+    return res.items
+      .filter((it) => it.completeness.publicationStatus === 'published')
+      .map((it) => ({
+        item: it,
+        distanceKm: straightLineDistanceKm(anchorCoords.lat, anchorCoords.lng, it.lat, it.lng),
+      }))
+      .filter((entry) => entry.distanceKm <= radiusKm)
+      .sort((a, b) => a.distanceKm - b.distanceKm);
+  }, [selectedDest, anchorCoords, radiusKm, locale]);
+
+  const mapMarkers = useMemo<SmartMapMarker[]>(() => {
+    return catalogNearby.slice(0, 30).map(({ item }) => ({
+      id: item.slug,
+      lat: item.lat,
+      lng: item.lng,
+      label: item.title[locale],
+      priceLabel: item.priceVnd > 0 ? fmt(item.priceVnd) : undefined,
+      category: item.industry,
+    }));
+  }, [catalogNearby, locale, fmt]);
+
+  const geoLabel =
+    geoState === 'locating'
+      ? 'Đang xác định vị trí...'
+      : geoState === 'granted'
+        ? 'Đã bật định vị'
+        : geoState === 'denied'
+          ? 'Đã từ chối GPS (dùng chọn khu vực)'
+          : geoState === 'timeout'
+            ? 'Hết thời gian định vị (dùng chọn khu vực)'
+            : geoState === 'unavailable'
+              ? 'Thiết bị không hỗ trợ GPS'
+              : 'Dùng vị trí thiết bị';
+
   return (
-    <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-6" data-geo-state={geoState}>
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold text-[#172B4D]">Khám phá quanh tôi (Không cần GPS vẫn dùng được)</h1>
           <p className="text-xs text-[#64748B]">
-            Chọn khu vực thủ công hoặc cấp quyền vị trí trình duyệt. Dữ liệu khoảng cách thật chỉ khả dụng khi có tọa độ xác thực.
+            Chọn khu vực thủ công hoặc cấp quyền vị trí trình duyệt. Khoảng cách hiển thị là đường chim bay (minh họa), không phải lộ trình lái xe.
           </p>
         </div>
-        <button type="button" onClick={requestGeo} className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#0066FF] text-white text-xs font-semibold shrink-0">
+        <button
+          type="button"
+          data-testid="near-me-geo-btn"
+          onClick={requestGeo}
+          disabled={geoState === 'locating'}
+          className="inline-flex items-center gap-2 h-10 px-4 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] disabled:opacity-60 text-white text-xs font-semibold shrink-0"
+        >
           <MapPin className="h-4 w-4" />
-          {geoState === 'granted' ? 'Đã bật định vị' : geoState === 'denied' ? 'Đã từ chối GPS (dùng chọn khu vực)' : 'Dùng vị trí thiết bị'}
+          {geoLabel}
         </button>
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {['da-lat', 'da-nang', 'hoi-an', 'phu-quoc', 'nha-trang', 'tp-hcm', 'ha-noi'].map((d) => (
-          <button
-            key={d}
-            type="button"
-            onClick={() => setSelectedDest(d)}
-            className={`px-3.5 py-2 rounded-xl text-xs font-semibold border ${
-              selectedDest === d ? 'border-[#0066FF] bg-[#EFF6FF] text-[#0066FF]' : 'border-[#E2E8F0] bg-white text-[#64748B]'
-            }`}
+      {(geoState === 'denied' || geoState === 'timeout' || geoState === 'unavailable') && (
+        <div
+          data-testid="near-me-geo-notice"
+          className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-xs text-[#92400E]"
+        >
+          {geoState === 'denied'
+            ? 'Bạn đã từ chối quyền truy cập vị trí. NTrip đang dùng khu vực bạn chọn thủ công.'
+            : geoState === 'timeout'
+              ? 'Yêu cầu GPS quá thời gian (8 giây). NTrip đang dùng khu vực bạn chọn thủ công.'
+              : 'Trình duyệt không hỗ trợ định vị GPS. NTrip đang dùng khu vực bạn chọn thủ công.'}
+        </div>
+      )}
+
+      <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 flex flex-wrap items-center gap-3 text-xs">
+        <label className="flex items-center gap-2">
+          <span className="text-[#64748B] font-medium">Khu vực:</span>
+          <select
+            data-testid="near-me-dest-select"
+            value={selectedDest}
+            onChange={(e) => {
+              setSelectedDest(e.target.value);
+              if (geoState === 'granted') setGeoState('idle');
+            }}
+            className="h-9 rounded-xl border border-[#E2E8F0] bg-white px-3 text-[#172B4D]"
           >
-            {d}
-          </button>
-        ))}
+            {DESTINATIONS.map((d) => (
+              <option key={d.slug} value={d.slug}>{d.name[locale]}</option>
+            ))}
+          </select>
+        </label>
+
+        <div className="flex items-center gap-1.5 flex-wrap">
+          <span className="text-[#64748B] font-medium">Bán kính:</span>
+          {[2, 5, 10, 20, 50].map((r) => (
+            <button
+              key={r}
+              type="button"
+              onClick={() => setRadiusKm(r)}
+              className={`px-2.5 py-1 rounded-lg border tabular-nums font-semibold ${
+                radiusKm === r
+                  ? 'border-[#0066FF] bg-[#EFF6FF] text-[#0066FF]'
+                  : 'border-[#E2E8F0] bg-white text-[#64748B]'
+              }`}
+            >
+              {r} km
+            </button>
+          ))}
+        </div>
+
+        <span className="ml-auto text-[#64748B] tabular-nums">
+          {curatedNearby.length + catalogNearby.length} địa điểm
+        </span>
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-        {nearbyVenues.map((v) => (
-          <Link
-            key={v.id}
-            to={lp(v.kind === 'coffee' ? `/coffee/${v.slug}/menu` : v.kind === 'wellness' ? `/wellness/${v.slug}/treatments` : `/restaurants/${v.slug}/menu`)}
-            className="rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden hover:border-[#0066FF]"
+      <NTripSmartMapCanvas
+        markers={mapMarkers}
+        selectedId={selectedMarkerId}
+        onSelectMarker={setSelectedMarkerId}
+        center={anchorCoords}
+        zoom={12}
+        radiusKm={radiusKm}
+        userCenter={geoState === 'granted' ? userCoords : null}
+        heightClassName="h-[340px]"
+        ariaLabel="Bản đồ khám phá địa điểm quanh đây"
+        onUserLocation={(coords) => {
+          setUserCoords(coords);
+          setGeoState('granted');
+        }}
+        onGeolocationError={() => setGeoState('denied')}
+      />
+
+      {curatedNearby.length > 0 && (
+        <section className="space-y-3">
+          <h2 className="text-base font-bold text-[#172B4D]">Địa điểm có menu &amp; đặt chỗ tương tác (Demo)</h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {curatedNearby.map((v) => (
+              <Link
+                key={v.id}
+                data-testid="near-me-venue-card"
+                to={lp(v.kind === 'coffee' ? `/coffee/${v.slug}/menu` : v.kind === 'wellness' ? `/wellness/${v.slug}/treatments` : `/restaurants/${v.slug}/menu`)}
+                className="rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden hover:border-[#0066FF]"
+              >
+                <div className="aspect-[16/10] bg-[#F1F5F9]">
+                  <SmartImage src={v.images[0]} alt={v.title[locale]} className="w-full h-full object-cover" />
+                </div>
+                <div className="p-4 space-y-1">
+                  <div className="text-[11px] font-semibold text-[#0066FF] uppercase">{v.kind} · {v.openingHours}</div>
+                  <h3 className="text-sm font-bold text-[#172B4D]">{v.title[locale]}</h3>
+                  <p className="text-xs text-[#64748B]">{v.address[locale]}</p>
+                </div>
+              </Link>
+            ))}
+          </div>
+        </section>
+      )}
+
+      <section className="space-y-3">
+        <h2 className="text-base font-bold text-[#172B4D]">Danh mục địa phương quanh {anchorDest.name[locale]}</h2>
+        {catalogNearby.length === 0 ? (
+          <div
+            data-testid="near-me-empty-state"
+            className="rounded-2xl border border-[#E2E8F0] bg-white p-10 text-center space-y-3"
           >
-            <div className="aspect-[16/10] bg-[#F1F5F9]">
-              <SmartImage src={v.images[0]} alt={v.title[locale]} className="w-full h-full object-cover" />
-            </div>
-            <div className="p-4 space-y-1">
-              <div className="text-[11px] font-semibold text-[#0066FF] uppercase">{v.kind} · {v.openingHours}</div>
-              <h2 className="text-sm font-bold text-[#172B4D]">{v.title[locale]}</h2>
-              <p className="text-xs text-[#64748B]">{v.address[locale]}</p>
-            </div>
-          </Link>
-        ))}
-      </div>
+            <p className="text-sm font-semibold text-[#172B4D]">Không tìm thấy địa điểm trong bán kính {radiusKm} km</p>
+            <p className="text-xs text-[#64748B]">Thử mở rộng bán kính hoặc chọn một điểm đến khác.</p>
+            <button
+              type="button"
+              onClick={() => setRadiusKm(50)}
+              className="inline-flex items-center justify-center rounded-xl bg-[#0066FF] hover:bg-[#0052CC] px-4 py-2 text-xs font-semibold text-white"
+            >
+              Mở rộng lên 50 km
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+            {catalogNearby.slice(0, 12).map(({ item, distanceKm }) => (
+              <Link
+                key={item.id}
+                data-testid="near-me-venue-card"
+                to={lp(item.detailRoute)}
+                className={`rounded-2xl border bg-white overflow-hidden transition-colors ${
+                  selectedMarkerId === item.slug ? 'border-[#0066FF] ring-2 ring-[#0066FF]/20' : 'border-[#E2E8F0] hover:border-[#0066FF]'
+                }`}
+              >
+                <div className="aspect-[16/10] bg-[#F1F5F9]">
+                  <SmartImage src={item.image} alt={item.title[locale]} className="w-full h-full object-cover" />
+                </div>
+                <div className="p-4 space-y-1">
+                  <div className="flex items-center justify-between text-[11px] font-semibold">
+                    <span className="text-[#0066FF] uppercase">{item.industry.replace('_', ' ')}</span>
+                    <span className="text-[#64748B] tabular-nums">{distanceKm.toFixed(1)} km (đường chim bay)</span>
+                  </div>
+                  <h3 className="text-sm font-bold text-[#172B4D] line-clamp-1">{item.title[locale]}</h3>
+                  <div className="flex items-center justify-between text-xs text-[#64748B]">
+                    <span>{item.coordinatePrecision === 'destination_center' ? 'Tọa độ trung tâm khu vực' : 'Tọa độ minh họa'}</span>
+                    <span className="font-bold text-[#10233F] tabular-nums">{item.priceVnd > 0 ? fmt(item.priceVnd) : 'Liên hệ'}</span>
+                  </div>
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

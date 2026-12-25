@@ -35,7 +35,9 @@ export const ALL_COMMERCE_MODES: readonly CommerceModeV63[] = [
 ] as const;
 
 export type CoffeeOrderStatus =
+  | 'NEW'
   | 'PENDING'
+  | 'ACCEPTED'
   | 'CONFIRMED'
   | 'PREPARING'
   | 'READY'
@@ -44,8 +46,10 @@ export type CoffeeOrderStatus =
   | 'CANCELLED';
 
 const COFFEE_TRANSITIONS: Record<CoffeeOrderStatus, readonly CoffeeOrderStatus[]> = {
-  PENDING: ['CONFIRMED', 'CANCELLED'],
-  CONFIRMED: ['PREPARING', 'CANCELLED'],
+  NEW: ['ACCEPTED', 'CONFIRMED', 'CANCELLED'],
+  PENDING: ['ACCEPTED', 'CONFIRMED', 'CANCELLED'],
+  ACCEPTED: ['PREPARING', 'CANCELLED'],
+  CONFIRMED: ['ACCEPTED', 'PREPARING', 'CANCELLED'],
   PREPARING: ['READY', 'CANCELLED'],
   READY: ['COLLECTED', 'CANCELLED'],
   COLLECTED: ['COMPLETED'],
@@ -188,3 +192,130 @@ export function evaluateTicketTransfer(ticket: {
   if (ticket.transferCount >= ticket.maxTransfers) return { allowed: false, reason: 'transfer_limit_reached' };
   return { allowed: true };
 }
+
+/** Prevents duplicate QR ticket redemption and rejects expired/cancelled tickets. */
+export function redeemTicketSafely(ticket: {
+  ticketId: string;
+  status: 'ACTIVE' | 'USED' | 'EXPIRED' | 'CANCELLED';
+  expiresAtMs?: number;
+}, nowMs = Date.now()): { allowed: boolean; nextStatus: 'ACTIVE' | 'USED' | 'EXPIRED' | 'CANCELLED'; reason?: 'already_used' | 'expired' | 'cancelled' } {
+  if (ticket.status === 'USED') return { allowed: false, nextStatus: 'USED', reason: 'already_used' };
+  if (ticket.status === 'CANCELLED') return { allowed: false, nextStatus: 'CANCELLED', reason: 'cancelled' };
+  if (ticket.status === 'EXPIRED' || (ticket.expiresAtMs !== undefined && nowMs > ticket.expiresAtMs)) {
+    return { allowed: false, nextStatus: 'EXPIRED', reason: 'expired' };
+  }
+  return { allowed: true, nextStatus: 'USED' };
+}
+
+export type RestaurantReservationStatus =
+  | 'PENDING'
+  | 'CONFIRMED'
+  | 'ARRIVED'
+  | 'SEATED'
+  | 'COMPLETED'
+  | 'NO_SHOW'
+  | 'CANCELLED';
+
+const RESTAURANT_TRANSITIONS: Record<RestaurantReservationStatus, readonly RestaurantReservationStatus[]> = {
+  PENDING: ['CONFIRMED', 'CANCELLED'],
+  CONFIRMED: ['ARRIVED', 'NO_SHOW', 'CANCELLED'],
+  ARRIVED: ['SEATED', 'CANCELLED'],
+  SEATED: ['COMPLETED'],
+  COMPLETED: [],
+  NO_SHOW: [],
+  CANCELLED: [],
+};
+
+export function transitionRestaurantReservationStatus(
+  from: RestaurantReservationStatus,
+  to: RestaurantReservationStatus
+): { allowed: boolean; nextStatus: RestaurantReservationStatus; reason?: string } {
+  if (from === to) return { allowed: true, nextStatus: from };
+  if (RESTAURANT_TRANSITIONS[from].includes(to)) return { allowed: true, nextStatus: to };
+  return { allowed: false, nextStatus: from, reason: `Invalid dining transition: ${from} -> ${to}` };
+}
+
+export type SpaAppointmentLifecycleStatus =
+  | 'PENDING'
+  | 'CONFIRMED'
+  | 'ARRIVED'
+  | 'IN_SERVICE'
+  | 'RESCHEDULED'
+  | 'COMPLETED'
+  | 'NO_SHOW'
+  | 'CANCELLED';
+
+const SPA_TRANSITIONS: Record<SpaAppointmentLifecycleStatus, readonly SpaAppointmentLifecycleStatus[]> = {
+  PENDING: ['CONFIRMED', 'CANCELLED'],
+  CONFIRMED: ['ARRIVED', 'RESCHEDULED', 'NO_SHOW', 'CANCELLED'],
+  RESCHEDULED: ['CONFIRMED', 'CANCELLED'],
+  ARRIVED: ['IN_SERVICE', 'CANCELLED'],
+  IN_SERVICE: ['COMPLETED'],
+  COMPLETED: [],
+  NO_SHOW: [],
+  CANCELLED: [],
+};
+
+export function transitionSpaAppointmentStatus(
+  from: SpaAppointmentLifecycleStatus,
+  to: SpaAppointmentLifecycleStatus
+): { allowed: boolean; nextStatus: SpaAppointmentLifecycleStatus; reason?: string } {
+  if (from === to) return { allowed: true, nextStatus: from };
+  if (SPA_TRANSITIONS[from].includes(to)) return { allowed: true, nextStatus: to };
+  return { allowed: false, nextStatus: from, reason: `Invalid spa transition: ${from} -> ${to}` };
+}
+
+export type StayLifecycleStatus =
+  | 'PENDING'
+  | 'CONFIRMED'
+  | 'CHECKED_IN'
+  | 'CHECKED_OUT'
+  | 'NO_SHOW'
+  | 'CANCELLED';
+
+const STAY_TRANSITIONS: Record<StayLifecycleStatus, readonly StayLifecycleStatus[]> = {
+  PENDING: ['CONFIRMED', 'CANCELLED'],
+  CONFIRMED: ['CHECKED_IN', 'NO_SHOW', 'CANCELLED'],
+  CHECKED_IN: ['CHECKED_OUT'],
+  CHECKED_OUT: [],
+  NO_SHOW: [],
+  CANCELLED: [],
+};
+
+export function transitionStayLifecycleStatus(
+  from: StayLifecycleStatus,
+  to: StayLifecycleStatus
+): { allowed: boolean; nextStatus: StayLifecycleStatus; reason?: string } {
+  if (from === to) return { allowed: true, nextStatus: from };
+  if (STAY_TRANSITIONS[from].includes(to)) return { allowed: true, nextStatus: to };
+  return { allowed: false, nextStatus: from, reason: `Invalid stay transition: ${from} -> ${to}` };
+}
+
+export type MobilityFulfillmentStatus =
+  | 'PENDING'
+  | 'CONFIRMED'
+  | 'DRIVER_ASSIGNED'
+  | 'HANDED_OVER'
+  | 'RETURNED'
+  | 'COMPLETED'
+  | 'CANCELLED';
+
+const MOBILITY_TRANSITIONS: Record<MobilityFulfillmentStatus, readonly MobilityFulfillmentStatus[]> = {
+  PENDING: ['CONFIRMED', 'CANCELLED'],
+  CONFIRMED: ['DRIVER_ASSIGNED', 'HANDED_OVER', 'CANCELLED'],
+  DRIVER_ASSIGNED: ['HANDED_OVER', 'CANCELLED'],
+  HANDED_OVER: ['RETURNED', 'COMPLETED'],
+  RETURNED: ['COMPLETED'],
+  COMPLETED: [],
+  CANCELLED: [],
+};
+
+export function transitionMobilityFulfillmentStatus(
+  from: MobilityFulfillmentStatus,
+  to: MobilityFulfillmentStatus
+): { allowed: boolean; nextStatus: MobilityFulfillmentStatus; reason?: string } {
+  if (from === to) return { allowed: true, nextStatus: from };
+  if (MOBILITY_TRANSITIONS[from].includes(to)) return { allowed: true, nextStatus: to };
+  return { allowed: false, nextStatus: from, reason: `Invalid mobility transition: ${from} -> ${to}` };
+}
+

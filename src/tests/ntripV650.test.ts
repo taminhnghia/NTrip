@@ -61,7 +61,7 @@ check('V650-01', 'package.json, package-lock.json, releaseMeta, and SW cache sta
   const pkg = JSON.parse(readText('package.json'));
   const lock = JSON.parse(readText('package-lock.json'));
   const meta = readReleaseMetadata();
-  assert.match(meta.version, /^6\.[5-9]\.\d+$/);
+  assert.match(meta.version, /^(6\.[5-9]|[78]\.\d+)\.\d+$/);
   assert.equal(pkg.version, meta.version);
   assert.equal(lock.version, meta.version);
   assert.equal(lock.packages['']?.version, meta.version);

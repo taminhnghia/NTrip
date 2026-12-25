@@ -599,20 +599,23 @@ export function NearMePage() {
 
   const [radiusKm, setRadiusKm] = useState<number>(10);
   const [fallbackDestSlug, setFallbackDestSlug] = useState<string>('tp-hcm');
-  const [geoStatus, setGeoStatus] = useState<'idle' | 'ok' | 'denied'>(userCoords ? 'ok' : 'idle');
+  const [geoStatus, setGeoStatus] = useState<'idle' | 'locating' | 'ok' | 'denied' | 'unavailable' | 'timeout'>(userCoords ? 'ok' : 'idle');
 
   const requestLocation = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setGeoStatus('denied');
+      setGeoStatus('unavailable');
       return;
     }
+    setGeoStatus('locating');
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setUserCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
         setGeoStatus('ok');
       },
-      () => {
-        setGeoStatus('denied');
+      (err) => {
+        if (err.code === 1) setGeoStatus('denied');
+        else if (err.code === 3) setGeoStatus('timeout');
+        else setGeoStatus('unavailable');
       },
       { timeout: 8000, maximumAge: 60000 }
     );
@@ -636,7 +639,7 @@ export function NearMePage() {
   const mapItems = useMemo(() => toMapItems(nearby.map((n) => n.property)), [nearby]);
 
   return (
-    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-8 space-y-6" data-geo-state={geoStatus}>
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
         <div>
           <h1 className="text-2xl sm:text-3xl font-bold text-[#10233F]">{t('stay.nearMeTitle')}</h1>
@@ -645,15 +648,19 @@ export function NearMePage() {
         <button
           type="button"
           onClick={requestLocation}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] px-4 py-2.5 text-xs font-semibold text-white whitespace-nowrap shrink-0"
+          disabled={geoStatus === 'locating'}
+          className="inline-flex items-center gap-2 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] disabled:opacity-60 px-4 py-2.5 text-xs font-semibold text-white whitespace-nowrap shrink-0"
         >
           <LocateFixed className="h-4 w-4" />
           {t('stay.useDeviceLocation')}
         </button>
       </div>
 
-      {geoStatus === 'denied' && (
-        <div className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-xs text-[#92400E] flex items-start gap-2">
+      {(geoStatus === 'denied' || geoStatus === 'timeout' || geoStatus === 'unavailable') && (
+        <div
+          data-testid="near-me-geo-notice"
+          className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-xs text-[#92400E] flex items-start gap-2"
+        >
           <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
           <span>{t('stay.geoDeniedFallback')}</span>
         </div>
@@ -699,28 +706,45 @@ export function NearMePage() {
 
       {mapItems.length > 0 && <DemoMapProvider items={mapItems} />}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        {nearby.map(({ property, distanceKm }) => (
-          <Link
-            key={property.id}
-            data-testid="property-card-link"
-            to={lp(`/stays/${property.slug}`)}
-            className="bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden hover:shadow-md transition-shadow"
+      {nearby.length === 0 ? (
+        <div
+          data-testid="near-me-empty-state"
+          className="rounded-2xl border border-[#E2E8F0] bg-white p-12 text-center space-y-3"
+        >
+          <p className="text-sm font-semibold text-[#10233F]">{t('stay.noMatchesTitle')}</p>
+          <p className="text-xs text-[#64748B]">{t('stay.noMatchesDesc')}</p>
+          <button
+            type="button"
+            onClick={() => setRadiusKm(50)}
+            className="inline-flex items-center justify-center rounded-xl bg-[#0066FF] hover:bg-[#0052CC] px-4 py-2 text-xs font-semibold text-white"
           >
-            <div className="aspect-[4/3] overflow-hidden">
-              <SmartImage src={property.images[0]} alt={property.name[locale]} className="h-full w-full object-cover" />
-            </div>
-            <div className="p-4 space-y-1.5">
-              <div className="flex items-center justify-between text-[11px] text-[#0066FF] font-semibold tabular-nums">
-                <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" />{distanceKm.toFixed(2)} km</span>
-                <span className="text-[#64748B] font-normal">{t('stay.straightLineLabel')}</span>
+            {t('stay.resetFilters')}
+          </button>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {nearby.map(({ property, distanceKm }) => (
+            <Link
+              key={property.id}
+              data-testid="property-card-link"
+              to={lp(`/stays/${property.slug}`)}
+              className="bg-white rounded-2xl border border-[#E2E8F0] overflow-hidden hover:shadow-md transition-shadow"
+            >
+              <div className="aspect-[4/3] overflow-hidden">
+                <SmartImage src={property.images[0]} alt={property.name[locale]} className="h-full w-full object-cover" />
               </div>
-              <h2 className="text-sm font-bold text-[#10233F] line-clamp-1">{property.name[locale]}</h2>
-              <div className="text-sm font-bold text-[#10233F] tabular-nums">{fmtPrice(property.basePriceVnd)}</div>
-            </div>
-          </Link>
-        ))}
-      </div>
+              <div className="p-4 space-y-1.5">
+                <div className="flex items-center justify-between text-[11px] text-[#0066FF] font-semibold tabular-nums">
+                  <span className="inline-flex items-center gap-1"><MapPin className="h-3 w-3" />{distanceKm.toFixed(2)} km</span>
+                  <span className="text-[#64748B] font-normal">{t('stay.straightLineLabel')}</span>
+                </div>
+                <h2 className="text-sm font-bold text-[#10233F] line-clamp-1">{property.name[locale]}</h2>
+                <div className="text-sm font-bold text-[#10233F] tabular-nums">{fmtPrice(property.basePriceVnd)}</div>
+              </div>
+            </Link>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

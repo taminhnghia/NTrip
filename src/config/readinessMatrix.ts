@@ -22,9 +22,9 @@ export interface ReadinessMatrixItem {
 export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
   {
     gate: 'Gate 01',
-    area: 'Codebase Audit, Listing Completeness & Rich Storefronts (V6.5.0)',
+    area: 'Software Complete & Configuration Ready (V7.0.0)',
     status: 'PASS',
-    evidence: 'SMP61–70 completed: 5-state Listing Completeness & Transaction Eligibility engine (synthetic_demo strictly separated from verified_partner; 0 live-checkout eligible demo records), rich 4-locale industry storefronts on /catalog/:industry/:slug, Vietnamese accent-insensitive search, Admin Catalog Completeness Dashboard, and V6.5.0 acceptance suite.',
+    evidence: 'SMP71–90 completed: Near Me V2 upgraded with shared Smart Map & full geolocation states, authoritative branch/commerce-mode completeness validation, Coffee/Dining/Spa/Stay/Mobility/Ticket state machines, source-extracted Env Wizard with 5 standardized service statuses, and master setup package.',
     blockerForCommercial: false,
   },
   {
@@ -36,7 +36,7 @@ export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
   },
   {
     gate: 'Gate 02',
-    area: 'Remote V6.5.0 Push & Vercel Deploy',
+    area: 'Remote V7.0.0 Push & Vercel Deploy',
     status: 'BLOCKED',
     evidence: 'No .git remote or Vercel CLI token in this container; remote deploy & build-meta.json verification must run after push.',
     blockerForCommercial: true,
@@ -115,7 +115,7 @@ export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
     gate: 'Gate 13',
     area: 'Automated Unit & Integration Suites',
     status: 'PASS',
-    evidence: 'All 29 unit/integration suites pass with exit code 0 (incl. 25-journey V6.3.0, 30-point V6.4.0, and V6.5.0 SMP61–70 commercial pilot readiness suites), plus 4-locale i18n parity and check:data master data quality checks.',
+    evidence: 'All 30 unit/integration suites pass with exit code 0 (incl. V6.3.0, V6.4.0, V6.5.0, and V7.0.0 SMP71–90 software completion suites), plus 4-locale i18n parity and check:data master data quality checks.',
     blockerForCommercial: false,
   },
   {
