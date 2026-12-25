@@ -57,7 +57,8 @@ async function run() {
     const checkout = fs.readFileSync(path.resolve('api/v5/orders/checkout.ts'), 'utf8');
     assert.ok(checkout.includes('config.flags.enableRealAuth'));
     assert.ok(checkout.includes('db.getQuoteById(parsed.data.quoteId)'));
-    assert.ok(checkout.includes('signVoucherToken(bookingRef, authoritativeAmountVnd'));
+    assert.ok(checkout.includes('db.createOrderWithPilotCheckAtomic'));
+    assert.ok(checkout.includes('created.totalPayableVnd'));
     const quotes = fs.readFileSync(path.resolve('api/v5/quotes.ts'), 'utf8');
     assert.ok(quotes.includes('config.flags.enableRealAuth'));
     const holds = fs.readFileSync(path.resolve('api/v5/holds.ts'), 'utf8');
@@ -138,13 +139,13 @@ async function run() {
     assert.ok(EMAIL_TEMPLATES.includes('customer_support'));
   });
 
-  await test('V56-10. Release gate parity: v6.0.1, SW ntrip-static-v601, PUBLIC_DEMO, all 9 ENABLE_REAL_* === false', () => {
+  await test('V56-10. Release gate parity: package.json, SW cache, PUBLIC_DEMO, all 9 ENABLE_REAL_* === false', () => {
     const pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8')) as { version: string };
-    assert.equal(pkg.version, '6.0.1');
-    assert.equal(APP_CONFIG.version, '6.0.1');
+    const expectedSw = `ntrip-static-v${pkg.version.replace(/[^0-9]/g, '')}`;
+    assert.equal(APP_CONFIG.version, pkg.version);
     assert.equal(APP_CONFIG.mode, 'PUBLIC_DEMO');
     const sw = fs.readFileSync(path.resolve('public/sw.js'), 'utf8');
-    assert.ok(sw.includes("CACHE_NAME = 'ntrip-static-v601'"));
+    assert.ok(sw.includes(`CACHE_NAME = '${expectedSw}'`));
     const realFlags = Object.entries(CAPABILITY_FLAGS).filter(([k]) => k.startsWith('ENABLE_REAL_'));
     assert.equal(realFlags.length, 9);
     for (const [k, v] of realFlags) {

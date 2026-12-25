@@ -314,6 +314,68 @@ export function createSupabaseAdminClient(config: ServerConfig, fetchImpl: typeo
         p_max_daily_vnd: params.maxDailyVnd,
         p_promo_cap_vnd: params.promoCapVnd,
       }),
+    createOrderWithPilotCheckAtomic: (params: {
+      quoteId: string;
+      holdId: string;
+      sessionId: string;
+      idempotencyKey: string;
+      bookingRef: string;
+      userId: string | null;
+      customerName: string;
+      customerEmail: string;
+      customerPhone: string;
+      voucherSignature: string;
+      orderStatus: 'PENDING_PAYMENT' | 'CONFIRMED';
+      pilotEnabled: boolean;
+      maxSingleVnd: number;
+      maxDailyVnd: number;
+      promoCapVnd: number;
+    }) =>
+      callRpc<{
+        duplicate: boolean;
+        orderId: string;
+        bookingRef: string;
+        totalPayableVnd: number;
+        orderStatus: string;
+      }>('ntrip_create_order_with_pilot_check_atomic', {
+        p_quote_id: params.quoteId,
+        p_hold_id: params.holdId,
+        p_session_id: params.sessionId,
+        p_idempotency_key: params.idempotencyKey,
+        p_booking_ref: params.bookingRef,
+        p_user_id: params.userId,
+        p_customer_name: params.customerName,
+        p_customer_email: params.customerEmail,
+        p_customer_phone: params.customerPhone,
+        p_voucher_signature: params.voucherSignature,
+        p_order_status: params.orderStatus,
+        p_pilot_enabled: params.pilotEnabled,
+        p_max_single_vnd: params.maxSingleVnd,
+        p_max_daily_vnd: params.maxDailyVnd,
+        p_promo_cap_vnd: params.promoCapVnd,
+      }),
+    transitionRefundStatusAtomic: (params: {
+      refundId: string;
+      actorUserId: string;
+      actorRole: string;
+      nextStatus: string;
+      providerRefundRef?: string | null;
+      note?: string | null;
+    }) =>
+      callRpc<{
+        refundId: string;
+        previousStatus: string;
+        status: string;
+        amountVnd: number;
+        providerRefundRef: string | null;
+      }>('ntrip_transition_refund_status_atomic', {
+        p_refund_id: params.refundId,
+        p_actor_user_id: params.actorUserId,
+        p_actor_role: params.actorRole,
+        p_next_status: params.nextStatus,
+        p_provider_refund_ref: params.providerRefundRef ?? null,
+        p_note: params.note ?? null,
+      }),
     getBiMetricsSummary: () =>
       callRpc<Record<string, number>>('ntrip_get_bi_metrics_summary', {}),
     insertRow,

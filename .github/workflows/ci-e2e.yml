@@ -42,6 +42,12 @@ jobs:
           echo "- Version: \`${APP_VER}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- Operating Mode: \`PUBLIC_DEMO\`" >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Scan for hardcoded secrets
+        run: npm run check:secrets
+
+      - name: Validate release version consistency
+        run: npm run check:version
+
       - name: Check 4-locale i18n parity
         run: npm run check:i18n
 

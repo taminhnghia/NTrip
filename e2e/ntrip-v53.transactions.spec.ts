@@ -1,4 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { readReleaseMetadata } from '../server/lib/releaseInfo';
+
+const EXPECTED_FOOTER_VERSION = readReleaseMetadata().footerLabel;
 
 /**
  * NTrip V5.3.2 — 30 Deep, Deterministic Transaction E2E Journeys
@@ -509,7 +512,7 @@ test.describe('NTrip V5.3.2 — 30 Deep Transaction E2E Journeys', () => {
     await expect(page.locator('body')).toContainText(/404|không tìm thấy|not found/i);
   });
 
-  test('J30: confirmed multi-service order propagates to timeline, center, partner portal, admin ledger, and NTrip v5.3.2 footer', async ({ page }) => {
+  test('J30: confirmed multi-service order propagates to timeline, center, partner portal, admin ledger, and release footer version', async ({ page }) => {
     await page.goto('/vi/multi-service');
     await lockQuoteAndHold(page);
     await page.getByTestId('ms-confirm-order-btn').click();
@@ -530,6 +533,6 @@ test.describe('NTrip V5.3.2 — 30 Deep Transaction E2E Journeys', () => {
 
     await page.goto('/vi/admin');
     await expect(page.locator('body')).toContainText(/cân bằng|balanced/i);
-    await expect(page.locator('footer')).toContainText('NTrip v5.3.2');
+    await expect(page.locator('footer')).toContainText(EXPECTED_FOOTER_VERSION);
   });
 });

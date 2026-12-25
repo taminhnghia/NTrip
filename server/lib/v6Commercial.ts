@@ -223,7 +223,7 @@ export function buildControlCenterSnapshot(config: ServerConfig, version: string
       state: config.flags.enableRealDatabase ? 'configured' : config.supabase.configured ? 'implemented' : 'unavailable',
       detail: config.flags.enableRealDatabase
         ? 'Real DB flag enabled (run live probe before commercial launch).'
-        : 'Migrations 0001–0006 ready; disabled in current environment.',
+        : 'Migrations 0001–0007 ready; disabled in current environment.',
     },
     {
       key: 'auth',

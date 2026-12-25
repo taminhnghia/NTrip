@@ -63,11 +63,13 @@ export default withApiHandler(['POST'], async ({ req, res, config, correlationId
 
     let notificationStatus = 'SKIPPED';
     if (!cancelled.duplicate && cancelled.customerEmail) {
+      const emailIdempotencyKey = `cancel-email:${idempotencyKey}`;
       const emailResult = await sendTransactionalEmail(
         {
           to: cancelled.customerEmail,
           template: 'booking_cancellation',
           locale: parsed.data.locale,
+          idempotencyKey: emailIdempotencyKey,
           variables: {
             bookingRef: cancelled.bookingRef ?? bookingId,
             customerName: cancelled.customerName ?? 'Guest',
@@ -84,7 +86,9 @@ export default withApiHandler(['POST'], async ({ req, res, config, correlationId
           recipient_masked: maskEmail(cancelled.customerEmail),
           locale: parsed.data.locale,
           delivery_status: emailResult.deliveryStatus,
+          provider_event_status: emailResult.providerEventStatus,
           provider_message_id: emailResult.messageId ?? null,
+          idempotency_key: emailIdempotencyKey,
           attempts: 1,
         });
       } catch {

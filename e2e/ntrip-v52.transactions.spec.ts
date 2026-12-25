@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { readReleaseMetadata } from '../server/lib/releaseInfo';
+
+const EXPECTED_FOOTER_VERSION = readReleaseMetadata().footerLabel;
 
 /**
  * NTrip V5.2.0 — 30 Strict, Interactive Transaction Acceptance Journeys
@@ -322,6 +325,6 @@ test.describe('NTrip V5.2.0 — 30 Real Transaction Acceptance Journeys', () => 
 
     await page.goto('/vi/admin');
     await expect(page.locator('body')).toContainText(/cân bằng|balanced/i);
-    await expect(page.locator('footer')).toContainText('NTrip v5.2.0');
+    await expect(page.locator('footer')).toContainText(EXPECTED_FOOTER_VERSION);
   });
 });

@@ -22,23 +22,23 @@ export interface ReadinessMatrixItem {
 export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
   {
     gate: 'Gate 01',
-    area: 'Codebase Audit & API Hardening (V6.0.1)',
+    area: 'Codebase Audit & API Hardening (V6.1.0)',
     status: 'PASS',
-    evidence: 'Support tickets, atomic cancel/refund, PayOS deferred replay cache, ownership checks, BI metrics, promotions DB lookup, reconcile RPC, and cron job runner implemented.',
+    evidence: 'J30 version fix, canonical release version checker, atomic checkout+pilot RPC, refund settlement state machine, email outbox idempotency, GET/POST job runner, role guard trigger, and least-privilege RPC grants implemented.',
     blockerForCommercial: false,
   },
   {
     gate: 'Gate 02',
     area: 'Production Build & Vercel Config',
     status: 'PASS',
-    evidence: 'Vite build + TypeScript strict check pass locally; vercel.json headers and SPA rewrites validated.',
+    evidence: 'Vite build, strict TypeScript check, check:secrets, check:version, and vercel.json headers/rewrites pass locally.',
     blockerForCommercial: false,
   },
   {
     gate: 'Gate 02',
-    area: 'Remote V6.0.1 Push & Vercel Deploy',
+    area: 'Remote V6.1.0 Push & Vercel Deploy',
     status: 'BLOCKED',
-    evidence: 'No .git remote or Vercel CLI token in this container; live Vercel site remains on baseline V5.3.2 (ca3f4cc).',
+    evidence: 'No .git remote or Vercel CLI token in this container; remote deploy & build-meta.json verification must run after push.',
     blockerForCommercial: true,
   },
   {
@@ -52,7 +52,7 @@ export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
     gate: 'Gate 04',
     area: 'Supabase PostgreSQL Live Database',
     status: 'NOT CONFIGURED',
-    evidence: 'Migrations 0001–0006 ready (enum support fix applied); SUPABASE_URL / ANON / SERVICE_ROLE keys not provisioned.',
+    evidence: 'Migrations 0001–0007 ready (enum fix, atomic pilot checkout, refund state machine, RPC revokes); live Supabase project not provisioned.',
     blockerForCommercial: true,
   },
   {

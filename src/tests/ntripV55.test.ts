@@ -230,13 +230,13 @@ async function run() {
     }
   });
 
-  await test('V55-12. Release gate parity: v6.0.1, SW ntrip-static-v601, PUBLIC_DEMO, all 9 ENABLE_REAL_* === false', () => {
+  await test('V55-12. Release gate parity: package.json, SW cache, PUBLIC_DEMO, all 9 ENABLE_REAL_* === false', () => {
     const pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8')) as { version: string };
-    assert.equal(pkg.version, '6.0.1');
-    assert.equal(APP_CONFIG.version, '6.0.1');
+    const expectedSw = `ntrip-static-v${pkg.version.replace(/[^0-9]/g, '')}`;
+    assert.equal(APP_CONFIG.version, pkg.version);
     assert.equal(APP_CONFIG.mode, 'PUBLIC_DEMO');
     const sw = fs.readFileSync(path.resolve('public/sw.js'), 'utf8');
-    assert.ok(sw.includes("CACHE_NAME = 'ntrip-static-v601'"));
+    assert.ok(sw.includes(`CACHE_NAME = '${expectedSw}'`));
     const realFlags = Object.entries(CAPABILITY_FLAGS).filter(([k]) => k.startsWith('ENABLE_REAL_'));
     assert.equal(realFlags.length, 9);
     for (const [k, v] of realFlags) {

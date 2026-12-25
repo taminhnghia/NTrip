@@ -181,7 +181,7 @@ console.log('\nNTrip V5.3.0 Reliability & Pilot Release Suite (32 tests)');
 // ---------------------------------------------------------------------------
 // 11A & 11B — Lockfile, CI & Playwright Release Engineering
 // ---------------------------------------------------------------------------
-test('V53-01. Single authoritative package-lock.json matches package.json 6.0.1 and includes @playwright/test', () => {
+test('V53-01. Single authoritative package-lock.json matches package.json version and includes @playwright/test', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8')) as {
     version: string;
     devDependencies?: Record<string, string>;
@@ -190,7 +190,7 @@ test('V53-01. Single authoritative package-lock.json matches package.json 6.0.1 
     version: string;
     packages?: Record<string, { version?: string }>;
   };
-  assert.equal(pkg.version, '6.0.1');
+  assert.ok(/^\d+\.\d+\.\d+$/.test(pkg.version));
   assert.equal(lock.version, pkg.version);
   assert.equal(lock.packages?.['']?.version, pkg.version);
   assert.ok(lock.packages?.['node_modules/@playwright/test']?.version, '@playwright/test missing from lockfile');
@@ -1171,13 +1171,13 @@ test('V53-28. All 4 locales (vi, en, zh, ja) have identical key sets', () => {
   assert.ok(viKeys.length >= 1500, `Expected >= 1500 i18n keys, got ${viKeys.length}`);
 });
 
-test('V53-29. Version 6.0.1 parity, PUBLIC_DEMO mode, SW ntrip-static-v601, and all 9 ENABLE_REAL_* === false', () => {
+test('V53-29. Release version parity, PUBLIC_DEMO mode, SW cache match, and all 9 ENABLE_REAL_* === false', () => {
   const pkg = JSON.parse(fs.readFileSync(path.join(rootDir, 'package.json'), 'utf8')) as { version: string };
-  assert.equal(pkg.version, '6.0.1');
-  assert.equal(APP_CONFIG.version, '6.0.1');
+  const expectedSw = `ntrip-static-v${pkg.version.replace(/[^0-9]/g, '')}`;
+  assert.equal(APP_CONFIG.version, pkg.version);
   assert.equal(APP_CONFIG.mode, 'PUBLIC_DEMO');
   const sw = fs.readFileSync(path.join(rootDir, 'public/sw.js'), 'utf8');
-  assert.ok(sw.includes('ntrip-static-v601'), 'public/sw.js must use ntrip-static-v601');
+  assert.ok(sw.includes(`CACHE_NAME = '${expectedSw}'`), `public/sw.js must use ${expectedSw}`);
   const realFlags = Object.entries(CAPABILITY_FLAGS).filter(([k]) => k.startsWith('ENABLE_REAL_'));
   assert.equal(realFlags.length, 9, `Expected 9 ENABLE_REAL_* flags, got ${realFlags.length}`);
   for (const [k, v] of realFlags) {

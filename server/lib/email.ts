@@ -36,14 +36,19 @@ export interface EmailMessageInput {
   template: EmailTemplateKey;
   locale: 'vi' | 'en' | 'zh' | 'ja';
   variables: Record<string, string | number>;
+  idempotencyKey?: string;
 }
+
+export type ProviderEmailEventStatus = 'NOT_SENT' | 'ACCEPTED_BY_PROVIDER' | 'DELIVERED' | 'BOUNCED' | 'FAILED';
 
 export interface EmailSendResult {
   ok: boolean;
   deliveryStatus: 'SENT' | 'FALLBACK_LOGGED' | 'FAILED';
+  providerEventStatus: ProviderEmailEventStatus;
   recipientMasked: string;
   template: EmailTemplateKey;
   messageId?: string;
+  idempotencyKey?: string;
   subject: string;
 }
 
@@ -154,8 +159,10 @@ export async function sendTransactionalEmail(
     return {
       ok: true,
       deliveryStatus: 'FALLBACK_LOGGED',
+      providerEventStatus: 'NOT_SENT',
       recipientMasked,
       template: input.template,
+      idempotencyKey: input.idempotencyKey,
       subject: rendered.subject,
     };
   }
@@ -165,12 +172,16 @@ export async function sendTransactionalEmail(
       config.email.provider === 'resend'
         ? 'https://api.resend.com/emails'
         : process.env.EMAIL_WEBHOOK_URL || 'https://api.resend.com/emails';
+    const requestHeaders: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${config.email.apiKey}`,
+    };
+    if (input.idempotencyKey) {
+      requestHeaders['Idempotency-Key'] = input.idempotencyKey;
+    }
     const resp = await fetchImpl(endpoint, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${config.email.apiKey}`,
-      },
+      headers: requestHeaders,
       body: JSON.stringify({
         from: config.email.fromAddress,
         to: [input.to],
@@ -184,8 +195,10 @@ export async function sendTransactionalEmail(
       return {
         ok: false,
         deliveryStatus: 'FAILED',
+        providerEventStatus: 'FAILED',
         recipientMasked,
         template: input.template,
+        idempotencyKey: input.idempotencyKey,
         subject: rendered.subject,
       };
     }
@@ -194,25 +207,31 @@ export async function sendTransactionalEmail(
       return {
         ok: false,
         deliveryStatus: 'FAILED',
+        providerEventStatus: 'FAILED',
         recipientMasked,
         template: input.template,
+        idempotencyKey: input.idempotencyKey,
         subject: rendered.subject,
       };
     }
     return {
       ok: true,
       deliveryStatus: 'SENT',
+      providerEventStatus: 'ACCEPTED_BY_PROVIDER',
       recipientMasked,
       template: input.template,
       messageId: json.id,
+      idempotencyKey: input.idempotencyKey,
       subject: rendered.subject,
     };
   } catch {
     return {
       ok: false,
       deliveryStatus: 'FAILED',
+      providerEventStatus: 'FAILED',
       recipientMasked,
       template: input.template,
+      idempotencyKey: input.idempotencyKey,
       subject: rendered.subject,
     };
   }

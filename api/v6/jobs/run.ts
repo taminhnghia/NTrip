@@ -25,7 +25,7 @@ function timingSafeSecretEqual(provided: string, expected: string): boolean {
   return crypto.timingSafeEqual(a, b);
 }
 
-export default withApiHandler(['POST'], async ({ req, res, config, correlationId }) => {
+export default withApiHandler(['GET', 'POST'], async ({ req, res, config, correlationId }) => {
   const bearer = extractBearerToken(req.headers.authorization);
   const cronAuthorized = Boolean(
     config.security.cronSecret && bearer && timingSafeSecretEqual(bearer, config.security.cronSecret)
@@ -45,7 +45,10 @@ export default withApiHandler(['POST'], async ({ req, res, config, correlationId
     );
   }
 
-  const raw = await readJsonBody(req);
+  const raw =
+    req.method === 'GET'
+      ? { jobName: typeof req.query?.jobName === 'string' ? req.query.jobName.trim() : '' }
+      : await readJsonBody(req);
   const parsed = RunJobSchema.safeParse(raw);
   if (!parsed.success) {
     throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid jobName.');

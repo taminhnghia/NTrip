@@ -1,4 +1,5 @@
 import type { Locale } from '@/types';
+import { RELEASE_VERSION_FALLBACK } from './releaseMeta';
 
 export type AppMode = 'DEMO' | 'PUBLIC_DEMO' | 'DEVELOPMENT' | 'STAGING' | 'PRODUCTION';
 
@@ -52,7 +53,8 @@ if (resolvedMode.warning) envWarnings.push(resolvedMode.warning);
 const appMode: AppMode = resolvedMode.mode;
 const isDemoLike = appMode === 'DEMO' || appMode === 'PUBLIC_DEMO';
 
-const compiledVersion = typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : '6.0.1';
+const compiledVersion =
+  typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : RELEASE_VERSION_FALLBACK;
 const compiledBuildId = typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__ ? __BUILD_ID__ : 'local';
 const compiledBuildTime =
   typeof __BUILD_TIME__ !== 'undefined' && __BUILD_TIME__ ? __BUILD_TIME__ : new Date().toISOString();

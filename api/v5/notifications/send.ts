@@ -10,6 +10,7 @@ const SendNotificationSchema = z.object({
   template: z.enum(EMAIL_TEMPLATES as unknown as [string, ...string[]]),
   locale: z.enum(['vi', 'en', 'zh', 'ja']).default('vi'),
   variables: z.record(z.string(), z.union([z.string(), z.number()])).default({}),
+  idempotencyKey: z.string().trim().min(8).max(120).optional(),
 });
 
 export default withApiHandler(['POST'], async ({ req, res, config, correlationId }) => {
@@ -32,6 +33,7 @@ export default withApiHandler(['POST'], async ({ req, res, config, correlationId
       template: parsed.data.template as (typeof EMAIL_TEMPLATES)[number],
       locale: parsed.data.locale,
       variables: parsed.data.variables,
+      idempotencyKey: parsed.data.idempotencyKey,
     },
     config
   );
@@ -45,7 +47,9 @@ export default withApiHandler(['POST'], async ({ req, res, config, correlationId
       recipient_masked: result.recipientMasked,
       locale: parsed.data.locale,
       delivery_status: result.deliveryStatus,
+      provider_event_status: result.providerEventStatus,
       provider_message_id: result.messageId ?? null,
+      idempotency_key: parsed.data.idempotencyKey ?? null,
       attempts: 1,
       error_code: result.ok ? null : 'PROVIDER_SEND_FAILED',
     });

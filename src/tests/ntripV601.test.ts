@@ -156,7 +156,7 @@ async function run() {
   await test('V601-10. Checkout enforces server-side pilot daily & single-order caps atomically', () => {
     const src = fs.readFileSync(path.resolve('api/v5/orders/checkout.ts'), 'utf8');
     assert.ok(src.includes('loadPilotConfig()'));
-    assert.ok(src.includes('db.checkPilotLimitsAtomic('));
+    assert.ok(src.includes('db.createOrderWithPilotCheckAtomic('));
   });
 
   await test('V601-11. Email adapter never reports SENT without provider messageId evidence', async () => {
@@ -191,13 +191,13 @@ async function run() {
     }
   });
 
-  await test('V601-14. All 6.0.1 version artifacts align with PUBLIC_DEMO isolation', () => {
+  await test('V601-14. All release version artifacts align with PUBLIC_DEMO isolation', () => {
     const pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8')) as { version: string };
     const lock = JSON.parse(fs.readFileSync(path.resolve('package-lock.json'), 'utf8')) as { version: string };
+    const expectedSw = `ntrip-static-v${pkg.version.replace(/[^0-9]/g, '')}`;
     const sw = fs.readFileSync(path.resolve('public/sw.js'), 'utf8');
-    assert.equal(pkg.version, '6.0.1');
-    assert.equal(lock.version, '6.0.1');
-    assert.ok(sw.includes("CACHE_NAME = 'ntrip-static-v601'"));
+    assert.equal(lock.version, pkg.version);
+    assert.ok(sw.includes(`CACHE_NAME = '${expectedSw}'`));
     const demoCfg = loadServerConfig({ NTRIP_ENV: 'PUBLIC_DEMO', ENABLE_REAL_DATABASE: 'true', ENABLE_REAL_PAYMENTS: 'true' });
     assert.equal(demoCfg.flags.enableRealDatabase, false);
     assert.equal(demoCfg.flags.enableRealPayments, false);

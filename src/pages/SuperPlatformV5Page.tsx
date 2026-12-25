@@ -29,6 +29,7 @@ import {
 } from '@/services/v50SuperCoreService';
 import { UNCONFIGURED_SERVER_ADAPTERS_V50 } from '@/services/v50CloudContracts';
 import { dateTimeToUtcMs, getDefaultFutureDateIso } from '@/services/multiServiceScheduler';
+import { APP_CONFIG } from '@/config/appConfig';
 import { useI18n } from '@/hooks/useI18n';
 import { useCurrency } from '@/hooks/useCurrency';
 import { useNTripV35Store } from '@/stores/useNTripV35Store';
@@ -187,7 +188,7 @@ export function SuperPlatformV5Page() {
       <header className="space-y-2">
         <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#0066FF]">
           <ShieldCheck className="h-4 w-4" />
-          PUBLIC_DEMO · NTrip v5.0.0
+          PUBLIC_DEMO · NTrip v{APP_CONFIG.version}
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold text-[#10233F] tracking-tight">
           {t('v50.hubTitle')}

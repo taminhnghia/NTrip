@@ -1,4 +1,9 @@
-import { assertAuthorized, extractBearerToken, verifySupabaseBearerToken } from '../../../server/lib/auth';
+import {
+  assertAuthorized,
+  extractBearerToken,
+  verifySupabaseBearerToken,
+  type AuthenticatedPrincipal,
+} from '../../../server/lib/auth';
 import { ApiError } from '../../../server/lib/errors';
 import {
   CheckoutOrderSchema,
@@ -10,10 +15,11 @@ import { createSupabaseAdminClient } from '../../../server/lib/supabaseDb';
 import { readJsonBody, sendJson, withApiHandler } from '../../_utils';
 
 export default withApiHandler(['POST'], async ({ req, res, config, correlationId }) => {
-  if (config.flags.enableRealAuth) {
+  let principal: AuthenticatedPrincipal | null = null;
+  if (config.flags.enableRealAuth || config.flags.enableRealDatabase || config.isProduction) {
     const token = extractBearerToken(req.headers.authorization);
-    const principal = token ? await verifySupabaseBearerToken(token, config) : null;
-    assertAuthorized(principal, ['customer', 'partner_owner', 'admin', 'super_admin']);
+    principal = token ? await verifySupabaseBearerToken(token, config) : null;
+    principal = assertAuthorized(principal, ['customer', 'partner_owner', 'admin', 'super_admin']);
   }
 
   const raw = await readJsonBody(req);
@@ -38,8 +44,10 @@ export default withApiHandler(['POST'], async ({ req, res, config, correlationId
     throw new ApiError(503, 'SERVICE_NOT_CONFIGURED', 'Database required for production checkout.');
   }
 
-  // Authoritative quote total lookup & atomic pilot cap enforcement when PostgreSQL is configured
-  let authoritativeAmountVnd = 0;
+  const bookingRef = generateBookingReference();
+  const initialOrderStatus = parsed.data.paymentMethod === 'payos' ? 'PENDING_PAYMENT' : 'CONFIRMED';
+
+  // Single atomic PostgreSQL transaction: quote lock + hold lock + pilot volume/promo advisory lock + order insert
   if (config.flags.enableRealDatabase) {
     const db = createSupabaseAdminClient(config);
     const quote = await db.getQuoteById(parsed.data.quoteId);
@@ -49,39 +57,70 @@ export default withApiHandler(['POST'], async ({ req, res, config, correlationId
     if (quote.session_id !== parsed.data.sessionId) {
       throw new ApiError(403, 'FORBIDDEN', 'Quote session ownership mismatch.');
     }
-    authoritativeAmountVnd = Number(quote.final_payable_vnd);
-
     const pilotCfg = loadPilotConfig();
-    if (pilotCfg.enabled) {
-      const limitCheck = await db.checkPilotLimitsAtomic({
-        orderTotalVnd: authoritativeAmountVnd,
-        promoDiscountVnd: 0,
-        maxSingleVnd: pilotCfg.maxSingleOrderVnd,
-        maxDailyVnd: pilotCfg.maxDailyVolumeVnd,
-        promoCapVnd: pilotCfg.promoBudgetCapVnd,
-      });
-      if (!limitCheck.allowed) {
-        throw new ApiError(409, 'PILOT_LIMIT_EXCEEDED', 'Order exceeds commercial pilot limits.', {
-          reason: limitCheck.reason ?? 'PILOT_LIMIT_EXCEEDED',
-        });
-      }
-    }
+    const preliminaryVoucherSig = signVoucherToken(
+      bookingRef,
+      Number(quote.final_payable_vnd),
+      config.security.voucherSigningSecret
+    );
+    const created = await db.createOrderWithPilotCheckAtomic({
+      quoteId: parsed.data.quoteId,
+      holdId: parsed.data.holdId,
+      sessionId: parsed.data.sessionId,
+      idempotencyKey: parsed.data.idempotencyKey,
+      bookingRef,
+      userId: principal?.userId ?? null,
+      customerName: parsed.data.customerName,
+      customerEmail: parsed.data.customerEmail,
+      customerPhone: parsed.data.customerPhone,
+      voucherSignature: preliminaryVoucherSig,
+      orderStatus: initialOrderStatus,
+      pilotEnabled: pilotCfg.enabled,
+      maxSingleVnd: pilotCfg.maxSingleOrderVnd,
+      maxDailyVnd: pilotCfg.maxDailyVolumeVnd,
+      promoCapVnd: pilotCfg.promoBudgetCapVnd,
+    });
+    const finalVoucherSig = signVoucherToken(
+      created.bookingRef,
+      created.totalPayableVnd,
+      config.security.voucherSigningSecret
+    );
+
+    sendJson(res, created.duplicate ? 200 : 201, {
+      ok: true,
+      correlationId,
+      mode: config.environment,
+      persistedToDatabase: true,
+      duplicate: created.duplicate,
+      order: {
+        orderId: created.orderId,
+        bookingRef: created.bookingRef,
+        idempotencyKey: parsed.data.idempotencyKey,
+        quoteId: parsed.data.quoteId,
+        holdId: parsed.data.holdId,
+        totalPayableVnd: created.totalPayableVnd,
+        orderStatus: created.orderStatus,
+        paymentMethod: parsed.data.paymentMethod,
+        voucherSignature: finalVoucherSig,
+      },
+    });
+    return;
   }
 
-  const bookingRef = generateBookingReference();
-  const voucherSignature = signVoucherToken(bookingRef, authoritativeAmountVnd, config.security.voucherSigningSecret);
+  const voucherSignature = signVoucherToken(bookingRef, 0, config.security.voucherSigningSecret);
 
   sendJson(res, 201, {
     ok: true,
     correlationId,
     mode: config.environment,
+    persistedToDatabase: false,
     order: {
       bookingRef,
       idempotencyKey: parsed.data.idempotencyKey,
       quoteId: parsed.data.quoteId,
       holdId: parsed.data.holdId,
-      totalPayableVnd: authoritativeAmountVnd,
-      orderStatus: parsed.data.paymentMethod === 'payos' ? 'PENDING_PAYMENT' : 'CONFIRMED',
+      totalPayableVnd: 0,
+      orderStatus: initialOrderStatus,
       paymentMethod: parsed.data.paymentMethod,
       voucherSignature,
     },
