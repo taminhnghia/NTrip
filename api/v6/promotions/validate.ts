@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ApiError } from '../../../server/lib/errors';
+import { createSupabaseAdminClient } from '../../../server/lib/supabaseDb';
 import { validatePromotionApplication, type PromotionRuleInput } from '../../../server/lib/v6Commercial';
 import { readJsonBody, sendJson, withApiHandler } from '../../_utils';
 
@@ -56,9 +57,36 @@ export default withApiHandler(['POST'], async ({ req, res, config, correlationId
     throw new ApiError(503, 'SERVICE_NOT_CONFIGURED', 'Promotion validation requires PostgreSQL in PRODUCTION.');
   }
 
-  const rule = PUBLIC_DEMO_RULES[parsed.data.code.toUpperCase()];
+  let rule: PromotionRuleInput | undefined;
+  let dataScope: 'DEMO_RULES' | 'PRODUCTION_DB' = 'DEMO_RULES';
+
+  if (config.flags.enableRealDatabase) {
+    dataScope = 'PRODUCTION_DB';
+    const db = createSupabaseAdminClient(config);
+    const row = await db.getActivePromotionByCode(parsed.data.code);
+    if (row) {
+      rule = {
+        code: row.code,
+        kind: 'discount_code',
+        discountType: row.discount_type === 'percent_bps' ? 'percent' : 'fixed_vnd',
+        discountValue: row.discount_type === 'percent_bps' ? row.discount_value / 100 : Number(row.discount_value),
+        minSpendVnd: Number(row.min_spend_vnd),
+        maxDiscountVnd: row.max_discount_vnd !== null ? Number(row.max_discount_vnd) : undefined,
+        budgetCapVnd: Number.MAX_SAFE_INTEGER,
+        budgetSpentVnd: 0,
+        usageLimit: row.usage_limit ?? Number.MAX_SAFE_INTEGER,
+        usedCount: row.used_count,
+        startsAtIso: row.starts_at,
+        endsAtIso: row.ends_at,
+        stackable: false,
+      };
+    }
+  } else {
+    rule = PUBLIC_DEMO_RULES[parsed.data.code.toUpperCase()];
+  }
+
   if (!rule) {
-    sendJson(res, 200, { ok: true, correlationId, valid: false, discountVnd: 0, reason: 'PROMO_NOT_FOUND' });
+    sendJson(res, 200, { ok: true, correlationId, dataScope, valid: false, discountVnd: 0, reason: 'PROMO_NOT_FOUND' });
     return;
   }
 
@@ -73,7 +101,7 @@ export default withApiHandler(['POST'], async ({ req, res, config, correlationId
   sendJson(res, 200, {
     ok: true,
     correlationId,
-    dataScope: config.allowDemoData ? 'DEMO_RULES' : 'PRODUCTION_DB',
+    dataScope,
     code: rule.code,
     ...result,
   });

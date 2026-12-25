@@ -92,10 +92,11 @@ async function run() {
     assert.equal(matches.length, 2);
   });
 
-  await test('V60H-05. Cancel booking endpoint validates bookingId format and fails closed in production/DB mode', () => {
+  await test('V60H-05. Cancel booking endpoint validates bookingId, fails closed without DB in production, and calls atomic RPC', () => {
     const src = fs.readFileSync(path.resolve('api/v5/bookings/[id]/cancel.ts'), 'utf8');
     assert.ok(src.includes('/^[a-zA-Z0-9_-]{3,80}$/'));
-    assert.ok(src.includes('config.isProduction || config.flags.enableRealDatabase'));
+    assert.ok(src.includes('config.isProduction && !config.flags.enableRealDatabase'));
+    assert.ok(src.includes('db.cancelBookingAtomic('));
     assert.ok(src.includes('SERVICE_NOT_CONFIGURED'));
   });
 

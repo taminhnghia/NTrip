@@ -178,6 +178,7 @@ export async function sendTransactionalEmail(
         html: rendered.html,
         text: rendered.text,
       }),
+      signal: AbortSignal.timeout(10_000),
     });
     if (!resp.ok) {
       return {
@@ -189,6 +190,15 @@ export async function sendTransactionalEmail(
       };
     }
     const json = (await resp.json()) as { id?: string };
+    if (!json?.id || typeof json.id !== 'string') {
+      return {
+        ok: false,
+        deliveryStatus: 'FAILED',
+        recipientMasked,
+        template: input.template,
+        subject: rendered.subject,
+      };
+    }
     return {
       ok: true,
       deliveryStatus: 'SENT',

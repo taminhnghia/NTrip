@@ -1,10 +1,15 @@
 import { ApiError } from '../../../../server/lib/errors';
-import { processPayOSWebhook, type PayOSWebhookPayload } from '../../../../server/lib/payos';
+import {
+  markWebhookProcessed,
+  processPayOSWebhook,
+  type PayOSWebhookPayload,
+} from '../../../../server/lib/payos';
 import { createSupabaseAdminClient } from '../../../../server/lib/supabaseDb';
 import { readJsonBody, sendJson, withApiHandler } from '../../../_utils';
 
 // Fast-path in-process replay cache; durable cross-instance idempotency is enforced
 // by the PostgreSQL ntrip_record_payment_webhook_atomic RPC on idempotency_key.
+// Keys are ONLY cached after durable DB persistence succeeds so transient failures can retry.
 const processedWebhookKeys = new Set<string>();
 
 export default withApiHandler(['POST'], async ({ req, res, config, correlationId }) => {
@@ -44,6 +49,7 @@ export default withApiHandler(['POST'], async ({ req, res, config, correlationId
     checksumKey: config.payos.checksumKey,
     expectedAmountVnd: Number(paymentRow.amount_vnd),
     processedKeys: processedWebhookKeys,
+    deferCache: true,
   });
 
   // Never call the atomic PAID transition RPC for non-00 / unaccepted payment codes.
@@ -68,6 +74,9 @@ export default withApiHandler(['POST'], async ({ req, res, config, correlationId
     signatureValid: true,
     payload: body.data as Record<string, unknown>,
   });
+
+  // Populate fast-path replay cache strictly AFTER PostgreSQL confirms persistence
+  markWebhookProcessed(processedWebhookKeys, result.idempotencyKey);
 
   sendJson(res, 200, {
     ok: true,

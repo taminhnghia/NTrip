@@ -17,6 +17,7 @@ import {
   summarizeReadinessMatrix,
   type ReadinessStatus,
 } from '@/config/readinessMatrix';
+import { ENV_WIZARD_ENTRIES } from '@/config/envWizard';
 
 type AdminTab = 'overview' | 'control_center' | 'bi';
 
@@ -391,6 +392,50 @@ export function AdminPortalPage() {
                         </span>
                       </td>
                       <td className="py-2.5 text-[#64748B] leading-relaxed">{row.evidence}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-4">
+            <div>
+              <h2 className="text-sm font-bold text-[#10233F]">
+                Environment Configuration Wizard (Exact .env.example Names — Zero Secret Values)
+              </h2>
+              <p className="text-xs text-[#64748B]">
+                Configure SERVER variables exclusively in Vercel Project Settings. Never prefix secrets with VITE_.
+              </p>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="border-b border-[#E2E8F0] text-[#64748B]">
+                  <tr>
+                    <th className="py-2 pr-3 font-semibold">Variable Name</th>
+                    <th className="py-2 pr-3 font-semibold">Scope</th>
+                    <th className="py-2 pr-3 font-semibold">Group</th>
+                    <th className="py-2 pr-3 font-semibold">Prod Required</th>
+                    <th className="py-2 font-semibold">Manual Setup Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F1F5F9]">
+                  {ENV_WIZARD_ENTRIES.map((entry) => (
+                    <tr key={entry.name}>
+                      <td className="py-2 pr-3 font-mono text-[11px] font-semibold text-[#10233F] whitespace-nowrap">
+                        {entry.name}
+                        {entry.isSecret && <span className="ml-1.5 text-[10px] font-sans text-amber-700">[SECRET]</span>}
+                      </td>
+                      <td className="py-2 pr-3 text-[#475569] whitespace-nowrap">{entry.scope}</td>
+                      <td className="py-2 pr-3 text-[#64748B] whitespace-nowrap">{entry.group}</td>
+                      <td className="py-2 pr-3 font-semibold whitespace-nowrap">
+                        {entry.requiredForProduction ? (
+                          <span className="text-rose-700">YES</span>
+                        ) : (
+                          <span className="text-slate-500">Optional</span>
+                        )}
+                      </td>
+                      <td className="py-2 text-[#64748B]">{entry.manualAction}</td>
                     </tr>
                   ))}
                 </tbody>

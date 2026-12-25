@@ -182,9 +182,9 @@ test('V60-09. SEO hook forces noindex on private/account/checkout/admin routes e
   assert.equal(resolveRobotsDirective('/en/stays', false), 'noindex, nofollow');
 });
 
-test('V60-10. Service Worker v600 excludes sensitive account, checkout, and admin routes from caching', () => {
+test('V60-10. Service Worker v601 excludes sensitive account, checkout, and admin routes from caching', () => {
   const sw = fs.readFileSync(path.resolve('public/sw.js'), 'utf8');
-  assert.ok(sw.includes("CACHE_NAME = 'ntrip-static-v600'"));
+  assert.ok(sw.includes("CACHE_NAME = 'ntrip-static-v601'"));
   for (const seg of ['/admin', '/profile', '/checkout', '/api/', '/bookings', '/trip-wallet', '/support']) {
     assert.ok(sw.includes(seg), `SW must exclude ${seg}`);
   }
@@ -219,10 +219,10 @@ test('V60-13. SupportCenterPage replaces static InfoPage for /support route', ()
   assert.ok(fs.existsSync(path.resolve('src/pages/SupportCenterPage.tsx')));
 });
 
-test('V60-14. Release gate parity: v6.0.0, SW ntrip-static-v600, PUBLIC_DEMO, all 9 ENABLE_REAL_* === false', () => {
+test('V60-14. Release gate parity: v6.0.1, SW ntrip-static-v601, PUBLIC_DEMO, all 9 ENABLE_REAL_* === false', () => {
   const pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8')) as { version: string };
-  assert.equal(pkg.version, '6.0.0');
-  assert.equal(APP_CONFIG.version, '6.0.0');
+  assert.equal(pkg.version, '6.0.1');
+  assert.equal(APP_CONFIG.version, '6.0.1');
   assert.equal(APP_CONFIG.mode, 'PUBLIC_DEMO');
   const realFlags = Object.entries(CAPABILITY_FLAGS).filter(([k]) => k.startsWith('ENABLE_REAL_'));
   assert.equal(realFlags.length, 9);

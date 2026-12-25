@@ -60,6 +60,7 @@ export interface ServerConfig {
   };
   security: {
     voucherSigningSecret: string;
+    cronSecret: string;
     rateLimitPerMinute: number;
     allowedOrigins: string[];
   };
@@ -199,6 +200,7 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     },
     security: {
       voucherSigningSecret: (env.VOUCHER_SIGNING_SECRET || '').trim(),
+      cronSecret: (env.CRON_SECRET || '').trim(),
       rateLimitPerMinute,
       allowedOrigins,
     },

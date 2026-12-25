@@ -5,6 +5,7 @@ import {
   generateBookingReference,
   signVoucherToken,
 } from '../../../server/lib/pricingAndInventory';
+import { loadPilotConfig } from '../../../src/config/pilotConfig';
 import { createSupabaseAdminClient } from '../../../server/lib/supabaseDb';
 import { readJsonBody, sendJson, withApiHandler } from '../../_utils';
 
@@ -37,7 +38,7 @@ export default withApiHandler(['POST'], async ({ req, res, config, correlationId
     throw new ApiError(503, 'SERVICE_NOT_CONFIGURED', 'Database required for production checkout.');
   }
 
-  // Authoritative quote total lookup when PostgreSQL is configured
+  // Authoritative quote total lookup & atomic pilot cap enforcement when PostgreSQL is configured
   let authoritativeAmountVnd = 0;
   if (config.flags.enableRealDatabase) {
     const db = createSupabaseAdminClient(config);
@@ -49,6 +50,22 @@ export default withApiHandler(['POST'], async ({ req, res, config, correlationId
       throw new ApiError(403, 'FORBIDDEN', 'Quote session ownership mismatch.');
     }
     authoritativeAmountVnd = Number(quote.final_payable_vnd);
+
+    const pilotCfg = loadPilotConfig();
+    if (pilotCfg.enabled) {
+      const limitCheck = await db.checkPilotLimitsAtomic({
+        orderTotalVnd: authoritativeAmountVnd,
+        promoDiscountVnd: 0,
+        maxSingleVnd: pilotCfg.maxSingleOrderVnd,
+        maxDailyVnd: pilotCfg.maxDailyVolumeVnd,
+        promoCapVnd: pilotCfg.promoBudgetCapVnd,
+      });
+      if (!limitCheck.allowed) {
+        throw new ApiError(409, 'PILOT_LIMIT_EXCEEDED', 'Order exceeds commercial pilot limits.', {
+          reason: limitCheck.reason ?? 'PILOT_LIMIT_EXCEEDED',
+        });
+      }
+    }
   }
 
   const bookingRef = generateBookingReference();

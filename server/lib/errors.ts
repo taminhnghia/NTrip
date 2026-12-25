@@ -17,6 +17,7 @@ export type ApiErrorCode =
   | 'HOLD_INVALID_OR_EXPIRED'
   | 'INVENTORY_OVERLAP'
   | 'IDEMPOTENCY_CONFLICT'
+  | 'PILOT_LIMIT_EXCEEDED'
   | 'INTERNAL_ERROR';
 
 export class ApiError extends Error {

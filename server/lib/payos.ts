@@ -220,14 +220,20 @@ export interface WebhookProcessingResult {
   idempotencyKey: string;
 }
 
+export function markWebhookProcessed(processedKeys: Set<string>, idempotencyKey: string): void {
+  processedKeys.add(idempotencyKey);
+}
+
 /**
  * Verifies webhook signature, expected integer VND amount, and idempotency key replay safety.
+ * When deferCache is true, callers MUST invoke markWebhookProcessed only after PostgreSQL commit.
  */
 export function processPayOSWebhook(params: {
   payload: PayOSWebhookPayload;
   checksumKey: string;
   expectedAmountVnd: number;
   processedKeys: Set<string>;
+  deferCache?: boolean;
 }): WebhookProcessingResult {
   if (!verifyPayOSWebhookSignature(params.payload, params.checksumKey)) {
     throw new ApiError(401, 'PAYMENT_SIGNATURE_INVALID', 'PayOS webhook signature verification failed.');
@@ -259,7 +265,7 @@ export function processPayOSWebhook(params: {
   const accepted =
     params.payload.code === '00' && (params.payload.data.code ? params.payload.data.code === '00' : true);
 
-  if (accepted) {
+  if (accepted && !params.deferCache) {
     params.processedKeys.add(idempotencyKey);
   }
   return {

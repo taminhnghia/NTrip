@@ -1,5 +1,6 @@
 import { assertAuthorized, buildAuditEvent, extractBearerToken, verifySupabaseBearerToken } from '../../../server/lib/auth';
-import { AppendOnlyFinancialLedger } from '../../../server/lib/financialLedger';
+import { ApiError } from '../../../server/lib/errors';
+import { createSupabaseAdminClient } from '../../../server/lib/supabaseDb';
 import { sendJson, withApiHandler } from '../../_utils';
 
 export default withApiHandler(['GET'], async ({ req, res, config, correlationId, ip }) => {
@@ -7,20 +8,36 @@ export default withApiHandler(['GET'], async ({ req, res, config, correlationId,
   const principal = token ? await verifySupabaseBearerToken(token, config) : null;
   assertAuthorized(principal, ['admin', 'finance', 'super_admin']);
 
-  const ledger = new AppendOnlyFinancialLedger();
+  if (!config.flags.enableRealDatabase) {
+    throw new ApiError(
+      503,
+      'SERVICE_NOT_CONFIGURED',
+      'Authoritative financial reconciliation requires configured PostgreSQL database.'
+    );
+  }
+
+  const db = createSupabaseAdminClient(config);
+  const [paymentRepair, summary] = await Promise.all([
+    db.reconcileUnappliedPayments(),
+    db.getBiMetricsSummary(),
+  ]);
+
   const audit = buildAuditEvent({
     principal,
-    action: 'ADMIN_RECONCILE_READ',
+    action: 'ADMIN_RECONCILE_EXECUTED',
     targetType: 'financial_ledger',
     targetId: 'platform',
     ip,
+    metadata: { reconciledPayments: paymentRepair.reconciledCount },
   });
 
   sendJson(res, 200, {
     ok: true,
     correlationId,
     environment: config.environment,
-    report: ledger.reconcile(),
+    dataScope: 'POSTGRESQL',
+    paymentReconciliation: paymentRepair,
+    summary,
     auditRecorded: Boolean(audit.createdAt),
   });
 });

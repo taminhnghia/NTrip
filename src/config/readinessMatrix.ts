@@ -22,9 +22,9 @@ export interface ReadinessMatrixItem {
 export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
   {
     gate: 'Gate 01',
-    area: 'Codebase Audit & API Hardening',
+    area: 'Codebase Audit & API Hardening (V6.0.1)',
     status: 'PASS',
-    evidence: 'PayOS create auth/origin/DB amount, webhook non-00 guard, cancel ID/prod fail-closed, 10s outbound timeout verified.',
+    evidence: 'Support tickets, atomic cancel/refund, PayOS deferred replay cache, ownership checks, BI metrics, promotions DB lookup, reconcile RPC, and cron job runner implemented.',
     blockerForCommercial: false,
   },
   {
@@ -36,7 +36,7 @@ export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
   },
   {
     gate: 'Gate 02',
-    area: 'Remote V6.0.0 Push & Vercel Deploy',
+    area: 'Remote V6.0.1 Push & Vercel Deploy',
     status: 'BLOCKED',
     evidence: 'No .git remote or Vercel CLI token in this container; live Vercel site remains on baseline V5.3.2 (ca3f4cc).',
     blockerForCommercial: true,
@@ -52,7 +52,7 @@ export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
     gate: 'Gate 04',
     area: 'Supabase PostgreSQL Live Database',
     status: 'NOT CONFIGURED',
-    evidence: 'Migrations 0001–0005 ready; SUPABASE_URL / ANON / SERVICE_ROLE keys not provisioned in environment.',
+    evidence: 'Migrations 0001–0006 ready (enum support fix applied); SUPABASE_URL / ANON / SERVICE_ROLE keys not provisioned.',
     blockerForCommercial: true,
   },
   {
@@ -66,21 +66,21 @@ export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
     gate: 'Gate 06',
     area: 'Real Booking Persistence & Concurrency',
     status: 'NOT TESTED',
-    evidence: 'Atomic SQL RPCs authored (0002/0004/0005); concurrent DB load testing requires live Staging PostgreSQL.',
+    evidence: 'Atomic SQL RPCs authored (0002/0004/0005/0006); concurrent DB load testing requires live Staging PostgreSQL.',
     blockerForCommercial: true,
   },
   {
     gate: 'Gate 07',
     area: 'PayOS Sandbox & Live Payment Gateway',
     status: 'NOT CONFIGURED',
-    evidence: 'HMAC-SHA256 verifier, timing-safe compare, and DB-authoritative webhook hardened; credentials empty & disabled.',
+    evidence: 'HMAC-SHA256 verifier, order ownership, deferred replay cache, reconciliation RPC, and 10s timeout implemented; credentials empty & disabled.',
     blockerForCommercial: true,
   },
   {
     gate: 'Gate 08',
     area: 'Transactional Email (Resend)',
     status: 'NOT CONFIGURED',
-    evidence: '10 escaped multilingual templates implemented; RESEND_API_KEY not configured, fallback logger active.',
+    evidence: '10 escaped multilingual templates + durable ntrip_email_deliveries log + messageId guard implemented; RESEND_API_KEY missing.',
     blockerForCommercial: true,
   },
   {
@@ -115,7 +115,7 @@ export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
     gate: 'Gate 13',
     area: 'Automated Unit & Integration Suites',
     status: 'PASS',
-    evidence: 'All 23 unit/integration suites pass with exit code 0, plus 4-locale i18n parity check.',
+    evidence: 'All 24 unit/integration suites pass with exit code 0, plus 4-locale i18n parity check.',
     blockerForCommercial: false,
   },
   {
@@ -134,16 +134,16 @@ export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
   },
   {
     gate: 'Gate 15',
-    area: 'Partner Onboarding & Manual Ops Workflow',
+    area: 'Background Jobs & Dead-Letter Queue',
     status: 'PASS',
-    evidence: 'Support Center (/support), Admin BI, CSV export sanitization, and manual payout guard implemented.',
+    evidence: 'Protected /api/v6/jobs/run with CRON_SECRET, atomic claim RPC, exponential backoff, and dead-letter table implemented.',
     blockerForCommercial: false,
   },
   {
     gate: 'Gate 16',
     area: 'Commercial Pilot Controls & Kill-Switch',
     status: 'PASS',
-    evidence: 'src/config/pilotConfig.ts enforces provider/category/destination allowlists, order/daily/promo caps, and kill-switch.',
+    evidence: 'src/config/pilotConfig.ts + ntrip_check_pilot_limits_atomic RPC enforce allowlists, order/daily/promo caps, and kill-switch server-side.',
     blockerForCommercial: false,
   },
 ];

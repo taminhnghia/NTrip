@@ -1,7 +1,8 @@
 import { z } from 'zod';
-import { assertAuthorized, extractBearerToken, verifySupabaseBearerToken } from '../../../server/lib/auth';
+import { assertAuthorized, extractBearerToken, verifySupabaseBearerToken, type AuthenticatedPrincipal } from '../../../server/lib/auth';
 import { ApiError } from '../../../server/lib/errors';
 import { EMAIL_TEMPLATES, sendTransactionalEmail } from '../../../server/lib/email';
+import { createSupabaseAdminClient } from '../../../server/lib/supabaseDb';
 import { readJsonBody, sendJson, withApiHandler } from '../../_utils';
 
 const SendNotificationSchema = z.object({
@@ -13,10 +14,11 @@ const SendNotificationSchema = z.object({
 
 export default withApiHandler(['POST'], async ({ req, res, config, correlationId }) => {
   // Require authenticated privileged role when real email sending is enabled to prevent open relay abuse.
-  if (config.flags.enableRealEmail) {
+  let principal: AuthenticatedPrincipal | null = null;
+  if (config.flags.enableRealEmail || config.flags.enableRealAuth) {
     const token = extractBearerToken(req.headers.authorization);
-    const principal = token ? await verifySupabaseBearerToken(token, config) : null;
-    assertAuthorized(principal, ['partner_owner', 'finance', 'admin', 'super_admin']);
+    principal = token ? await verifySupabaseBearerToken(token, config) : null;
+    assertAuthorized(principal, ['partner_owner', 'support', 'finance', 'admin', 'super_admin']);
   }
 
   const raw = await readJsonBody(req);
@@ -33,9 +35,27 @@ export default withApiHandler(['POST'], async ({ req, res, config, correlationId
     },
     config
   );
+
+  let loggedToDatabase = false;
+  if (config.flags.enableRealDatabase) {
+    const db = createSupabaseAdminClient(config);
+    await db.insertRow('ntrip_email_deliveries', {
+      user_id: principal?.userId ?? null,
+      template_key: result.template,
+      recipient_masked: result.recipientMasked,
+      locale: parsed.data.locale,
+      delivery_status: result.deliveryStatus,
+      provider_message_id: result.messageId ?? null,
+      attempts: 1,
+      error_code: result.ok ? null : 'PROVIDER_SEND_FAILED',
+    });
+    loggedToDatabase = true;
+  }
+
   sendJson(res, result.ok ? 200 : 502, {
     ok: result.ok,
     correlationId,
+    loggedToDatabase,
     notification: result,
   });
 });

@@ -65,6 +65,12 @@ export default withApiHandler(['POST'], async ({ req, res, config, correlationId
     if (paymentRow.status === 'PAID') {
       throw new ApiError(409, 'CONFLICT', 'Payment order is already settled.');
     }
+    if (principal && !['admin', 'super_admin', 'finance'].includes(principal.role)) {
+      const orderRow = await db.getMasterOrderById(paymentRow.master_order_id);
+      if (!orderRow || orderRow.user_id !== principal.userId) {
+        throw new ApiError(403, 'FORBIDDEN', 'You may only create payment links for your own orders.');
+      }
+    }
     authoritativeAmountVnd = Number(paymentRow.amount_vnd);
     if (parsed.data.amountVnd !== authoritativeAmountVnd) {
       throw new ApiError(409, 'PAYMENT_AMOUNT_MISMATCH', 'Requested amount does not match authoritative order total.');

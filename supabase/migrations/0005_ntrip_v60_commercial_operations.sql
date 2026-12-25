@@ -217,10 +217,10 @@ CREATE POLICY aff_settlements_read ON ntrip_affiliate_settlements FOR SELECT USI
 );
 CREATE POLICY gift_cards_own_read ON ntrip_gift_cards FOR SELECT USING (purchaser_user_id = auth.uid() OR ntrip_is_admin());
 CREATE POLICY promo_redemptions_read ON ntrip_promotion_redemptions FOR SELECT USING (user_id = auth.uid() OR ntrip_is_admin());
-CREATE POLICY tickets_own_read ON ntrip_support_tickets FOR SELECT USING (user_id = auth.uid() OR ntrip_is_admin() OR ntrip_current_role() = 'support');
+CREATE POLICY tickets_own_read ON ntrip_support_tickets FOR SELECT USING (user_id = auth.uid() OR ntrip_is_admin() OR ntrip_current_role()::text = 'support');
 CREATE POLICY tickets_own_insert ON ntrip_support_tickets FOR INSERT WITH CHECK (user_id = auth.uid());
 CREATE POLICY ticket_msgs_read ON ntrip_support_messages FOR SELECT USING (
-  ntrip_is_admin() OR ntrip_current_role() = 'support' OR ticket_id IN (SELECT id FROM ntrip_support_tickets WHERE user_id = auth.uid())
+  ntrip_is_admin() OR ntrip_current_role()::text = 'support' OR ticket_id IN (SELECT id FROM ntrip_support_tickets WHERE user_id = auth.uid())
 );
 CREATE POLICY surveys_own_insert ON ntrip_satisfaction_surveys FOR INSERT WITH CHECK (user_id = auth.uid());
 CREATE POLICY surveys_read ON ntrip_satisfaction_surveys FOR SELECT USING (user_id = auth.uid() OR ntrip_is_admin());
