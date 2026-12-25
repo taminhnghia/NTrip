@@ -13,6 +13,11 @@
 import { MEDIA_ASSETS } from '@/config/media';
 import type { LocalizedText } from '@/types';
 import type { BusinessIndustryKey } from '@/config/businessRuleRegistry';
+import type {
+  AvailabilityOperationalState,
+  CoordinatePrecision,
+  PublicationStatus,
+} from '@/services/listingCompletenessEngine';
 
 export const ECOSYSTEM_TARGET_COUNTS = {
   destinations: 50,
@@ -39,6 +44,11 @@ export interface EcosystemDestinationRecord {
   isDemo: true;
 }
 
+export interface EcosystemIndustryHighlight {
+  label: LocalizedText;
+  value: LocalizedText;
+}
+
 export interface EcosystemCatalogRecord {
   id: string;
   slug: string;
@@ -46,6 +56,8 @@ export interface EcosystemCatalogRecord {
   destinationSlug: string;
   supplierId: string;
   title: LocalizedText;
+  description: LocalizedText;
+  address: LocalizedText;
   categoryLabel: string;
   priceVnd: number;
   pricingUnit: string;
@@ -53,7 +65,23 @@ export interface EcosystemCatalogRecord {
   openingHours: string;
   lat: number;
   lng: number;
+  coordinatePrecision: CoordinatePrecision;
   image: string;
+  galleryImages: string[];
+  amenities: string[];
+  industryHighlights: EcosystemIndustryHighlight[];
+  contactPhone: string;
+  contactEmail: string;
+  variantCount: number;
+  hasResourceConfig: boolean;
+  hasBookingPolicy: boolean;
+  bookingPolicySummary: LocalizedText;
+  fulfillmentModes: string[];
+  hasLegalDisclosure: boolean;
+  hasContactChannel: boolean;
+  availabilityStatus: AvailabilityOperationalState;
+  publicationStatus: PublicationStatus;
+  isDiscoveryOnlyFlag: boolean;
   stockCount?: number;
   isDemo: true;
   mediaDisclaimer: 'illustrative_demo_media';
@@ -210,31 +238,318 @@ export function generateEcosystemDataset(seed = 20260620): GeneratedEcosystemDat
     packages: 0,
   };
 
+  const STREET_NAMES = ['Đường Trần Phú', 'Đường Nguyễn Huệ', 'Đường Lê Lợi', 'Đường Phan Chu Trinh', 'Đường Hai Bà Trưng', 'Đường Hùng Vương'];
+
+  const INDUSTRY_DEFAULTS: Record<
+    BusinessIndustryKey,
+    {
+      amenities: string[];
+      fulfillmentModes: string[];
+      desc: (dest: EcosystemDestinationRecord) => LocalizedText;
+      policy: LocalizedText;
+      highlights: (price: number, capacity: number, idx: number) => EcosystemIndustryHighlight[];
+    }
+  > = {
+    coffee: {
+      amenities: ['Wi-Fi', 'Power outlets', 'Air conditioning', 'Takeaway'],
+      fulfillmentModes: ['pickup', 'dine_in', 'table_reservation'],
+      desc: (d) => ({
+        vi: `Chi nhánh cà phê rang xay tại ${d.name.vi} (dữ liệu mẫu), phục vụ menu pha chế tùy chỉnh size, nhiệt độ, độ ngọt, đá, sữa và topping.`,
+        en: `Specialty coffee branch in ${d.name.en} (demo record) with customizable size, temperature, sweetness, ice, milk, and toppings.`,
+        zh: `位于${d.name.zh}的精品咖啡分店（演示数据），支持杯型、温度、甜度、冰量、奶类与加料定制。`,
+        ja: `${d.name.ja}のスペシャルティカフェ支店（デモデータ）。サイズ・温度・甘さ・氷・ミルク・トッピングをカスタマイズ可能。`,
+      }),
+      policy: {
+        vi: 'Giữ bàn 15 phút. Đơn mang đi chuẩn bị trong 10–15 phút (mô phỏng demo).',
+        en: 'Tables held for 15 min. Pickup orders prepared in 10–15 min (demo simulation).',
+        zh: '餐位保留15分钟。自取订单约10–15分钟准备（演示模拟）。',
+        ja: '席は15分保持。テイクアウトは10〜15分で準備（デモ）。',
+      },
+      highlights: (_p, cap, idx) => [
+        { label: { vi: 'Nhóm đồ uống', en: 'Menu groups', zh: '饮品分类', ja: 'メニュー構成' }, value: { vi: 'Espresso, Cold Brew, Trà & Bánh', en: 'Espresso, Cold Brew, Tea & Pastry', zh: '意式、冷萃、茶饮与烘焙', ja: 'エスプレッソ・コールドブリュー・紅茶・軽食' } },
+        { label: { vi: 'Tùy chỉnh món', en: 'Customization', zh: '定制选项', ja: 'カスタマイズ' }, value: { vi: 'Size, nhiệt độ, đá, đường, sữa, shot', en: 'Size, temp, ice, sugar, milk, extra shot', zh: '杯型、温度、冰量、糖度、奶类、加浓', ja: 'サイズ・温度・氷・甘さ・ミルク・ショット' } },
+        { label: { vi: 'Số chỗ ngồi', en: 'Seating capacity', zh: '座位数', ja: '席数' }, value: { vi: `${cap} khách (Khu làm việc #${(idx % 3) + 1})`, en: `${cap} seats (Quiet zone #${(idx % 3) + 1})`, zh: `${cap}座（办公区 #${(idx % 3) + 1}）`, ja: `${cap}席（ワークゾーン #${(idx % 3) + 1}）` } },
+      ],
+    },
+    restaurant: {
+      amenities: ['Group tables', 'Private dining room', 'Advance ordering', 'Parking'],
+      fulfillmentModes: ['table_reservation', 'advance_food_order', 'dine_in'],
+      desc: (d) => ({
+        vi: `Nhà hàng ẩm thực vùng miền tại ${d.name.vi} (dữ liệu mẫu), hỗ trợ đặt bàn, phòng riêng, gọi món trước và đặt cọc nhóm.`,
+        en: `Regional restaurant in ${d.name.en} (demo record) supporting table reservations, private rooms, advance ordering, and group deposits.`,
+        zh: `位于${d.name.zh}的地方特色餐厅（演示数据），支持订座、包间、提前点餐与团体押金。`,
+        ja: `${d.name.ja}の郷土料理レストラン（デモデータ）。席予約・個室・事前注文・団体デポジットに対応。`,
+      }),
+      policy: {
+        vi: 'Miễn phí hủy đặt bàn trước 2 giờ; đặt món trước cần cọc mô phỏng.',
+        en: 'Free table cancellation 2h prior; advance orders require a demo deposit.',
+        zh: '提前2小时可免费取消订座；提前点餐需模拟押金。',
+        ja: '2時間前まで席キャンセル無料。事前注文はデモデポジットが必要。',
+      },
+      highlights: (p, cap) => [
+        { label: { vi: 'Khu vực ăn uống', en: 'Dining areas', zh: '用餐区域', ja: 'ダイニングエリア' }, value: { vi: 'Sảnh chính, sân vườn, phòng riêng', en: 'Main hall, garden, private room', zh: '大厅、花园、私密包间', ja: 'メインホール・ガーデン・個室' } },
+        { label: { vi: 'Chi tiêu tối thiểu', en: 'Min. spend (demo)', zh: '最低消费（演示）', ja: '最低利用額（デモ）' }, value: { vi: `${p.toLocaleString()} VND / bàn`, en: `${p.toLocaleString()} VND / table`, zh: `${p.toLocaleString()} VND / 桌`, ja: `${p.toLocaleString()} VND / 卓` } },
+        { label: { vi: 'Sức chứa nhóm', en: 'Group capacity', zh: '团体容量', ja: '団体定員' }, value: { vi: `Tối đa ${cap} khách`, en: `Up to ${cap} guests`, zh: `最多 ${cap} 位`, ja: `最大 ${cap} 名` } },
+      ],
+    },
+    wellness: {
+      amenities: ['Private treatment rooms', 'Herbal tea', 'Shower', 'Locker'],
+      fulfillmentModes: ['appointment', 'reschedule'],
+      desc: (d) => ({
+        vi: `Cơ sở spa thảo mộc tại ${d.name.vi} (dữ liệu mẫu), khóa lịch KTV, phòng và thiết bị kèm thời gian chuẩn bị và dọn phòng.`,
+        en: `Herbal spa in ${d.name.en} (demo record) with therapist, room, and equipment scheduling plus prep/cleanup buffers.`,
+        zh: `位于${d.name.zh}的草本水疗中心（演示数据），支持技师、房间与设备排班及准备清洁缓冲时间。`,
+        ja: `${d.name.ja}のハーバルスパ（デモデータ）。セラピスト・部屋・設備予約と準備/清掃バッファに対応。`,
+      }),
+      policy: {
+        vi: 'Đổi lịch miễn phí trước 4 giờ. Tự động cộng 15p chuẩn bị + 10p dọn phòng.',
+        en: 'Free reschedule 4h prior. Includes 15m prep + 10m cleanup buffer.',
+        zh: '提前4小时免费改期。自动含15分钟准备与10分钟清洁缓冲。',
+        ja: '4時間前まで変更無料。準備15分・清掃10分のバッファ込み。',
+      },
+      highlights: (_p, cap) => [
+        { label: { vi: 'Liệu trình', en: 'Treatments', zh: '疗程项目', ja: '施術メニュー' }, value: { vi: 'Gội thảo mộc, Massage đá nóng, Body care', en: 'Herbal wash, hot stone, body care', zh: '草本洗头、热石按摩、身体护理', ja: 'ハーバルヘッドスパ・ホットストーン・ボディケア' } },
+        { label: { vi: 'Chống trùng lịch', en: 'Resource guard', zh: '防冲突排期', ja: '重複防止' }, value: { vi: 'Khóa đồng thời KTV + Phòng + Thiết bị', en: 'Locks therapist + room + equipment', zh: '同步锁定技师+房间+设备', ja: 'スタッフ・部屋・設備を同時ロック' } },
+        { label: { vi: 'Phục vụ cùng lúc', en: 'Concurrent slots', zh: '同时接待', ja: '同時枠' }, value: { vi: `${Math.max(2, Math.floor(cap / 4))} phòng`, en: `${Math.max(2, Math.floor(cap / 4))} rooms`, zh: `${Math.max(2, Math.floor(cap / 4))} 间`, ja: `${Math.max(2, Math.floor(cap / 4))} 室` } },
+      ],
+    },
+    stay: {
+      amenities: ['Wi-Fi', 'Breakfast option', 'Air conditioning', 'Check-in desk'],
+      fulfillmentModes: ['overnight', 'hourly', 'day_use'],
+      desc: (d) => ({
+        vi: `Cơ sở lưu trú nghỉ dưỡng tại ${d.name.vi} (dữ liệu mẫu), hỗ trợ thuê theo giờ, trong ngày, qua đêm và kiểm tra tồn phòng.`,
+        en: `Boutique stay in ${d.name.en} (demo record) supporting hourly, day-use, overnight stays, and room inventory checks.`,
+        zh: `位于${d.name.zh}的精品住宿（演示数据），支持钟点房、日间房、过夜与房态校验。`,
+        ja: `${d.name.ja}のブティック滞在（デモデータ）。時間利用・デイユース・宿泊・在庫管理に対応。`,
+      }),
+      policy: {
+        vi: 'Nhận phòng 14:00, trả phòng 12:00. Hoàn cọc mô phỏng nếu hủy trước 48 giờ.',
+        en: 'Check-in 14:00, check-out 12:00. Simulated deposit refund 48h prior.',
+        zh: '14:00入住，12:00退房。提前48小时取消可模拟退还押金。',
+        ja: 'チェックイン14:00・アウト12:00。48時間前までデモ返金可。',
+      },
+      highlights: (_p, cap) => [
+        { label: { vi: 'Hình thức lưu trú', en: 'Stay modes', zh: '入住模式', ja: '滞在タイプ' }, value: { vi: 'Theo giờ, Day-use, Qua đêm', en: 'Hourly, day-use, overnight', zh: '钟点房、日间房、过夜', ja: '時間利用・デイユース・宿泊' } },
+        { label: { vi: 'Loại phòng mẫu', en: 'Room types', zh: '房型示例', ja: '客室タイプ' }, value: { vi: 'Standard, Deluxe, Family Suite', en: 'Standard, Deluxe, Family Suite', zh: '标准间、豪华间、家庭套房', ja: 'スタンダード・デラックス・スイート' } },
+        { label: { vi: 'Sức chứa/phòng', en: 'Occupancy', zh: '可住人数', ja: '定員' }, value: { vi: `Tối đa ${cap} khách`, en: `Up to ${cap} guests`, zh: `最多 ${cap} 人`, ja: `最大 ${cap} 名` } },
+      ],
+    },
+    tour: {
+      amenities: ['Local guide', 'Pickup point', 'Bottled water', 'Insurance info'],
+      fulfillmentModes: ['scheduled_departure', 'pickup'],
+      desc: (d) => ({
+        vi: `Tour khám phá tại ${d.name.vi} (dữ liệu mẫu) kèm lịch trình chi tiết, điểm đón, hướng dẫn viên và danh mục bao gồm/không bao gồm.`,
+        en: `Discovery tour in ${d.name.en} (demo record) with itinerary, pickup points, guide assignment, and inclusions/exclusions.`,
+        zh: `位于${d.name.zh}的探索之旅（演示数据），含行程安排、接送点、导游及费用说明。`,
+        ja: `${d.name.ja}の発見ツアー（デモデータ）。行程・送迎場所・ガイド・料金内訳を掲載。`,
+      }),
+      policy: {
+        vi: 'Miễn phí hủy trước 24 giờ so với giờ khởi hành. Yêu cầu có mặt trước 15 phút.',
+        en: 'Free cancellation 24h before departure. Arrive 15 min early.',
+        zh: '出发前24小时可免费取消。请提前15分钟集合。',
+        ja: '出発24時間前までキャンセル無料。15分前に集合。',
+      },
+      highlights: (_p, cap) => [
+        { label: { vi: 'Lịch trình', en: 'Schedule', zh: '行程时段', ja: 'スケジュール' }, value: { vi: 'Khởi hành 07:30 · Về 16:30', en: 'Departs 07:30 · Returns 16:30', zh: '07:30出发 · 16:30返回', ja: '07:30発 · 16:30着' } },
+        { label: { vi: 'Bao gồm', en: 'Included', zh: '包含项目', ja: '含まれるもの' }, value: { vi: 'HDV địa phương, xe đưa đón, nước suối', en: 'Local guide, shuttle, bottled water', zh: '当地导游、接送车、饮用水', ja: '現地ガイド・送迎・飲料水' } },
+        { label: { vi: 'Quy mô nhóm', en: 'Group size', zh: '团队规模', ja: '催行人数' }, value: { vi: `Tối đa ${cap} khách`, en: `Up to ${cap} guests`, zh: `最多 ${cap} 人`, ja: `最大 ${cap} 名` } },
+      ],
+    },
+    mobility: {
+      amenities: ['Helmets/safety kit', 'Hotel delivery', 'Inspection checklist', 'Deposit hold'],
+      fulfillmentModes: ['pickup', 'hotel_delivery', 'return_inspection'],
+      desc: (d) => ({
+        vi: `Dịch vụ thuê xe và đưa đón tại ${d.name.vi} (dữ liệu mẫu), quản lý thông số xe, tiền cọc, giao nhận tận khách sạn và trả xe.`,
+        en: `Mobility & rental service in ${d.name.en} (demo record) with vehicle specs, refundable deposit, hotel delivery, and return checks.`,
+        zh: `位于${d.name.zh}的租车与接送服务（演示数据），含车辆参数、押金、酒店送车及还车检查。`,
+        ja: `${d.name.ja}のレンタル・送迎（デモデータ）。車両仕様・保証金・ホテル配車・返却点検に対応。`,
+      }),
+      policy: {
+        vi: 'Cần giấy phép lái xe phù hợp khi nhận xe. Tiền cọc giữ riêng biệt với giá thuê.',
+        en: 'Valid driving license required at handover. Security deposit tracked separately.',
+        zh: '取车需出示有效驾照。押金与租金单独核算。',
+        ja: '受取時に免許証が必要。保証金はレンタル料と別管理。',
+      },
+      highlights: (p) => [
+        { label: { vi: 'Giao nhận', en: 'Handover', zh: '取还车', ja: '受け渡し' }, value: { vi: 'Tại cửa hàng hoặc giao khách sạn', en: 'Store pickup or hotel delivery', zh: '门店自取或送至酒店', ja: '店舗受取またはホテル配車' } },
+        { label: { vi: 'Cọc tham khảo', en: 'Demo deposit', zh: '参考押金', ja: '参考保証金' }, value: { vi: `${Math.round(p * 2).toLocaleString()} VND`, en: `${Math.round(p * 2).toLocaleString()} VND`, zh: `${Math.round(p * 2).toLocaleString()} VND`, ja: `${Math.round(p * 2).toLocaleString()} VND` } },
+        { label: { vi: 'Biên bản xe', en: 'Condition log', zh: '车况检查', ja: '点検ログ' }, value: { vi: 'Ảnh trước/sau & đối chiếu nhiên liệu', en: 'Before/after photos & fuel check', zh: '前后拍照与油量核对', ja: '前後写真・燃料確認' } },
+      ],
+    },
+    workshop: {
+      amenities: ['Materials included', 'Instructor guidance', 'Take-home item', 'Waitlist'],
+      fulfillmentModes: ['scheduled_session', 'waitlist'],
+      desc: (d) => ({
+        vi: `Lớp workshop thủ công tại ${d.name.vi} (dữ liệu mẫu) gồm giảng viên hướng dẫn, nguyên liệu, giới hạn chỗ và danh sách chờ.`,
+        en: `Craft workshop in ${d.name.en} (demo record) with instructor, materials, seat capacity limits, and automatic waitlist option.`,
+        zh: `位于${d.name.zh}的手作课程（演示数据），含导师指导、材料、名额限制与候补机制。`,
+        ja: `${d.name.ja}のクラフト体験（デモデータ）。講師・材料・定員管理・キャンセル待ちに対応。`,
+      }),
+      policy: {
+        vi: 'Phù hợp người mới. Nếu suất đầy có thể đăng ký danh sách chờ.',
+        en: 'Beginner friendly. Join waitlist automatically when a session is full.',
+        zh: '零基础友好。满员时可加入候补名单。',
+        ja: '初心者歓迎。満席時はキャンセル待ち登録可。',
+      },
+      highlights: (_p, cap) => [
+        { label: { vi: 'Nguyên liệu', en: 'Materials', zh: '课程材料', ja: '材料' }, value: { vi: 'Bao gồm toàn bộ dụng cụ & thành phẩm', en: 'All tools & take-home item included', zh: '含全部工具及成品带走', ja: '道具・持ち帰り作品込み' } },
+        { label: { vi: 'Sĩ số lớp', en: 'Class size', zh: '班额', ja: '定員' }, value: { vi: `Tối đa ${cap} học viên / ca`, en: `Up to ${cap} learners / slot`, zh: `每场最多 ${cap} 人`, ja: `各回最大 ${cap} 名` } },
+        { label: { vi: 'Danh sách chờ', en: 'Waitlist', zh: '候补', ja: '待機リスト' }, value: { vi: 'Tự động kích hoạt khi kín chỗ', en: 'Enabled automatically when full', zh: '满员后自动开放', ja: '満席時に自動受付' } },
+      ],
+    },
+    ticket: {
+      amenities: ['Digital QR pass', 'Single-use validation', 'Clear validity window'],
+      fulfillmentModes: ['qr_ticket', 'date_specific'],
+      desc: (d) => ({
+        vi: `Vé tham quan điện tử tại ${d.name.vi} (dữ liệu mẫu), hỗ trợ mã QR, khung ngày sử dụng và chính sách chuyển nhượng/hoàn vé rõ ràng.`,
+        en: `Electronic attraction pass in ${d.name.en} (demo record) with QR redemption, validity window, and transfer/refund rules.`,
+        zh: `位于${d.name.zh}的电子景点门票（演示数据），支持二维码核销、有效期及转让退改规则。`,
+        ja: `${d.name.ja}の電子チケット（デモデータ）。QR入場・有効期限・譲渡/払戻規定を明示。`,
+      }),
+      policy: {
+        vi: 'Vé chỉ sử dụng 1 lần. Vé đã quét QR không thể chuyển nhượng hoặc hoàn tiền.',
+        en: 'Single-use QR ticket. Redeemed tickets cannot be transferred or refunded.',
+        zh: '单次核销二维码门票。已使用门票不可转让或退款。',
+        ja: '1回限り有効のQRチケット。利用後は譲渡・払戻不可。',
+      },
+      highlights: () => [
+        { label: { vi: 'Soát vé', en: 'Redemption', zh: '核销方式', ja: '認証方式' }, value: { vi: 'Mã QR điện tử (chống quét trùng)', en: 'Digital QR (single-use guard)', zh: '电子二维码（防重复核销）', ja: 'デジタルQR（二重利用防止）' } },
+        { label: { vi: 'Hiệu lực', en: 'Validity', zh: '有效期', ja: '有効期限' }, value: { vi: 'Theo ngày đặt hoặc mở ngày', en: 'Date-specific or open-date', zh: '指定日期或开放日期', ja: '日付指定またはオープン' } },
+      ],
+    },
+    local_retail: {
+      amenities: ['SKU tracking', 'Gift packaging', 'Pickup & delivery', 'Return policy'],
+      fulfillmentModes: ['pickup', 'local_delivery', 'shipping'],
+      desc: (d) => ({
+        vi: `Đặc sản bản địa từ ${d.name.vi} (dữ liệu mẫu), có quản lý tồn kho SKU, chọn biến thể, nhận tại quầy hoặc giao hàng nội thành.`,
+        en: `Local specialty from ${d.name.en} (demo record) with SKU stock tracking, variants, pickup, and local delivery options.`,
+        zh: `来自${d.name.zh}的地方特产（演示数据），支持SKU库存、规格选择、自提与同城配送。`,
+        ja: `${d.name.ja}のご当地特産品（デモデータ）。SKU在庫・バリエーション・受取/配送に対応。`,
+      }),
+      policy: {
+        vi: 'Đổi trả trong 7 ngày nếu sản phẩm còn nguyên tem (mô phỏng demo).',
+        en: '7-day return if sealed and unused (demo policy).',
+        zh: '未拆封商品7天内可退换（演示规则）。',
+        ja: '未開封に限り7日以内返品可（デモ規定）。',
+      },
+      highlights: (_p, _c, idx) => [
+        { label: { vi: 'Biến thể SKU', en: 'SKU variants', zh: 'SKU规格', ja: 'SKU規格' }, value: { vi: `Gói 250g / 500g / Hộp quà #${(idx % 4) + 1}`, en: `250g / 500g / Gift box #${(idx % 4) + 1}`, zh: `250g / 500g / 礼盒 #${(idx % 4) + 1}`, ja: `250g / 500g / ギフト箱 #${(idx % 4) + 1}` } },
+        { label: { vi: 'Giao nhận', en: 'Fulfillment', zh: '履约方式', ja: '受取・配送' }, value: { vi: 'Nhận tại quầy, giao nội thành, ship tỉnh', en: 'Pickup, local delivery, shipping', zh: '门店自提、同城配送、快递', ja: '店舗受取・地域配送・宅配' } },
+      ],
+    },
+    package: {
+      amenities: ['Multi-provider bundle', 'Bundle savings', 'Safe partial cancellation'],
+      fulfillmentModes: ['multi_use_package', 'partial_cancellation'],
+      desc: (d) => ({
+        vi: `Gói combo du lịch tại ${d.name.vi} (dữ liệu mẫu) kết hợp nhiều dịch vụ con và hỗ trợ hủy từng phần an toàn không ảnh hưởng dịch vụ còn lại.`,
+        en: `Travel combo in ${d.name.en} (demo record) bundling multiple component services with safe partial cancellation support.`,
+        zh: `位于${d.name.zh}的旅行套餐（演示数据），组合多项子服务并支持安全部分取消。`,
+        ja: `${d.name.ja}の旅行パッケージ（デモデータ）。複数サービスを統合し安全な部分キャンセルに対応。`,
+      }),
+      policy: {
+        vi: 'Giá gói phân bổ theo từng dịch vụ thành phần; hủy riêng lẻ theo quy tắc từng mục.',
+        en: 'Pricing allocated per component service; partial cancellation applies per line.',
+        zh: '价格按子服务拆解分配；按单项规则处理部分取消。',
+        ja: '料金は構成サービスごとに配分。部分キャンセルは項目別に処理。',
+      },
+      highlights: () => [
+        { label: { vi: 'Thành phần gói', en: 'Included components', zh: '套餐构成', ja: '構成内容' }, value: { vi: 'Lưu trú + Trải nghiệm + Đưa đón', en: 'Stay + Experience + Transfer', zh: '住宿 + 体验 + 接送', ja: '宿泊＋体験＋送迎' } },
+        { label: { vi: 'Hủy từng phần', en: 'Partial cancel', zh: '部分取消', ja: '部分キャンセル' }, value: { vi: 'Không làm hỏng các dòng dịch vụ còn lại', en: 'Preserves unaffected sibling lines', zh: '不影响其他有效订单项', ja: '他サービスの有効状態を保持' } },
+      ],
+    },
+  };
+
   for (const spec of specs) {
+    const def = INDUSTRY_DEFAULTS[spec.industry];
     for (let i = 0; i < spec.count; i++) {
       const dest = destinations[(i * 7 + Math.floor(rng() * 11)) % destinations.length];
-      // Small deterministic jitter within ~0.04 deg (~4km) of destination center
-      const lat = Number((dest.lat + (rng() - 0.5) * 0.08).toFixed(6));
-      const lng = Number((dest.lng + (rng() - 0.5) * 0.08).toFixed(6));
+      // Deterministic realistic coordinate precision (90% listing-level jitter, 10% destination center)
+      const isDestCenterOnly = i % 10 === 9;
+      const lat = isDestCenterOnly
+        ? dest.lat
+        : Number((dest.lat + (rng() - 0.5) * 0.08).toFixed(6));
+      const lng = isDestCenterOnly
+        ? dest.lng
+        : Number((dest.lng + (rng() - 0.5) * 0.08).toFixed(6));
       const rawPrice = spec.minPrice + rng() * (spec.maxPrice - spec.minPrice);
       const priceVnd = Math.round(rawPrice / 1000) * 1000;
       const numStr = String(i + 1).padStart(3, '0');
+      const capacity = spec.industry === 'stay' ? 4 : spec.industry === 'workshop' ? 12 : 20;
+
+      // Deterministic diverse 3-image gallery using media pool offset
+      const primaryIdx = (i + dest.slug.length) % MEDIA_POOL.length;
+      const galleryImages = [
+        MEDIA_POOL[primaryIdx],
+        MEDIA_POOL[(primaryIdx + 1) % MEDIA_POOL.length],
+        MEDIA_POOL[(primaryIdx + 2) % MEDIA_POOL.length],
+      ];
+
+      // Deterministic state bucket across 100 slots per industry:
+      // 0..44 (45%): TRANSACTION_READY | 45..69 (25%): DISCOVERY_ONLY
+      // 70..87 (18%): PROFILE_INCOMPLETE | 88..94 (7%): TEMPORARILY_UNAVAILABLE | 95..99 (5%): SUSPENDED
+      const bucket = (i * 13 + spec.count) % 100;
+      const isIncomplete = bucket >= 70 && bucket < 88;
+      const isTempUnavailable = bucket >= 88 && bucket < 95;
+      const isSuspended = bucket >= 95;
+      const isDiscoveryOnlyFlag = bucket >= 45 && bucket < 70;
+
+      const street = STREET_NAMES[(i + dest.slug.length) % STREET_NAMES.length];
+      const streetNo = 10 + ((i * 7) % 190);
+      const address: LocalizedText = isIncomplete && i % 2 === 0
+        ? { vi: '', en: '', zh: '', ja: '' }
+        : {
+            vi: `${streetNo} ${street}, ${dest.name.vi} (Địa chỉ minh họa)`,
+            en: `${streetNo} ${street}, ${dest.name.en} (Demo address)`,
+            zh: `${dest.name.zh}${street}${streetNo}号（演示地址）`,
+            ja: `${dest.name.ja} ${street} ${streetNo}（デモ住所）`,
+          };
+
+      const supplierId = SUPPLIER_PREFIXES[(i + spec.count) % SUPPLIER_PREFIXES.length];
+      const stockCount =
+        spec.industry === 'local_retail'
+          ? isTempUnavailable
+            ? 0
+            : Math.floor(rng() * 45) + 1
+          : undefined;
+
       items.push({
         id: `eco-${spec.key}-${numStr}`,
         slug: `${spec.key}-${dest.slug}-${numStr}`,
         industry: spec.industry,
         destinationSlug: dest.slug,
-        supplierId: SUPPLIER_PREFIXES[(i + spec.count) % SUPPLIER_PREFIXES.length],
+        supplierId,
         title: buildLocalizedName(spec.prefixVi, spec.prefixEn, spec.prefixZh, spec.prefixJa, dest, i),
+        description: def.desc(dest),
+        address,
         categoryLabel: spec.categoryLabel,
         priceVnd,
         pricingUnit: spec.pricingUnit,
-        capacity: spec.industry === 'stay' ? 4 : spec.industry === 'workshop' ? 12 : 20,
-        openingHours: spec.openingHours,
+        capacity,
+        openingHours: isIncomplete && i % 2 === 1 ? '' : spec.openingHours,
         lat,
         lng,
-        image: MEDIA_POOL[(i + dest.slug.length) % MEDIA_POOL.length],
-        stockCount: spec.industry === 'local_retail' ? Math.floor(rng() * 45) + 1 : undefined,
+        coordinatePrecision: isDestCenterOnly ? 'destination_center' : 'listing_coordinates',
+        image: galleryImages[0],
+        galleryImages: isIncomplete && i % 3 === 0 ? [galleryImages[0]] : galleryImages,
+        amenities: def.amenities,
+        industryHighlights: def.highlights(priceVnd, capacity, i),
+        contactPhone: `+84-000-${String(1000 + (i % 8999))}`,
+        contactEmail: `${supplierId}.${spec.key}@example.invalid`,
+        variantCount: isIncomplete && i % 5 === 0 ? 0 : 2 + (i % 3),
+        hasResourceConfig: !isIncomplete || i % 2 === 0,
+        hasBookingPolicy: !(isIncomplete && i % 3 === 1),
+        bookingPolicySummary: def.policy,
+        fulfillmentModes: isIncomplete && i % 4 === 0 ? [] : def.fulfillmentModes,
+        hasLegalDisclosure: !(isIncomplete && i % 6 === 0),
+        hasContactChannel: true,
+        availabilityStatus: isSuspended
+          ? 'suspended'
+          : isTempUnavailable
+            ? 'temporarily_unavailable'
+            : 'available',
+        publicationStatus: isSuspended ? 'hidden' : 'published',
+        isDiscoveryOnlyFlag,
+        stockCount,
         isDemo: true,
         mediaDisclaimer: 'illustrative_demo_media',
       });

@@ -11,6 +11,7 @@ import {
   searchCanonicalCatalog,
 } from '@/services/canonicalCatalogService';
 import type { BusinessIndustryKey } from '@/config/businessRuleRegistry';
+import type { ListingEligibilityState } from '@/services/listingCompletenessEngine';
 import { NTripSmartMapCanvas } from '@/components/maps/NTripSmartMapCanvas';
 import { useI18n } from '@/hooks/useI18n';
 import { useCurrency } from '@/hooks/useCurrency';
@@ -61,6 +62,7 @@ export function UniversalSearchPage() {
   const [draftQuery, setDraftQuery] = useState(qParam);
   const [ecoPage, setEcoPage] = useState(1);
   const [showEcoMap, setShowEcoMap] = useState(false);
+  const [ecoStateFilter, setEcoStateFilter] = useState<ListingEligibilityState | ''>('');
 
   const ecoIndustryMap: Partial<Record<UniversalSearchCategory, BusinessIndustryKey>> = {
     stay: 'stay',
@@ -81,13 +83,14 @@ export function UniversalSearchPage() {
         query: qParam,
         industry: ecoIndustry,
         destinationSlug: cityParam || undefined,
+        listingState: ecoStateFilter || undefined,
         maxPriceVnd: maxPriceParam,
         sort: sortParam === 'price_asc' ? 'price_asc' : 'recommended',
         locale,
         page: ecoPage,
         pageSize: 12,
       }),
-    [qParam, ecoIndustry, cityParam, maxPriceParam, sortParam, locale, ecoPage]
+    [qParam, ecoIndustry, cityParam, ecoStateFilter, maxPriceParam, sortParam, locale, ecoPage]
   );
 
   const updateParams = (patch: Record<string, string | undefined>) => {
@@ -302,14 +305,32 @@ export function UniversalSearchPage() {
               Canonical index: {ecoSummary.destinations} destinations + {ecoSummary.catalogListings.toLocaleString()} catalog listings = {ecoSummary.totalRecords.toLocaleString()} total illustrative demo records.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowEcoMap((v) => !v)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-[#10233F] hover:border-[#0066FF]"
-          >
-            <MapIcon className="h-3.5 w-3.5 text-[#0066FF]" />
-            {showEcoMap ? 'Hide Map' : 'Map View'}
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={ecoStateFilter}
+              onChange={(e) => {
+                setEcoStateFilter(e.target.value as ListingEligibilityState | '');
+                setEcoPage(1);
+              }}
+              aria-label="Filter listing state"
+              className="h-9 rounded-xl border border-[#E2E8F0] bg-white px-2.5 text-xs"
+            >
+              <option value="">All listing states</option>
+              <option value="TRANSACTION_READY">Ready (Demo)</option>
+              <option value="DISCOVERY_ONLY">Discovery only</option>
+              <option value="PROFILE_INCOMPLETE">Incomplete profile</option>
+              <option value="TEMPORARILY_UNAVAILABLE">Temporarily unavailable</option>
+              <option value="SUSPENDED">Suspended</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => setShowEcoMap((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-[#10233F] hover:border-[#0066FF]"
+            >
+              <MapIcon className="h-3.5 w-3.5 text-[#0066FF]" />
+              {showEcoMap ? 'Hide Map' : 'Map View'}
+            </button>
+          </div>
         </div>
 
         {showEcoMap && (

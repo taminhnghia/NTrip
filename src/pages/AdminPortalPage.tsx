@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Activity, BarChart3, CheckCircle2, Download, RefreshCw, ShieldCheck, TriangleAlert, XCircle } from 'lucide-react';
+import { Activity, BarChart3, CheckCircle2, Database, Download, RefreshCw, ShieldCheck, TriangleAlert, XCircle } from 'lucide-react';
 import { APP_CONFIG } from '@/config/appConfig';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { useFlexibleStayStore } from '@/stores/useFlexibleStayStore';
@@ -18,9 +18,12 @@ import {
   type ReadinessStatus,
 } from '@/config/readinessMatrix';
 import { ENV_WIZARD_ENTRIES } from '@/config/envWizard';
-import { getCanonicalCatalogSummary } from '@/services/canonicalCatalogService';
+import {
+  getCanonicalCatalogSummary,
+  getCatalogCompletenessSummary,
+} from '@/services/canonicalCatalogService';
 
-type AdminTab = 'overview' | 'control_center' | 'bi';
+type AdminTab = 'overview' | 'catalog' | 'control_center' | 'bi';
 
 interface ControlCenterIntegration {
   key: string;
@@ -221,6 +224,7 @@ export function AdminPortalPage() {
 
   const readinessSummary = useMemo(() => summarizeReadinessMatrix(PRODUCTION_READINESS_MATRIX), []);
   const catalogSummary = useMemo(() => getCanonicalCatalogSummary(), []);
+  const completenessSummary = useMemo(() => getCatalogCompletenessSummary(), []);
 
   const readinessStatusStyle = (status: ReadinessStatus) => {
     if (status === 'PASS') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
@@ -256,6 +260,7 @@ export function AdminPortalPage() {
       <div className="flex flex-wrap gap-2 border-b border-[#E2E8F0] pb-3">
         {[
           { id: 'overview' as const, label: 'Financial Ledger & Ops', icon: ShieldCheck },
+          { id: 'catalog' as const, label: 'Catalog Completeness', icon: Database },
           { id: 'control_center' as const, label: 'Production Control Center', icon: Activity },
           { id: 'bi' as const, label: 'Executive BI', icon: BarChart3 },
         ].map(({ id, label, icon: Icon }) => (
@@ -272,6 +277,68 @@ export function AdminPortalPage() {
           </button>
         ))}
       </div>
+
+      {activeTab === 'catalog' && (
+        <div data-testid="admin-catalog-completeness" className="space-y-6">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+            {[
+              { label: 'Total Listings', value: completenessSummary.totalListings, tone: 'text-[#10233F]' },
+              { label: 'Transaction Ready (Demo)', value: completenessSummary.byState.TRANSACTION_READY, tone: 'text-emerald-700' },
+              { label: 'Discovery Only', value: completenessSummary.byState.DISCOVERY_ONLY, tone: 'text-sky-700' },
+              { label: 'Profile Incomplete', value: completenessSummary.byState.PROFILE_INCOMPLETE, tone: 'text-amber-700' },
+              { label: 'Temp Unavailable', value: completenessSummary.byState.TEMPORARILY_UNAVAILABLE, tone: 'text-orange-700' },
+              { label: 'Suspended', value: completenessSummary.byState.SUSPENDED, tone: 'text-rose-700' },
+            ].map((card) => (
+              <div key={card.label} className="rounded-2xl border border-[#E2E8F0] bg-white p-4">
+                <div className="text-[11px] font-medium text-[#64748B]">{card.label}</div>
+                <div className={`text-2xl font-bold tabular-nums mt-1 ${card.tone}`}>
+                  {card.value.toLocaleString()}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-950 flex flex-wrap items-center justify-between gap-2">
+            <span>
+              <strong>Verification separation:</strong> {completenessSummary.byVerification.synthetic_demo.toLocaleString()} synthetic demo listings ·{' '}
+              {completenessSummary.byVerification.verified_partner} verified real partners ·{' '}
+              <strong>{completenessSummary.liveCheckoutCount} live-checkout eligible</strong> (strictly disabled in PUBLIC_DEMO).
+            </span>
+            <span className="font-semibold tabular-nums">Avg score: {completenessSummary.avgCompletenessScore}%</span>
+          </div>
+
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead className="bg-[#F8FAFC] border-b border-[#E2E8F0] text-[#475569]">
+                <tr>
+                  <th className="px-4 py-3 font-semibold">Industry</th>
+                  <th className="px-3 py-3 font-semibold text-right">Total</th>
+                  <th className="px-3 py-3 font-semibold text-right text-emerald-700">Ready (Demo)</th>
+                  <th className="px-3 py-3 font-semibold text-right text-sky-700">Discovery</th>
+                  <th className="px-3 py-3 font-semibold text-right text-amber-700">Incomplete</th>
+                  <th className="px-3 py-3 font-semibold text-right text-orange-700">Unavailable</th>
+                  <th className="px-3 py-3 font-semibold text-right text-rose-700">Suspended</th>
+                  <th className="px-4 py-3 font-semibold text-right">Avg %</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#F1F5F9]">
+                {completenessSummary.byIndustry.map((row) => (
+                  <tr key={row.industry} className="hover:bg-[#F8FAFC]">
+                    <td className="px-4 py-2.5 font-semibold text-[#10233F] capitalize">{row.industry.replace('_', ' ')}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums font-semibold">{row.total}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-emerald-700">{row.transactionReady}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-sky-700">{row.discoveryOnly}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-amber-700">{row.profileIncomplete}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-orange-700">{row.temporarilyUnavailable}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums text-rose-700">{row.suspended}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums font-semibold">{row.avgCompletenessScore}%</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {activeTab === 'control_center' && (
         <div className="space-y-6">

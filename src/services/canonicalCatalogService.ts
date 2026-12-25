@@ -24,6 +24,14 @@ import { DEMO_VEHICLES } from '@/data/vehiclesData';
 import { DEMO_WORKSHOPS } from '@/data/localV2Data';
 import { PROPERTIES } from '@/data/propertiesSeed';
 import type { BusinessIndustryKey } from '@/config/businessRuleRegistry';
+import {
+  evaluateListingCompleteness,
+  summarizeCatalogCompleteness,
+  type CatalogCompletenessSummary,
+  type ListingCompletenessResult,
+  type ListingEligibilityState,
+} from '@/services/listingCompletenessEngine';
+import { normalizeVi } from '@/services/globalSearchV2';
 import type { Locale } from '@/types';
 
 export interface CanonicalCatalogSummary {
@@ -54,6 +62,7 @@ export interface CanonicalCatalogSearchParams {
   query?: string;
   industry?: BusinessIndustryKey;
   destinationSlug?: string;
+  listingState?: ListingEligibilityState;
   maxPriceVnd?: number;
   minPriceVnd?: number;
   sort?: 'recommended' | 'price_asc' | 'price_desc';
@@ -66,7 +75,9 @@ export interface ResolvedCatalogItem extends EcosystemCatalogRecord {
   detailRoute: string;
   storefrontRoute: string;
   isCuratedExact: boolean;
+  /** True ONLY when completeness engine approves simulated demo checkout (NEVER live money in PUBLIC_DEMO). */
   isCheckoutPermitted: boolean;
+  completeness: ListingCompletenessResult;
   commerceMode:
     | 'free_reservation'
     | 'deposit_booking'
@@ -203,23 +214,59 @@ export function getCanonicalCatalogSummary(): CanonicalCatalogSummary {
 }
 
 let cachedResolvedItems: ResolvedCatalogItem[] | null = null;
+let cachedCompletenessSummary: CatalogCompletenessSummary | null = null;
 
 function getResolvedItems(): ResolvedCatalogItem[] {
   if (cachedResolvedItems) return cachedResolvedItems;
   const ds = generateEcosystemDataset();
   cachedResolvedItems = ds.items.map((it) => {
     const isCuratedExact = hasExactCuratedRecord(it);
+    const completeness = evaluateListingCompleteness({
+      id: it.id,
+      slug: it.slug,
+      industry: it.industry,
+      supplierId: it.supplierId,
+      destinationSlug: it.destinationSlug,
+      titleVi: it.title.vi,
+      titleEn: it.title.en,
+      lat: it.lat,
+      lng: it.lng,
+      addressVi: it.address.vi,
+      openingHours: it.openingHours,
+      image: it.image,
+      galleryImages: it.galleryImages,
+      priceVnd: it.priceVnd,
+      capacity: it.capacity,
+      stockCount: it.stockCount,
+      variantCount: it.variantCount,
+      hasResourceConfig: it.hasResourceConfig,
+      hasBookingPolicy: it.hasBookingPolicy,
+      fulfillmentModes: it.fulfillmentModes,
+      hasLegalDisclosure: it.hasLegalDisclosure,
+      hasContactChannel: it.hasContactChannel,
+      availabilityStatus: it.availabilityStatus,
+      publicationStatus: it.publicationStatus,
+      isDiscoveryOnlyFlag: it.isDiscoveryOnlyFlag,
+      isDemo: it.isDemo,
+    });
     return {
       ...it,
       detailRoute: resolveCatalogDetailRoute(it),
       storefrontRoute: defaultDetailRouteForIndustry(it.industry, it.slug),
       isCuratedExact,
-      isCheckoutPermitted: isCuratedExact,
+      isCheckoutPermitted: completeness.isSimulatedCheckoutPermitted,
+      completeness,
       commerceMode: defaultCommerceModeForIndustry(it.industry),
       dataSource: 'canonical_ecosystem_demo',
     };
   });
   return cachedResolvedItems;
+}
+
+export function getCatalogCompletenessSummary(): CatalogCompletenessSummary {
+  if (cachedCompletenessSummary) return cachedCompletenessSummary;
+  cachedCompletenessSummary = summarizeCatalogCompleteness(getResolvedItems());
+  return cachedCompletenessSummary;
 }
 
 export function getCanonicalDestinations(): EcosystemDestinationRecord[] {
@@ -231,7 +278,7 @@ export function findCanonicalItemBySlug(slug: string | null | undefined): Resolv
   return getResolvedItems().find((it) => it.slug === slug);
 }
 
-/** Indexed, paginated search over all 2,400 canonical ecosystem catalog listings */
+/** Indexed, paginated, Vietnamese accent-insensitive search over all 2,400 canonical catalog listings */
 export function searchCanonicalCatalog(params: CanonicalCatalogSearchParams): {
   items: ResolvedCatalogItem[];
   total: number;
@@ -240,17 +287,21 @@ export function searchCanonicalCatalog(params: CanonicalCatalogSearchParams): {
   totalPages: number;
 } {
   const loc = params.locale ?? 'vi';
-  const q = (params.query ?? '').trim().toLowerCase();
+  const rawQ = (params.query ?? '').trim();
+  const nq = normalizeVi(rawQ);
   const minPrice = params.minPriceVnd ?? 0;
   const maxPrice = params.maxPriceVnd ?? Number.POSITIVE_INFINITY;
 
   const filtered = getResolvedItems().filter((it) => {
     if (params.industry && it.industry !== params.industry) return false;
     if (params.destinationSlug && it.destinationSlug !== params.destinationSlug) return false;
+    if (params.listingState && it.completeness.listingState !== params.listingState) return false;
     if (it.priceVnd < minPrice || it.priceVnd > maxPrice) return false;
-    if (q) {
-      const hay = `${it.title[loc]} ${it.title.en} ${it.title.vi} ${it.destinationSlug} ${it.categoryLabel} ${it.slug}`.toLowerCase();
-      if (!hay.includes(q)) return false;
+    if (nq) {
+      const hay = normalizeVi(
+        `${it.title[loc]} ${it.title.en} ${it.title.vi} ${it.destinationSlug} ${it.categoryLabel} ${it.slug}`
+      );
+      if (!hay.includes(nq)) return false;
     }
     return true;
   });

@@ -8,6 +8,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { ECOSYSTEM_TARGET_COUNTS, generateEcosystemDataset } from '../src/data/ecosystemGeneratorV62';
 import { validateLatLng } from '../src/services/geocodingAdapter';
+import { evaluateListingCompleteness } from '../src/services/listingCompletenessEngine';
 
 function fail(msg: string): never {
   console.error(`[check:data] FAIL: ${msg}`);
@@ -68,8 +69,19 @@ for (const it of ds.items) {
   if (!Number.isInteger(it.capacity) || it.capacity < 1) {
     fail(`Item ${it.id} has invalid capacity: ${it.capacity}`);
   }
-  if (!scheduleRegex.test(it.openingHours)) {
+  if (it.openingHours !== '' && !scheduleRegex.test(it.openingHours)) {
     fail(`Item ${it.id} has invalid openingHours: ${it.openingHours}`);
+  }
+  if (
+    it.openingHours === '' &&
+    evaluateListingCompleteness({
+      ...it,
+      titleVi: it.title.vi,
+      titleEn: it.title.en,
+      addressVi: it.address?.vi,
+    }).listingState === 'TRANSACTION_READY'
+  ) {
+    fail(`Item ${it.id} has empty openingHours yet evaluated as TRANSACTION_READY`);
   }
   if (!it.title.vi || !it.title.en || !it.title.zh || !it.title.ja) {
     fail(`Item ${it.id} missing 4-locale title`);

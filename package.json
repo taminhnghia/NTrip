@@ -1,7 +1,7 @@
 {
   "name": "ntrip",
   "private": true,
-  "version": "6.4.0",
+  "version": "6.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
@@ -10,7 +10,7 @@
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit",
     "test:unit": "tsx src/tests/bookingIntegrity.test.ts && tsx src/tests/reelsV13.test.ts && tsx src/tests/marketplace.test.ts && tsx src/tests/flexibleStay.test.ts && tsx src/tests/phase04c.test.ts",
-    "test:integration": "tsx src/tests/ntripV2.test.ts && tsx src/tests/ntripV21.test.ts && tsx src/tests/ntripV25.test.ts && tsx src/tests/ntripV30.test.ts && tsx src/tests/ntripV35.test.ts && tsx src/tests/ntripV40.test.ts && tsx src/tests/ntripV45.test.ts && tsx src/tests/ntripV50.test.ts && tsx src/tests/ntripV51.test.ts && tsx src/tests/ntripV52.test.ts && tsx src/tests/ntripV53.test.ts && tsx src/tests/ntripV531.test.ts && tsx src/tests/ntripV532.test.ts && tsx src/tests/ntripV54.test.ts && tsx src/tests/ntripV55.test.ts && tsx src/tests/ntripV56.test.ts && tsx src/tests/ntripV60.test.ts && tsx src/tests/ntripV60Hardening.test.ts && tsx src/tests/ntripV601.test.ts && tsx src/tests/ntripV610.test.ts && tsx src/tests/ntripV620.test.ts && tsx src/tests/ntripV630.test.ts && tsx src/tests/ntripV640.test.ts",
+    "test:integration": "tsx src/tests/ntripV2.test.ts && tsx src/tests/ntripV21.test.ts && tsx src/tests/ntripV25.test.ts && tsx src/tests/ntripV30.test.ts && tsx src/tests/ntripV35.test.ts && tsx src/tests/ntripV40.test.ts && tsx src/tests/ntripV45.test.ts && tsx src/tests/ntripV50.test.ts && tsx src/tests/ntripV51.test.ts && tsx src/tests/ntripV52.test.ts && tsx src/tests/ntripV53.test.ts && tsx src/tests/ntripV531.test.ts && tsx src/tests/ntripV532.test.ts && tsx src/tests/ntripV54.test.ts && tsx src/tests/ntripV55.test.ts && tsx src/tests/ntripV56.test.ts && tsx src/tests/ntripV60.test.ts && tsx src/tests/ntripV60Hardening.test.ts && tsx src/tests/ntripV601.test.ts && tsx src/tests/ntripV610.test.ts && tsx src/tests/ntripV620.test.ts && tsx src/tests/ntripV630.test.ts && tsx src/tests/ntripV640.test.ts && tsx src/tests/ntripV650.test.ts",
     "test": "npm run test:unit && npm run test:integration",
     "test:run": "npm run test:unit && npm run test:integration",
     "test:booking": "tsx src/tests/bookingIntegrity.test.ts && tsx src/tests/flexibleStay.test.ts && tsx src/tests/phase04c.test.ts",
@@ -37,6 +37,7 @@
     "test:v620": "tsx src/tests/ntripV620.test.ts",
     "test:v630": "tsx src/tests/ntripV630.test.ts",
     "test:v640": "tsx src/tests/ntripV640.test.ts",
+    "test:v650": "tsx src/tests/ntripV650.test.ts",
     "test:smoke": "PW_SUITE=smoke playwright test --project=smoke",
     "test:e2e": "PW_SUITE=desktop playwright test --project=desktop",
     "test:mobile": "PW_SUITE=mobile playwright test --project=mobile",

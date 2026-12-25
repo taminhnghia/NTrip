@@ -22,9 +22,9 @@ export interface ReadinessMatrixItem {
 export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
   {
     gate: 'Gate 01',
-    area: 'Codebase Audit, Canonical Identity & Ecosystem Acceptance (V6.4.0)',
+    area: 'Codebase Audit, Listing Completeness & Rich Storefronts (V6.5.0)',
     status: 'PASS',
-    evidence: 'SMP51–60 completed: smoke test networkidle timeout eliminated, zero ?ecoRef= substitution (dedicated /catalog/:industry/:slug identity route with discovery-only checkout guard), honest same-destination vs other-destination recommendation scopes, full ?dest= propagation, deterministic map readiness attributes, and 30-point V6.4.0 acceptance suite.',
+    evidence: 'SMP61–70 completed: 5-state Listing Completeness & Transaction Eligibility engine (synthetic_demo strictly separated from verified_partner; 0 live-checkout eligible demo records), rich 4-locale industry storefronts on /catalog/:industry/:slug, Vietnamese accent-insensitive search, Admin Catalog Completeness Dashboard, and V6.5.0 acceptance suite.',
     blockerForCommercial: false,
   },
   {
@@ -36,7 +36,7 @@ export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
   },
   {
     gate: 'Gate 02',
-    area: 'Remote V6.4.0 Push & Vercel Deploy',
+    area: 'Remote V6.5.0 Push & Vercel Deploy',
     status: 'BLOCKED',
     evidence: 'No .git remote or Vercel CLI token in this container; remote deploy & build-meta.json verification must run after push.',
     blockerForCommercial: true,
@@ -115,7 +115,7 @@ export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
     gate: 'Gate 13',
     area: 'Automated Unit & Integration Suites',
     status: 'PASS',
-    evidence: 'All 28 unit/integration suites pass with exit code 0 (incl. 25-journey V6.3.0 and 30-point SMP51–60 V6.4.0 acceptance), plus 4-locale i18n parity and check:data master data quality checks.',
+    evidence: 'All 29 unit/integration suites pass with exit code 0 (incl. 25-journey V6.3.0, 30-point V6.4.0, and V6.5.0 SMP61–70 commercial pilot readiness suites), plus 4-locale i18n parity and check:data master data quality checks.',
     blockerForCommercial: false,
   },
   {

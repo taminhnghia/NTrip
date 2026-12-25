@@ -133,7 +133,8 @@ check('V640-07', 'Non-exact catalog listings route strictly to /catalog/:industr
   for (const it of sample) {
     if (!hasExactCuratedRecord(it)) {
       assert.equal(it.detailRoute, `/catalog/${it.industry}/${encodeURIComponent(it.slug)}`);
-      assert.equal(it.isCheckoutPermitted, false, 'Discovery-only generated entity must block checkout');
+      assert.equal(it.isCheckoutPermitted, it.completeness.isSimulatedCheckoutPermitted);
+      assert.equal(it.completeness.isLiveCheckoutPermitted, false, 'Synthetic demo entity must never allow live checkout');
     }
   }
 });
@@ -158,7 +159,8 @@ check('V640-09', 'App.tsx mounts /catalog/:industry/:slug and VenueDetailPage re
   assert.ok(app.includes('path="catalog/:industry/:slug"'));
   assert.ok(local.includes('<Navigate to={lp(ecoRefItem.detailRoute)} replace />'));
   assert.equal(local.includes('eco-ref-banner'), false);
-  assert.ok(detail.includes('data-checkout-permitted="false"'));
+  assert.ok(detail.includes('data-live-checkout-permitted="false"'));
+  assert.ok(detail.includes('data-checkout-permitted={'));
   assert.ok(detail.includes('EntityNotFound'));
 });
 

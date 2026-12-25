@@ -1,14 +1,19 @@
-import { Link, useParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import { addDays, format } from 'date-fns';
 import {
   AlertTriangle,
   ArrowLeft,
   Building2,
+  CheckCircle2,
   Clock,
   ExternalLink,
   Info,
+  Mail,
   MapPin,
+  Phone,
   ShieldAlert,
-  Tag,
+  ShoppingCart,
   Users,
 } from 'lucide-react';
 import { findCanonicalItemBySlug } from '@/services/canonicalCatalogService';
@@ -21,8 +26,14 @@ import { EntityNotFound } from '@/components/common/EntityStates';
 import { MediaGalleryLightbox } from '@/components/marketplace/MediaGalleryLightbox';
 import { useI18n } from '@/hooks/useI18n';
 import { useCurrency } from '@/hooks/useCurrency';
+import { useMarketplaceStore } from '@/stores/useMarketplaceStore';
+import { useNTripStore } from '@/stores/useNTripStore';
 import type { BusinessIndustryKey } from '@/config/businessRuleRegistry';
 import type { InterlinkModuleKey } from '@/services/interlinkService';
+import type { ListingEligibilityState } from '@/services/listingCompletenessEngine';
+import type { Locale, MarketplaceServiceType } from '@/types';
+
+const DEFAULT_BOOK_DATE = format(addDays(new Date(), 3), 'yyyy-MM-dd');
 
 const INDUSTRY_TO_LIST_ROUTE: Record<BusinessIndustryKey, string> = {
   coffee: '/coffee',
@@ -50,31 +61,264 @@ const INDUSTRY_TO_INTERLINK_MODULE: Record<BusinessIndustryKey, InterlinkModuleK
   package: 'package',
 };
 
+const INDUSTRY_TO_CART_SERVICE_TYPE: Record<BusinessIndustryKey, MarketplaceServiceType> = {
+  coffee: 'COFFEE_VOUCHER',
+  restaurant: 'RESTAURANT',
+  wellness: 'WELLNESS',
+  stay: 'ACCOMMODATION',
+  tour: 'TOUR',
+  mobility: 'MOTORBIKE_RENTAL',
+  workshop: 'LOCAL_EXPERIENCE',
+  ticket: 'ATTRACTION_TICKET',
+  local_retail: 'LOCAL_PRODUCT',
+  package: 'PACKAGE',
+};
+
+const COPY: Record<
+  Locale,
+  {
+    notFoundTitle: string;
+    notFoundDesc: string;
+    backCatalog: string;
+    searchAll: string;
+    mediaNote: string;
+    highlightsTitle: string;
+    amenitiesTitle: string;
+    policyTitle: string;
+    contactTitle: string;
+    completenessTitle: string;
+    missingPrefix: string;
+    mapListingCoords: string;
+    mapDestCenter: string;
+    directions: string;
+    hoursLabel: string;
+    capacityLabel: string;
+    addressLabel: string;
+    addressMissing: string;
+    hoursMissing: string;
+    syntheticBadge: string;
+    simulatedAddCart: string;
+    simulatedBuyNow: string;
+    checkoutBlockedBtn: string;
+    checkoutReadyNote: string;
+    checkoutBlockedTitle: string;
+    browseOthers: string;
+    openMap: string;
+    qtyLabel: string;
+    dateLabel: string;
+    addedMsg: string;
+    demoNotice: string;
+    states: Record<ListingEligibilityState, { label: string; desc: string }>;
+  }
+> = {
+  vi: {
+    notFoundTitle: 'Không tìm thấy bản ghi danh mục',
+    notFoundDesc: 'Mục này không tồn tại hoặc không khớp phân hệ. NTrip không thay thế bằng một đơn vị cung cấp khác.',
+    backCatalog: 'Quay lại danh mục',
+    searchAll: 'Tìm kiếm toàn hệ sinh thái',
+    mediaNote: 'Hình ảnh minh họa dùng cho môi trường demo (synthetic demo provider).',
+    highlightsTitle: 'Thông tin & cấu hình chuyên ngành',
+    amenitiesTitle: 'Tiện ích & hình thức phục vụ',
+    policyTitle: 'Chính sách đặt dịch vụ & hoàn hủy',
+    contactTitle: 'Liên hệ chi nhánh (mô phỏng)',
+    completenessTitle: 'Mức độ hoàn thiện hồ sơ',
+    missingPrefix: 'Thiếu trường bắt buộc:',
+    mapListingCoords: 'Tọa độ cấp bản ghi (demo)',
+    mapDestCenter: 'Tâm điểm đến (chưa có tọa độ chính xác)',
+    directions: 'Chỉ đường',
+    hoursLabel: 'Giờ hoạt động',
+    capacityLabel: 'Sức chứa / tồn kho',
+    addressLabel: 'Địa chỉ',
+    addressMissing: 'Chưa cập nhật địa chỉ',
+    hoursMissing: 'Chưa cập nhật giờ mở cửa',
+    syntheticBadge: 'Nhà cung cấp mẫu · Chưa xác minh thực tế',
+    simulatedAddCart: 'Thêm vào giỏ hàng (Demo)',
+    simulatedBuyNow: 'Đặt thử ngay (Mô phỏng)',
+    checkoutBlockedBtn: 'Thanh toán tạm khóa',
+    checkoutReadyNote: 'Hồ sơ demo đầy đủ — cho phép đặt thử mô phỏng (không thu tiền thật).',
+    checkoutBlockedTitle: 'Không mở đặt dịch vụ trực tuyến',
+    browseOthers: 'Xem dịch vụ cùng phân hệ tại',
+    openMap: 'Mở bản đồ khu vực',
+    qtyLabel: 'Số lượng',
+    dateLabel: 'Ngày sử dụng',
+    addedMsg: 'Đã thêm vào giỏ hàng mô phỏng',
+    demoNotice: 'Chế độ PUBLIC_DEMO / COMMERCIAL_DISABLED — không phát sinh giao dịch thật.',
+    states: {
+      TRANSACTION_READY: { label: 'Sẵn sàng đặt thử (Demo)', desc: 'Hồ sơ demo đủ 16 tiêu chí bắt buộc.' },
+      DISCOVERY_ONLY: { label: 'Chỉ khám phá', desc: 'Hiển thị thông tin tham khảo, chưa mở đặt chỗ trực tuyến.' },
+      PROFILE_INCOMPLETE: { label: 'Hồ sơ chưa đầy đủ', desc: 'Thiếu dữ liệu vận hành nên tạm khóa đặt dịch vụ.' },
+      TEMPORARILY_UNAVAILABLE: { label: 'Tạm ngưng phục vụ', desc: 'Hết hàng hoặc tạm đóng cửa bảo trì.' },
+      SUSPENDED: { label: 'Đang tạm khóa', desc: 'Mục này đang bị ẩn hoặc chờ kiểm duyệt lại.' },
+    },
+  },
+  en: {
+    notFoundTitle: 'Catalog record not found',
+    notFoundDesc: 'This listing does not exist or does not match the requested industry. NTrip never substitutes another provider.',
+    backCatalog: 'Back to catalog',
+    searchAll: 'Search full ecosystem',
+    mediaNote: 'Illustrative demo media for a synthetic provider record.',
+    highlightsTitle: 'Industry storefront details',
+    amenitiesTitle: 'Amenities & fulfillment options',
+    policyTitle: 'Booking & cancellation policy',
+    contactTitle: 'Branch contact (simulated)',
+    completenessTitle: 'Listing completeness',
+    missingPrefix: 'Missing fields:',
+    mapListingCoords: 'Listing-level coordinates (demo)',
+    mapDestCenter: 'Destination center (exact pin pending)',
+    directions: 'Directions',
+    hoursLabel: 'Opening hours',
+    capacityLabel: 'Capacity / stock',
+    addressLabel: 'Address',
+    addressMissing: 'Address pending',
+    hoursMissing: 'Opening hours pending',
+    syntheticBadge: 'Synthetic demo provider · Not a verified real business',
+    simulatedAddCart: 'Add to cart (Demo)',
+    simulatedBuyNow: 'Try simulated booking',
+    checkoutBlockedBtn: 'Checkout locked',
+    checkoutReadyNote: 'Complete demo listing — simulated checkout enabled (no real money charged).',
+    checkoutBlockedTitle: 'Online booking unavailable',
+    browseOthers: 'Explore more in',
+    openMap: 'Open area map',
+    qtyLabel: 'Quantity',
+    dateLabel: 'Service date',
+    addedMsg: 'Added to simulated cart',
+    demoNotice: 'Mode PUBLIC_DEMO / COMMERCIAL_DISABLED — no real transactions occur.',
+    states: {
+      TRANSACTION_READY: { label: 'Ready (Demo)', desc: 'All 16 completeness checks passed for demo simulation.' },
+      DISCOVERY_ONLY: { label: 'Discovery only', desc: 'Reference listing without online booking enabled.' },
+      PROFILE_INCOMPLETE: { label: 'Incomplete profile', desc: 'Missing required operational data; booking locked.' },
+      TEMPORARILY_UNAVAILABLE: { label: 'Temporarily unavailable', desc: 'Out of stock or paused for maintenance.' },
+      SUSPENDED: { label: 'Suspended', desc: 'Hidden pending moderation review.' },
+    },
+  },
+  zh: {
+    notFoundTitle: '未找到目录记录',
+    notFoundDesc: '该记录不存在或与行业分类不匹配。NTrip 不会自动替换为其他商家。',
+    backCatalog: '返回目录',
+    searchAll: '搜索全生态',
+    mediaNote: '演示环境示意图片（合成演示商家）。',
+    highlightsTitle: '行业详情与配置',
+    amenitiesTitle: '设施与履约方式',
+    policyTitle: '预订与取消政策',
+    contactTitle: '门店联系（模拟）',
+    completenessTitle: '资料完整度',
+    missingPrefix: '缺少字段：',
+    mapListingCoords: '房源/门店级坐标（演示）',
+    mapDestCenter: '目的地中心点（待补充精确坐标）',
+    directions: '导航',
+    hoursLabel: '营业时间',
+    capacityLabel: '容量 / 库存',
+    addressLabel: '地址',
+    addressMissing: '地址待补充',
+    hoursMissing: '营业时间待补充',
+    syntheticBadge: '合成演示商家 · 非实名认证实体店',
+    simulatedAddCart: '加入购物车（演示）',
+    simulatedBuyNow: '立即模拟预订',
+    checkoutBlockedBtn: '暂停下单',
+    checkoutReadyNote: '演示资料已完整 — 可进行模拟下单（不扣真实资金）。',
+    checkoutBlockedTitle: '暂不开放线上预订',
+    browseOthers: '查看更多同区域服务：',
+    openMap: '打开区域地图',
+    qtyLabel: '数量',
+    dateLabel: '使用日期',
+    addedMsg: '已加入模拟购物车',
+    demoNotice: 'PUBLIC_DEMO / COMMERCIAL_DISABLED 模式 — 无真实交易。',
+    states: {
+      TRANSACTION_READY: { label: '可模拟下单（演示）', desc: '已通过全部16项完整度校验。' },
+      DISCOVERY_ONLY: { label: '仅浏览', desc: '仅作参考展示，暂未开放预订。' },
+      PROFILE_INCOMPLETE: { label: '资料不完整', desc: '缺少关键运营信息，已锁定下单。' },
+      TEMPORARILY_UNAVAILABLE: { label: '暂不可用', desc: '缺货或临时维护中。' },
+      SUSPENDED: { label: '已暂停', desc: '正在审核中或已下架。' },
+    },
+  },
+  ja: {
+    notFoundTitle: 'カタログ記録が見つかりません',
+    notFoundDesc: '該当する商品・サービスが存在しません。NTrip は別の事業者に自動置換しません。',
+    backCatalog: 'カタログに戻る',
+    searchAll: '全体を検索',
+    mediaNote: 'デモ環境用のイメージ画像（合成デモ事業者）。',
+    highlightsTitle: '業種別の詳細・設定',
+    amenitiesTitle: '設備・提供方式',
+    policyTitle: '予約・キャンセル規定',
+    contactTitle: '店舗連絡先（デモ）',
+    completenessTitle: '情報充実度',
+    missingPrefix: '未入力項目:',
+    mapListingCoords: '施設単位の座標（デモ）',
+    mapDestCenter: 'エリア中心座標（詳細位置は未設定）',
+    directions: '経路案内',
+    hoursLabel: '営業時間',
+    capacityLabel: '定員 / 在庫',
+    addressLabel: '住所',
+    addressMissing: '住所未設定',
+    hoursMissing: '営業時間未設定',
+    syntheticBadge: 'デモ用事業者 · 実在確認済みではありません',
+    simulatedAddCart: 'カートに追加（デモ）',
+    simulatedBuyNow: 'デモ予約へ進む',
+    checkoutBlockedBtn: '予約ロック中',
+    checkoutReadyNote: 'デモ必須項目が揃っています（実際の決済は発生しません）。',
+    checkoutBlockedTitle: 'オンライン予約は利用不可',
+    browseOthers: '同エリアの他サービス:',
+    openMap: 'エリア地図を開く',
+    qtyLabel: '数量',
+    dateLabel: '利用日',
+    addedMsg: 'デモカートに追加しました',
+    demoNotice: 'PUBLIC_DEMO / COMMERCIAL_DISABLED — 実取引は発生しません。',
+    states: {
+      TRANSACTION_READY: { label: 'デモ予約可能', desc: '16項目の完全性チェックを通過。' },
+      DISCOVERY_ONLY: { label: '閲覧のみ', desc: '参考情報のみ掲載。予約は未対応。' },
+      PROFILE_INCOMPLETE: { label: '情報未完了', desc: '必須情報が不足しているためロック中。' },
+      TEMPORARILY_UNAVAILABLE: { label: '一時停止中', desc: '在庫切れまたはメンテナンス中。' },
+      SUSPENDED: { label: '停止中', desc: '審査中または非公開状態。' },
+    },
+  },
+};
+
+function stateBadgeStyle(state: ListingEligibilityState): string {
+  switch (state) {
+    case 'TRANSACTION_READY':
+      return 'border-emerald-200 bg-emerald-50 text-emerald-800';
+    case 'DISCOVERY_ONLY':
+      return 'border-sky-200 bg-sky-50 text-sky-800';
+    case 'PROFILE_INCOMPLETE':
+      return 'border-amber-200 bg-amber-50 text-amber-900';
+    case 'TEMPORARILY_UNAVAILABLE':
+      return 'border-orange-200 bg-orange-50 text-orange-900';
+    case 'SUSPENDED':
+      return 'border-rose-200 bg-rose-50 text-rose-800';
+  }
+}
+
 /**
- * NTrip V6.4.0 Identity-Preserving Canonical Catalog Detail Page
- * Renders the EXACT canonical catalog entity (title, ID, provider ID, branch,
- * coordinates, pricing, commerce mode) without substituting an unrelated curated venue.
- * Transactional checkout is strictly disabled for discovery-only generated demo entities.
+ * NTrip V6.5.0 Rich Identity-Preserving Canonical Storefront Page (SMP62/63)
+ * Renders the EXACT canonical catalog entity using structured industry details,
+ * diverse gallery media, completeness status, honest coordinate precision,
+ * and simulated-only checkout strictly gated by ListingCompletenessEngine.
  */
 export function CatalogItemDetailPage() {
   const { industry = '', slug = '' } = useParams<{ industry: string; slug: string }>();
   const { locale, lp } = useI18n();
   const { format: fmt } = useCurrency();
+  const navigate = useNavigate();
+  const addToCart = useMarketplaceStore((s) => s.addToCart);
+  const showToast = useNTripStore((s) => s.showToast);
 
+  const [qty, setQty] = useState(1);
+  const [date, setDate] = useState(DEFAULT_BOOK_DATE);
+
+  const copy = COPY[locale] ?? COPY.en;
   const item = findCanonicalItemBySlug(slug);
 
   if (!item || (industry && item.industry !== industry)) {
-    const fallbackList =
-      INDUSTRY_TO_LIST_ROUTE[industry as BusinessIndustryKey] ?? '/search';
+    const fallbackList = INDUSTRY_TO_LIST_ROUTE[industry as BusinessIndustryKey] ?? '/search';
     return (
       <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-10">
         <EntityNotFound
-          title="Không tìm thấy bản ghi danh mục"
-          description="Mã định danh sản phẩm/dịch vụ không tồn tại hoặc không khớp phân hệ. NTrip không tự động thay thế bằng một đơn vị cung cấp khác."
+          title={copy.notFoundTitle}
+          description={copy.notFoundDesc}
           primaryTo={lp(fallbackList)}
-          primaryLabel="Quay lại danh mục"
+          primaryLabel={copy.backCatalog}
           secondaryTo={lp('/search')}
-          secondaryLabel="Tìm kiếm toàn hệ sinh thái"
+          secondaryLabel={copy.searchAll}
         />
       </div>
     );
@@ -84,7 +328,48 @@ export function CatalogItemDetailPage() {
   const partner = getPartnerById(item.supplierId);
   const listRoute = `${INDUSTRY_TO_LIST_ROUTE[item.industry]}?dest=${encodeURIComponent(item.destinationSlug)}`;
   const directionsUrl = buildExternalDirectionsUrl(item.lat, item.lng, item.title[locale]);
-  const branchCode = `${item.supplierId}::${item.destinationSlug}`;
+  const { completeness } = item;
+  const stateCopy = copy.states[completeness.listingState];
+  const canSimulateCheckout = completeness.isSimulatedCheckoutPermitted;
+  const maxQty =
+    typeof item.stockCount === 'number' && item.stockCount > 0 ? Math.min(20, item.stockCount) : 10;
+  const safeQty = Math.min(Math.max(1, qty), maxQty);
+  const subtotalVnd = item.priceVnd * safeQty;
+
+  const handleSimulatedAdd = (goCheckout: boolean) => {
+    if (!canSimulateCheckout) return;
+    addToCart({
+      serviceType: INDUSTRY_TO_CART_SERVICE_TYPE[item.industry],
+      serviceId: item.id,
+      serviceSlug: item.slug,
+      title: item.title[locale],
+      subtitle: `${item.categoryLabel.replace(/_/g, ' ')} · ${dest?.name[locale] ?? item.destinationSlug}`,
+      image: item.image,
+      destinationSlug: item.destinationSlug,
+      supplierId: item.supplierId,
+      supplierName: partner?.name ?? 'NTrip Synthetic Demo Provider',
+      date,
+      quantity: safeQty,
+      travellers: safeQty,
+      unitPriceVnd: item.priceVnd,
+      baseSubtotalVnd: subtotalVnd,
+      serviceFeeVnd: 0,
+      depositRequiredVnd: 0,
+      payableNowVnd: subtotalVnd,
+      payableLaterVnd: 0,
+      totalPriceVnd: subtotalVnd,
+      confirmationMode: 'INSTANT',
+      cancellationPolicy: 'free_24h',
+      metadata: {
+        source: 'canonical_catalog_demo',
+        simulatedOnly: true,
+        listingState: completeness.listingState,
+        providerVerificationStatus: completeness.providerVerificationStatus,
+      },
+    });
+    showToast(`${copy.addedMsg}: ${item.title[locale]}`);
+    if (goCheckout) navigate(lp('/service-checkout'));
+  };
 
   return (
     <div
@@ -93,7 +378,10 @@ export function CatalogItemDetailPage() {
       data-entity-slug={item.slug}
       data-entity-industry={item.industry}
       data-provider-id={item.supplierId}
-      data-checkout-permitted="false"
+      data-listing-state={completeness.listingState}
+      data-completeness-score={completeness.completenessScore}
+      data-checkout-permitted={canSimulateCheckout ? 'simulated' : 'false'}
+      data-live-checkout-permitted="false"
       className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8 space-y-6"
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -104,23 +392,25 @@ export function CatalogItemDetailPage() {
           <ArrowLeft className="h-4 w-4" />
           {dest ? `${dest.name[locale]} · ` : ''}{item.industry.replace('_', ' ')}
         </Link>
-        <span className="inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-900">
-          <Info className="h-3.5 w-3.5 shrink-0" />
-          Discovery-only demo record · Checkout disabled
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold ${stateBadgeStyle(completeness.listingState)}`}
+          >
+            {canSimulateCheckout ? <CheckCircle2 className="h-3.5 w-3.5 shrink-0" /> : <Info className="h-3.5 w-3.5 shrink-0" />}
+            {stateCopy.label}
+          </span>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-7 space-y-5">
-          <MediaGalleryLightbox images={[item.image]} alt={item.title[locale]} />
+          <MediaGalleryLightbox images={item.galleryImages} alt={item.title[locale]} />
 
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-[#0F766E] uppercase">
               <span>{item.industry.replace('_', ' ')}</span>
               <span>·</span>
-              <span>{item.categoryLabel.replace(/_/g, ' ')}</span>
-              <span>·</span>
-              <span className="font-mono text-[#64748B]">{item.id}</span>
+              <span>{dest?.name[locale] ?? item.destinationSlug}</span>
             </div>
             <h1
               data-testid="canonical-entity-title"
@@ -128,78 +418,111 @@ export function CatalogItemDetailPage() {
             >
               {item.title[locale]}
             </h1>
-            <p className="text-xs text-[#64748B]">
-              Hình ảnh minh họa dùng cho môi trường demo (illustrative demo media). Dữ liệu hiển thị đúng định danh bản ghi gốc, không thay thế bằng một nhà cung cấp khác.
+            <p className="text-sm text-[#475569] leading-relaxed">{item.description[locale]}</p>
+            <p className="text-[11px] text-[#64748B]">
+              {copy.mediaNote} · {copy.syntheticBadge}
             </p>
           </div>
 
-          {/* Exact Canonical Identity & Coordinates Grid */}
+          {/* Industry Storefront Highlights */}
           <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
-            <h2 className="text-sm font-bold text-[#10233F]">
-              Định danh & thông tin chi nhánh (Canonical Record Identity)
-            </h2>
+            <h2 className="text-sm font-bold text-[#10233F]">{copy.highlightsTitle}</h2>
             <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              {item.industryHighlights.map((hl, idx) => (
+                <div key={idx} className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
+                  <dt className="text-[#64748B] font-medium">{hl.label[locale]}</dt>
+                  <dd className="font-semibold text-[#10233F] mt-1">{hl.value[locale]}</dd>
+                </div>
+              ))}
               <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
                 <dt className="text-[#64748B] flex items-center gap-1">
-                  <Tag className="h-3.5 w-3.5 text-[#0066FF]" /> Slug định danh
+                  <Clock className="h-3.5 w-3.5 text-[#0066FF]" /> {copy.hoursLabel}
                 </dt>
-                <dd className="font-mono font-semibold text-[#10233F] mt-1 break-all">
-                  {item.slug}
+                <dd className="font-semibold text-[#10233F] mt-1 tabular-nums">
+                  {item.openingHours || copy.hoursMissing}
                 </dd>
               </div>
               <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
                 <dt className="text-[#64748B] flex items-center gap-1">
-                  <Building2 className="h-3.5 w-3.5 text-[#0F766E]" /> Nhà cung cấp & chi nhánh
-                </dt>
-                <dd className="font-semibold text-[#10233F] mt-1">
-                  {partner ? (
-                    <Link to={lp(`/partners/${partner.slug}`)} className="text-[#0066FF] hover:underline">
-                      {partner.name}
-                    </Link>
-                  ) : (
-                    <span className="font-mono">{item.supplierId}</span>
-                  )}
-                  <span className="block font-mono text-[10px] text-[#64748B] mt-0.5">
-                    branch: {branchCode}
-                  </span>
-                </dd>
-              </div>
-              <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
-                <dt className="text-[#64748B] flex items-center gap-1">
-                  <Clock className="h-3.5 w-3.5 text-[#0066FF]" /> Giờ hoạt động tham khảo
-                </dt>
-                <dd className="font-semibold text-[#10233F] mt-1 tabular-nums">{item.openingHours}</dd>
-              </div>
-              <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
-                <dt className="text-[#64748B] flex items-center gap-1">
-                  <Users className="h-3.5 w-3.5 text-[#0F766E]" /> Sức chứa / tồn kho demo
+                  <Users className="h-3.5 w-3.5 text-[#0F766E]" /> {copy.capacityLabel}
                 </dt>
                 <dd className="font-semibold text-[#10233F] mt-1 tabular-nums">
                   {typeof item.stockCount === 'number'
-                    ? `${item.stockCount} sản phẩm (demo stock)`
-                    : `${item.capacity} khách`}
+                    ? `${item.stockCount} SKU`
+                    : `${item.capacity} guests`}
                 </dd>
               </div>
             </dl>
           </div>
 
-          {/* Exact Location Map */}
+          {/* Amenities & Fulfillment */}
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
+            <h2 className="text-sm font-bold text-[#10233F]">{copy.amenitiesTitle}</h2>
+            <div className="flex flex-wrap gap-2">
+              {item.amenities.map((am) => (
+                <span key={am} className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-xs text-[#334155]">
+                  {am}
+                </span>
+              ))}
+              {item.fulfillmentModes.map((fm) => (
+                <span key={fm} className="rounded-lg border border-[#CCFBF1] bg-[#F0FDFA] px-2.5 py-1 text-xs font-medium text-[#0F766E]">
+                  {fm.replace(/_/g, ' ')}
+                </span>
+              ))}
+            </div>
+          </div>
+
+          {/* Policy & Contact */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 space-y-1.5 text-xs">
+              <div className="font-bold text-[#10233F]">{copy.policyTitle}</div>
+              <p className="text-[#475569] leading-relaxed">{item.bookingPolicySummary[locale]}</p>
+            </div>
+            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 space-y-1.5 text-xs">
+              <div className="font-bold text-[#10233F] flex items-center gap-1.5">
+                <Building2 className="h-3.5 w-3.5 text-[#0F766E]" />
+                {copy.contactTitle}
+              </div>
+              {partner ? (
+                <Link to={lp(`/partners/${partner.slug}`)} className="font-semibold text-[#0066FF] hover:underline block">
+                  {partner.name}
+                </Link>
+              ) : (
+                <div className="text-[#475569]">Demo Partner</div>
+              )}
+              <div className="text-[#475569] flex items-center gap-1.5">
+                <Phone className="h-3 w-3 text-[#64748B]" /> {item.contactPhone}
+              </div>
+              <div className="text-[#475569] flex items-center gap-1.5 truncate">
+                <Mail className="h-3 w-3 text-[#64748B]" /> {item.contactEmail}
+              </div>
+            </div>
+          </div>
+
+          {/* Location Map with Honest Coordinate Precision */}
           <div className="rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden">
             <div className="px-5 py-3 border-b border-[#E2E8F0] flex flex-wrap items-center justify-between gap-2 text-xs">
-              <div className="flex items-center gap-1.5 font-semibold text-[#10233F]">
-                <MapPin className="h-4 w-4 text-[#0066FF]" />
-                <span>
-                  {dest?.name[locale] ?? item.destinationSlug} ({item.lat.toFixed(5)}, {item.lng.toFixed(5)})
+              <div className="flex items-center gap-1.5 font-semibold text-[#10233F] min-w-0">
+                <MapPin className="h-4 w-4 text-[#0066FF] shrink-0" />
+                <span className="truncate">
+                  {item.address[locale] || copy.addressMissing}
                 </span>
               </div>
-              <a
-                href={directionsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1 font-semibold text-[#0066FF] hover:underline"
-              >
-                Chỉ đường <ExternalLink className="h-3 w-3" />
-              </a>
+              <div className="flex items-center gap-3 shrink-0">
+                <span className="text-[11px] text-[#64748B]">
+                  {item.coordinatePrecision === 'listing_coordinates'
+                    ? copy.mapListingCoords
+                    : copy.mapDestCenter}
+                </span>
+                <a
+                  href={directionsUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold text-[#0066FF] hover:underline"
+                >
+                  {copy.directions} <ExternalLink className="h-3 w-3" />
+                </a>
+              </div>
             </div>
             <NTripSmartMapCanvas
               markers={[
@@ -213,7 +536,7 @@ export function CatalogItemDetailPage() {
                 },
               ]}
               center={{ lat: item.lat, lng: item.lng }}
-              zoom={13}
+              zoom={item.coordinatePrecision === 'listing_coordinates' ? 13 : 11}
               selectedId={item.id}
               heightClassName="h-[280px]"
               showStyleSwitcher={false}
@@ -222,11 +545,11 @@ export function CatalogItemDetailPage() {
           </div>
         </div>
 
-        {/* Right rail: Reference Pricing & Honest Discovery-Only Checkout Block */}
+        {/* Right rail: Completeness + Simulated Booking or Honest Block */}
         <aside className="lg:col-span-5 rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-4">
           <div className="space-y-1">
             <div className="text-xs font-semibold text-[#64748B] uppercase">
-              Giá tham khảo ({item.commerceMode.replace(/_/g, ' ')})
+              {item.commerceMode.replace(/_/g, ' ')}
             </div>
             <div className="text-2xl font-bold text-[#10233F] tabular-nums">
               {fmt(item.priceVnd)}{' '}
@@ -236,48 +559,117 @@ export function CatalogItemDetailPage() {
             </div>
           </div>
 
-          <div
-            data-testid="discovery-only-checkout-block"
-            className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-2 text-xs text-amber-950"
-          >
-            <div className="flex items-start gap-2 font-bold">
-              <ShieldAlert className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
-              <span>Chế độ khám phá — Không mở thanh toán trực tuyến</span>
+          {/* Listing Completeness Bar */}
+          <div className="rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] p-3 space-y-2 text-xs">
+            <div className="flex items-center justify-between font-semibold text-[#10233F]">
+              <span>{copy.completenessTitle}</span>
+              <span className="tabular-nums">{completeness.completenessScore}%</span>
             </div>
-            <p className="text-amber-900/90 leading-relaxed">
-              Bản ghi này thuộc bộ dữ liệu danh mục hệ sinh thái (2.400 mục minh họa) chưa gắn tồn kho/giá theo thời gian thực hoặc hợp đồng đối tác thương mại. Hệ thống chủ động khóa thanh toán để tránh thu tiền hoặc tạo đơn trên dữ liệu chưa xác thực.
-            </p>
+            <div className="h-2 rounded-full bg-[#E2E8F0] overflow-hidden">
+              <div
+                className={`h-full transition-all ${canSimulateCheckout ? 'bg-emerald-500' : 'bg-amber-500'}`}
+                style={{ width: `${completeness.completenessScore}%` }}
+              />
+            </div>
+            <div className="text-[11px] text-[#64748B]">{stateCopy.desc}</div>
+            {completeness.missingFields.length > 0 && (
+              <div className="text-[11px] text-amber-800">
+                <strong>{copy.missingPrefix}</strong>{' '}
+                {completeness.missingFields.map((f) => f.replace(/([A-Z])/g, ' $1').toLowerCase()).join(', ')}
+              </div>
+            )}
           </div>
 
-          <button
-            type="button"
-            disabled
-            aria-disabled="true"
-            className="w-full h-11 rounded-xl bg-[#E2E8F0] text-[#64748B] text-sm font-semibold cursor-not-allowed"
-          >
-            Thanh toán tạm khóa (Discovery-only)
-          </button>
+          {canSimulateCheckout ? (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <label className="space-y-1">
+                  <span className="text-[#64748B] font-medium">{copy.dateLabel}</span>
+                  <input
+                    type="date"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className="w-full h-10 rounded-xl border border-[#E2E8F0] px-2.5 tabular-nums"
+                  />
+                </label>
+                <label className="space-y-1">
+                  <span className="text-[#64748B] font-medium">{copy.qtyLabel}</span>
+                  <input
+                    type="number"
+                    min={1}
+                    max={maxQty}
+                    value={safeQty}
+                    onChange={(e) => setQty(Math.max(1, Number(e.target.value) || 1))}
+                    className="w-full h-10 rounded-xl border border-[#E2E8F0] px-2.5 tabular-nums"
+                  />
+                </label>
+              </div>
+              <div className="flex items-center justify-between text-sm font-bold text-[#10233F] pt-2 border-t border-[#F1F5F9]">
+                <span>Total (Demo)</span>
+                <span className="tabular-nums">{fmt(subtotalVnd)}</span>
+              </div>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  data-testid="canonical-add-cart-btn"
+                  onClick={() => handleSimulatedAdd(false)}
+                  className="flex-1 h-11 rounded-xl border border-[#10233F] text-[#10233F] hover:bg-[#F8FAFC] text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                >
+                  <ShoppingCart className="h-3.5 w-3.5" />
+                  {copy.simulatedAddCart}
+                </button>
+                <button
+                  type="button"
+                  data-testid="canonical-book-demo-btn"
+                  onClick={() => handleSimulatedAdd(true)}
+                  className="flex-1 h-11 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white text-xs font-semibold"
+                >
+                  {copy.simulatedBuyNow}
+                </button>
+              </div>
+              <p className="text-[11px] text-emerald-700">{copy.checkoutReadyNote}</p>
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div
+                data-testid="discovery-only-checkout-block"
+                className="rounded-xl border border-amber-200 bg-amber-50 p-4 space-y-1.5 text-xs text-amber-950"
+              >
+                <div className="flex items-start gap-2 font-bold">
+                  <ShieldAlert className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
+                  <span>{copy.checkoutBlockedTitle} — {stateCopy.label}</span>
+                </div>
+                <p className="text-amber-900/90 leading-relaxed">{stateCopy.desc}</p>
+              </div>
+              <button
+                type="button"
+                disabled
+                aria-disabled="true"
+                className="w-full h-11 rounded-xl bg-[#E2E8F0] text-[#64748B] text-sm font-semibold cursor-not-allowed"
+              >
+                {copy.checkoutBlockedBtn}
+              </button>
+            </div>
+          )}
 
           <div className="pt-2 border-t border-[#F1F5F9] space-y-2">
             <Link
               to={lp(listRoute)}
-              className="w-full h-10 rounded-xl border border-[#10233F] text-[#10233F] hover:bg-[#F8FAFC] text-xs font-semibold flex items-center justify-center gap-1.5"
+              className="w-full h-10 rounded-xl border border-[#E2E8F0] text-[#172B4D] hover:border-[#0066FF] text-xs font-semibold flex items-center justify-center"
             >
-              Xem các dịch vụ có thể đặt thử tại {dest?.name[locale] ?? item.destinationSlug}
+              {copy.browseOthers} {dest?.name[locale] ?? item.destinationSlug}
             </Link>
             <Link
               to={lp(`/search?dest=${encodeURIComponent(item.destinationSlug)}`)}
-              className="w-full h-10 rounded-xl border border-[#E2E8F0] text-[#475569] hover:border-[#0066FF] hover:text-[#0066FF] text-xs font-semibold flex items-center justify-center gap-1.5"
+              className="w-full h-10 rounded-xl border border-[#E2E8F0] text-[#475569] hover:border-[#0066FF] hover:text-[#0066FF] text-xs font-semibold flex items-center justify-center"
             >
-              Mở bản đồ khu vực {dest?.name[locale] ?? item.destinationSlug}
+              {copy.openMap}
             </Link>
           </div>
 
           <div className="flex items-start gap-2 text-[11px] text-[#64748B] pt-1">
             <AlertTriangle className="h-3.5 w-3.5 shrink-0 mt-0.5 text-[#94A3B8]" />
-            <span>
-              Chế độ: <strong>PUBLIC_DEMO / COMMERCIAL_DISABLED</strong>. Không có giao dịch tiền thật.
-            </span>
+            <span>{copy.demoNotice}</span>
           </div>
         </aside>
       </div>
