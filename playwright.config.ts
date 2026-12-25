@@ -45,6 +45,11 @@ export default defineConfig({
       use: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 } },
     },
     {
+      name: 'map',
+      testMatch: /ntrip-map-acceptance\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 800 } },
+    },
+    {
       name: 'legacy',
       // Explicitly classified legacy specs (excluded from default CI gate to avoid duplicate execution)
       testMatch: /ntrip-v(25|45|50|51|52)\..*\.spec\.ts/,

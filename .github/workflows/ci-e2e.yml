@@ -207,6 +207,106 @@ jobs:
             test-results/mobile/
           retention-days: 14
 
+  browser_map:
+    name: Browser Map Acceptance
+    needs: static_and_unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-public-demo
+          path: dist/
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run deterministic map acceptance suite (mandatory)
+        id: det_map
+        env:
+          BASE_URL: ${{ github.event.inputs.base_url }}
+        run: |
+          set -euo pipefail
+          if [ -n "${BASE_URL}" ]; then
+            BASE_URL="${BASE_URL}" npm run test:map:deterministic
+          else
+            npx vite preview --port 3000 --host 127.0.0.1 --strictPort &
+            PREVIEW_PID=$!
+            cleanup() { kill "${PREVIEW_PID}" 2>/dev/null || true; wait "${PREVIEW_PID}" 2>/dev/null || true; }
+            trap cleanup EXIT INT TERM
+            for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000 >/dev/null 2>&1 && break; sleep 1; done
+            curl -fsS http://127.0.0.1:3000 >/dev/null
+            BASE_URL="http://127.0.0.1:3000" npm run test:map:deterministic
+          fi
+      - name: Record deterministic map status summary
+        if: always()
+        run: |
+          echo "### Browser Map Acceptance (Deterministic)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Deterministic Map Suite: \`${{ steps.det_map.outcome }}\`" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload deterministic map acceptance reports, screenshots, diagnostics & traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-map
+          path: |
+            playwright-report/map/
+            test-results/map/
+          retention-days: 14
+
+  browser_map_live:
+    name: Browser Map Live Provider Check (OpenFreeMap / OSM)
+    needs: static_and_unit
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-public-demo
+          path: dist/
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Run live-provider map verification
+        id: live_map
+        env:
+          BASE_URL: ${{ github.event.inputs.base_url }}
+        run: |
+          set -euo pipefail
+          if [ -n "${BASE_URL}" ]; then
+            BASE_URL="${BASE_URL}" npm run test:map:live
+          else
+            npx vite preview --port 3000 --host 127.0.0.1 --strictPort &
+            PREVIEW_PID=$!
+            cleanup() { kill "${PREVIEW_PID}" 2>/dev/null || true; wait "${PREVIEW_PID}" 2>/dev/null || true; }
+            trap cleanup EXIT INT TERM
+            for i in $(seq 1 30); do curl -fsS http://127.0.0.1:3000 >/dev/null 2>&1 && break; sleep 1; done
+            curl -fsS http://127.0.0.1:3000 >/dev/null
+            BASE_URL="http://127.0.0.1:3000" npm run test:map:live
+          fi
+      - name: Record live map provider summary
+        if: always()
+        run: |
+          echo "### Browser Map Live Provider Check" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Live Provider Map Check: \`${{ steps.live_map.outcome }}\` (external OpenFreeMap/OSM availability reported separately)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload live map screenshots, diagnostics & traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-map-live
+          path: |
+            playwright-report/map-live/
+            test-results/map-live/
+          retention-days: 14
+
   deployment_verification:
     name: Deployment Metadata Check (Vercel PUBLIC_DEMO)
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
@@ -257,7 +357,7 @@ jobs:
   release_gate:
     name: Aggregate Release Gate
     if: always()
-    needs: [static_and_unit, browser_smoke, browser_desktop, browser_mobile, deployment_verification]
+    needs: [static_and_unit, browser_smoke, browser_desktop, browser_mobile, browser_map, browser_map_live, deployment_verification]
     runs-on: ubuntu-latest
     steps:
       - name: Evaluate aggregate job results
@@ -269,11 +369,14 @@ jobs:
           echo "- browser_smoke: \`${{ needs.browser_smoke.result }}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- browser_desktop: \`${{ needs.browser_desktop.result }}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- browser_mobile: \`${{ needs.browser_mobile.result }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- browser_map (deterministic): \`${{ needs.browser_map.result }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- browser_map_live (external providers): \`${{ needs.browser_map_live.result }}\` (reported separately)" >> "$GITHUB_STEP_SUMMARY"
           echo "- deployment_verification: \`${{ needs.deployment_verification.result }}\`" >> "$GITHUB_STEP_SUMMARY"
           if [ "${{ needs.static_and_unit.result }}" != "success" ] || \
              [ "${{ needs.browser_smoke.result }}" != "success" ] || \
              [ "${{ needs.browser_desktop.result }}" != "success" ] || \
-             [ "${{ needs.browser_mobile.result }}" != "success" ]; then
+             [ "${{ needs.browser_mobile.result }}" != "success" ] || \
+             [ "${{ needs.browser_map.result }}" != "success" ]; then
             echo "Release gate FAILED because one or more mandatory jobs did not succeed." >&2
             exit 1
           fi

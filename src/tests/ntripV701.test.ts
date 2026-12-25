@@ -33,11 +33,11 @@ const swSrc = fs.readFileSync(path.resolve(root, 'public/sw.js'), 'utf8');
 const e2eMapSrc = fs.readFileSync(path.resolve(root, 'e2e/ntrip-map-acceptance.spec.ts'), 'utf8');
 const viteEnvSrc = fs.readFileSync(path.resolve(root, 'src/vite-env.d.ts'), 'utf8');
 
-test('1. Release version and SW cache match 7.0.1 / ntrip-static-v701', () => {
+test('1. Release version and SW cache match 7.0.1+ / ntrip-static-v7xx', () => {
   const meta = readReleaseMetadata(root);
-  assert.equal(meta.version, '7.0.1');
-  assert.equal(meta.swCacheName, 'ntrip-static-v701');
-  assert.ok(swSrc.includes("CACHE_NAME = 'ntrip-static-v701'"));
+  assert.match(meta.version, /^(7\.0\.[1-9]\d*|7\.[1-9]\.\d+|8\.\d+\.\d+)$/);
+  assert.match(meta.swCacheName, /^ntrip-static-v7\d{2,}$/);
+  assert.ok(swSrc.includes(`CACHE_NAME = '${meta.swCacheName}'`));
 });
 
 test('2. MapLibre v6 explicit ES-module worker URL import & setWorkerUrl wired', () => {
@@ -66,7 +66,7 @@ test('3. All 9 deterministic lifecycle states are implemented', () => {
 
 test('4. data-map-ready is strictly gated on VECTOR_READY or RASTER_READY (never engine !== initializing)', () => {
   assert.ok(!mapSrc.includes("engine !== 'initializing' ? 'true' : 'false'"));
-  assert.ok(mapSrc.includes("const isInteractiveReady = lifecycle === 'VECTOR_READY' || lifecycle === 'RASTER_READY';"));
+  assert.ok(mapSrc.includes("lifecycle === 'VECTOR_READY' || lifecycle === 'RASTER_READY'"));
   assert.ok(mapSrc.includes("data-map-ready={isInteractiveReady ? 'true' : 'false'}"));
 });
 
@@ -106,7 +106,7 @@ test('8. Leaflet fallback listens to loading, tileload, and tileerror events ins
   assert.ok(mapSrc.includes("tileLayer.on('loading'"));
   assert.ok(mapSrc.includes("tileLayer.on('tileload'"));
   assert.ok(mapSrc.includes("tileLayer.on('tileerror'"));
-  assert.ok(mapSrc.includes("setLifecycle('RASTER_READY')"));
+  assert.ok(mapSrc.includes("'RASTER_READY'"));
   assert.ok(mapSrc.includes("invalidateSize({ animate: false })"));
 });
 

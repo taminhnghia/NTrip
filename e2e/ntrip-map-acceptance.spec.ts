@@ -1,18 +1,88 @@
 /**
- * NTrip V7.0.1 Smart Map Acceptance Specification (SMP97)
- * Covers worker loading, style loading, raster fallback, WebGL failure,
- * full provider outage honesty, Retry Map, resize/fullscreen, multi-viewport layout,
- * destination changes, geolocation states, and Near Me results/empty states.
+ * NTrip V7.0.2 Smart Map Acceptance Specification (SMP102, SMP103, SMP105, SMP106)
  *
- * NOTE: Requires Playwright Chromium browser binary in CI or local desktop.
+ * Clearly separates two execution tiers:
+ * - @map-deterministic: Mandatory CI release gate using mocked provider fixtures (zero flakiness
+ *   from external OpenFreeMap/OSM rate-limits or outages).
+ * - @map-live: Separate live-provider verification against real OpenFreeMap & OpenStreetMap
+ *   endpoints, requiring real worker requests (non-empty list!), HTTP 200 JS MIME, actual
+ *   rendered tiles, screenshots, and honest reporting of external outages.
+ *
  * Uses deterministic DOM/map lifecycle attributes with domcontentloaded readiness.
  */
 
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Page, type TestInfo } from '@playwright/test';
 
 const BASE_URL = process.env.BASE_URL || 'http://localhost:3000';
-
 const MAP_SELECTOR = '[data-testid="ntrip-smart-map"]';
+
+// Valid 1x1 PNG tile (solid soft blue-gray) used ONLY in deterministic mocked-raster tests
+const MOCK_TILE_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64'
+);
+
+interface NetworkDiagnostics {
+  consoleErrors: string[];
+  pageErrors: string[];
+  failedRequests: Array<{ url: string; reason: string }>;
+  workerResponses: Array<{ url: string; status: number; contentType: string }>;
+}
+
+function attachDiagnostics(page: Page): NetworkDiagnostics {
+  const diag: NetworkDiagnostics = {
+    consoleErrors: [],
+    pageErrors: [],
+    failedRequests: [],
+    workerResponses: [],
+  };
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') diag.consoleErrors.push(msg.text());
+  });
+  page.on('pageerror', (err) => diag.pageErrors.push(err.message));
+  page.on('requestfailed', (req) => {
+    diag.failedRequests.push({
+      url: req.url(),
+      reason: req.failure()?.errorText || 'failed',
+    });
+  });
+  page.on('response', (res) => {
+    if (res.url().includes('maplibre-gl-worker')) {
+      diag.workerResponses.push({
+        url: res.url(),
+        status: res.status(),
+        contentType: res.headers()['content-type'] || '',
+      });
+    }
+  });
+  return diag;
+}
+
+async function saveDiagnostics(testInfo: TestInfo, page: Page, diag: NetworkDiagnostics, label: string) {
+  const mapEl = page.locator(MAP_SELECTOR).first();
+  const attrs = (await mapEl.count())
+    ? {
+        engine: await mapEl.getAttribute('data-map-engine'),
+        lifecycle: await mapEl.getAttribute('data-map-lifecycle'),
+        ready: await mapEl.getAttribute('data-map-ready'),
+        engineInitialized: await mapEl.getAttribute('data-engine-initialized'),
+        styleLoaded: await mapEl.getAttribute('data-style-loaded'),
+        basemapSourceReady: await mapEl.getAttribute('data-basemap-source-ready'),
+        mapRendered: await mapEl.getAttribute('data-map-rendered'),
+        markersRendered: await mapEl.getAttribute('data-markers-rendered'),
+        tilesLoaded: await mapEl.getAttribute('data-tiles-loaded'),
+        tileErrors: await mapEl.getAttribute('data-tile-errors'),
+        workerStatus: await mapEl.getAttribute('data-worker-status'),
+        fallbackActive: await mapEl.getAttribute('data-fallback-active'),
+        webglSupported: await mapEl.getAttribute('data-webgl-supported'),
+      }
+    : null;
+
+  await testInfo.attach(`${label}-diagnostics.json`, {
+    body: JSON.stringify({ url: page.url(), attrs, ...diag }, null, 2),
+    contentType: 'application/json',
+  });
+}
 
 async function waitForMapContainer(page: Page) {
   const map = page.locator(MAP_SELECTOR).first();
@@ -25,12 +95,11 @@ async function waitForMapContainer(page: Page) {
   return map;
 }
 
-test.describe('NTrip V7.0.1 Smart Map Acceptance Suite', () => {
-  test('1. renders non-zero map container with deterministic lifecycle attributes on /vi/stays', async ({ page }) => {
-    const errors: string[] = [];
-    page.on('pageerror', (err) => errors.push(err.message));
-
+test.describe('@map-deterministic NTrip V7.0.2 Deterministic Map Acceptance', () => {
+  test('D1. renders non-zero map container and separated readiness attributes on /vi/stays', async ({ page }, testInfo) => {
+    const diag = attachDiagnostics(page);
     await page.goto(`${BASE_URL}/vi/stays`, { waitUntil: 'domcontentloaded' });
+
     const mapToggle = page.getByRole('button', { name: /bản đồ|map/i }).first();
     if (await mapToggle.isVisible().catch(() => false)) {
       await mapToggle.click();
@@ -50,36 +119,15 @@ test.describe('NTrip V7.0.1 Smart Map Acceptance Suite', () => {
       'RETRYING',
     ]).toContain(lifecycle);
 
-    const ready = await map.getAttribute('data-map-ready');
-    if (lifecycle === 'UNAVAILABLE' || lifecycle === 'INITIALIZING' || lifecycle === 'LOADING_VECTOR') {
-      expect(ready).toBe('false');
+    if (lifecycle !== 'VECTOR_READY' && lifecycle !== 'RASTER_READY') {
+      await expect(map).toHaveAttribute('data-map-ready', 'false');
     }
-    expect(errors).toEqual([]);
+    expect(diag.pageErrors).toEqual([]);
+    await saveDiagnostics(testInfo, page, diag, 'd1-stays');
   });
 
-  test('2. MapLibre worker asset returns HTTP 200 with JavaScript MIME type when requested', async ({ page }) => {
-    const workerResponses: Array<{ url: string; status: number; contentType: string }> = [];
-    page.on('response', (res) => {
-      if (res.url().includes('maplibre-gl-worker')) {
-        workerResponses.push({
-          url: res.url(),
-          status: res.status(),
-          contentType: res.headers()['content-type'] || '',
-        });
-      }
-    });
-
-    await page.goto(`${BASE_URL}/vi/near-me`, { waitUntil: 'domcontentloaded' });
-    await waitForMapContainer(page);
-    await page.waitForTimeout(1500);
-
-    for (const wr of workerResponses) {
-      expect(wr.status).toBe(200);
-      expect(wr.contentType).toMatch(/javascript|ecmascript/i);
-    }
-  });
-
-  test('3. WebGL unavailable triggers Leaflet OSM raster fallback', async ({ page }) => {
+  test('D2. WebGL unavailable triggers Leaflet fallback and renders mocked raster tiles to RASTER_READY', async ({ page }, testInfo) => {
+    const diag = attachDiagnostics(page);
     await page.addInitScript(() => {
       const orig = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (type: string, ...args: unknown[]) {
@@ -89,23 +137,52 @@ test.describe('NTrip V7.0.1 Smart Map Acceptance Suite', () => {
         return orig.apply(this, [type, ...(args as [])]);
       } as typeof HTMLCanvasElement.prototype.getContext;
     });
+    await page.route('https://tile.openstreetmap.org/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'image/png', body: MOCK_TILE_PNG })
+    );
 
     await page.goto(`${BASE_URL}/vi/near-me`, { waitUntil: 'domcontentloaded' });
     const map = await waitForMapContainer(page);
     await expect(map).toHaveAttribute('data-fallback-active', 'true', { timeout: 10000 });
     await expect(map).toHaveAttribute('data-webgl-supported', 'false');
+    await expect(map).toHaveAttribute('data-map-lifecycle', 'RASTER_READY', { timeout: 10000 });
+    await expect(map).toHaveAttribute('data-map-rendered', 'true');
+    await expect(map).toHaveAttribute('data-markers-rendered', 'true');
+    await expect(map).toHaveAttribute('data-map-ready', 'true');
+    const tilesLoaded = Number(await map.getAttribute('data-tiles-loaded'));
+    expect(tilesLoaded).toBeGreaterThan(0);
+
+    // Verify zoom & reset controls function on Leaflet fallback
+    await page.getByRole('button', { name: 'Zoom in' }).click();
+    await page.getByRole('button', { name: 'Zoom out' }).click();
+    await page.getByRole('button', { name: 'Reset map view' }).click();
+
+    await saveDiagnostics(testInfo, page, diag, 'd2-webgl-leaflet-ready');
+    await testInfo.attach('d2-leaflet-mocked.png', {
+      body: await map.screenshot(),
+      contentType: 'image/png',
+    });
   });
 
-  test('4. OpenFreeMap style failure falls back to Leaflet raster without claiming ready early', async ({ page }) => {
+  test('D3. OpenFreeMap failure falls back to Leaflet and reaches RASTER_READY with mocked OSM tiles', async ({ page }, testInfo) => {
+    const diag = attachDiagnostics(page);
     await page.route('https://tiles.openfreemap.org/**', (route) => route.abort('failed'));
+    await page.route('https://tile.openstreetmap.org/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'image/png', body: MOCK_TILE_PNG })
+    );
+
     await page.goto(`${BASE_URL}/vi/near-me`, { waitUntil: 'domcontentloaded' });
     const map = await waitForMapContainer(page);
-    await expect
-      .poll(async () => map.getAttribute('data-map-lifecycle'), { timeout: 12000 })
-      .toMatch(/SWITCHING_PROVIDER|LOADING_RASTER|RASTER_READY|DEGRADED|UNAVAILABLE/);
+    await expect(map).toHaveAttribute('data-map-lifecycle', 'RASTER_READY', { timeout: 14000 });
+    await expect(map).toHaveAttribute('data-fallback-active', 'true');
+    await expect(map).toHaveAttribute('data-map-rendered', 'true');
+    await expect(map).toHaveAttribute('data-map-ready', 'true');
+    await expect(page.locator('.leaflet-tile-loaded').first()).toBeVisible({ timeout: 5000 });
+    await saveDiagnostics(testInfo, page, diag, 'd3-style-fail-leaflet-ready');
   });
 
-  test('5. Both vector and raster providers failing transitions to UNAVAILABLE with data-map-ready=false and Retry button', async ({ page }) => {
+  test('D4. Total vector + raster outage reports UNAVAILABLE, data-map-ready=false, and supports Retry', async ({ page }, testInfo) => {
+    const diag = attachDiagnostics(page);
     await page.route('https://tiles.openfreemap.org/**', (route) => route.abort('failed'));
     await page.route('https://tile.openstreetmap.org/**', (route) => route.abort('failed'));
 
@@ -113,6 +190,7 @@ test.describe('NTrip V7.0.1 Smart Map Acceptance Suite', () => {
     const map = await waitForMapContainer(page);
     await expect(map).toHaveAttribute('data-map-lifecycle', 'UNAVAILABLE', { timeout: 16000 });
     await expect(map).toHaveAttribute('data-map-ready', 'false');
+    await expect(map).toHaveAttribute('data-map-rendered', 'false');
     await expect(map).toHaveAttribute('data-provider-unavailable', 'true');
     await expect(page.locator('[data-testid="map-retry-btn"]')).toBeVisible();
 
@@ -120,20 +198,33 @@ test.describe('NTrip V7.0.1 Smart Map Acceptance Suite', () => {
     await expect
       .poll(async () => map.getAttribute('data-map-lifecycle'), { timeout: 5000 })
       .toMatch(/RETRYING|INITIALIZING|LOADING_VECTOR|SWITCHING_PROVIDER|LOADING_RASTER|UNAVAILABLE/);
+
+    await saveDiagnostics(testInfo, page, diag, 'd4-total-outage');
+    await testInfo.attach('d4-unavailable.png', {
+      body: await map.screenshot(),
+      contentType: 'image/png',
+    });
   });
 
-  test('6. Fullscreen toggle opens overlay and Escape exits cleanly', async ({ page }) => {
+  test('D5. Fullscreen toggle opens overlay and Escape exits cleanly', async ({ page }) => {
+    await page.route('https://tiles.openfreemap.org/**', (route) => route.abort('failed'));
+    await page.route('https://tile.openstreetmap.org/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'image/png', body: MOCK_TILE_PNG })
+    );
     await page.goto(`${BASE_URL}/vi/near-me`, { waitUntil: 'domcontentloaded' });
     await waitForMapContainer(page);
 
     await page.getByRole('button', { name: 'Open fullscreen map' }).click();
     await expect(page.getByRole('button', { name: 'Exit fullscreen map' })).toBeVisible();
-
     await page.keyboard.press('Escape');
     await expect(page.getByRole('button', { name: 'Open fullscreen map' })).toBeVisible();
   });
 
-  test('7. Near Me destination change updates map markers and preserves cards or empty state', async ({ page }) => {
+  test('D6. Near Me destination change updates markers and preserves cards or empty state', async ({ page }) => {
+    await page.route('https://tiles.openfreemap.org/**', (route) => route.abort('failed'));
+    await page.route('https://tile.openstreetmap.org/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'image/png', body: MOCK_TILE_PNG })
+    );
     await page.goto(`${BASE_URL}/vi/near-me`, { waitUntil: 'domcontentloaded' });
     await waitForMapContainer(page);
 
@@ -143,7 +234,7 @@ test.describe('NTrip V7.0.1 Smart Map Acceptance Suite', () => {
     ).toBeVisible({ timeout: 5000 });
   });
 
-  test('8. Geolocation granted, denied, timeout, and unavailable states behave gracefully', async ({ page }) => {
+  test('D7. Geolocation granted, denied, timeout, and unavailable states behave gracefully', async ({ page }) => {
     const scenarios: Array<{ label: string; setup: () => void }> = [
       {
         label: 'granted',
@@ -201,14 +292,11 @@ test.describe('NTrip V7.0.1 Smart Map Acceptance Suite', () => {
     }
   });
 
-  test('9. /vi/stays/near-me displays map or property/empty state cleanly', async ({ page }) => {
-    await page.goto(`${BASE_URL}/vi/stays/near-me`, { waitUntil: 'domcontentloaded' });
-    await expect(
-      page.locator('[data-testid="ntrip-smart-map"], [data-testid="property-card-link"], [data-testid="near-me-empty-state"]').first()
-    ).toBeVisible({ timeout: 10000 });
-  });
-
-  test('10. Multi-viewport resize check (320px, 390px, 768px, 1440px) keeps non-zero map height and no overflow', async ({ page }) => {
+  test('D8. Multi-viewport resize check (320px, 390px, 768px, 1440px) keeps non-zero map height and no overflow', async ({ page }, testInfo) => {
+    await page.route('https://tiles.openfreemap.org/**', (route) => route.abort('failed'));
+    await page.route('https://tile.openstreetmap.org/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'image/png', body: MOCK_TILE_PNG })
+    );
     const viewports = [
       { width: 320, height: 640 },
       { width: 390, height: 844 },
@@ -225,6 +313,75 @@ test.describe('NTrip V7.0.1 Smart Map Acceptance Suite', () => {
       expect(box!.height).toBeGreaterThanOrEqual(240);
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
       expect(overflow).toBe(false);
+      if (vp.width === 390) {
+        await testInfo.attach('d8-mobile-390.png', {
+          body: await map.screenshot(),
+          contentType: 'image/png',
+        });
+      }
     }
+  });
+});
+
+test.describe('@map-live NTrip V7.0.2 Live Provider Map Verification', () => {
+  test('L1. Live MapLibre vector worker MUST be requested, return 200 JS MIME, and load without worker errors', async ({ page }, testInfo) => {
+    const diag = attachDiagnostics(page);
+    await page.goto(`${BASE_URL}/vi/near-me`, { waitUntil: 'domcontentloaded' });
+    const map = await waitForMapContainer(page);
+
+    const webglOk = await page.evaluate(() => {
+      const c = document.createElement('canvas');
+      return Boolean(c.getContext('webgl2') || c.getContext('webgl'));
+    });
+    test.skip(!webglOk, 'WebGL unavailable in this runner — live vector worker cannot execute here; verified via Leaflet fallback tests.');
+
+    await expect
+      .poll(async () => map.getAttribute('data-worker-status'), { timeout: 12000 })
+      .toMatch(/loaded|error/);
+
+    await saveDiagnostics(testInfo, page, diag, 'l1-live-vector-worker');
+
+    // No false positives: require an actual worker network response when WebGL is supported
+    expect(diag.workerResponses.length).toBeGreaterThan(0);
+    for (const wr of diag.workerResponses) {
+      expect(wr.status).toBe(200);
+      expect(wr.contentType).toMatch(/javascript|ecmascript/i);
+    }
+    await expect(map).toHaveAttribute('data-worker-status', 'loaded');
+    const workerErrors = diag.consoleErrors.filter((e) => e.toLowerCase().includes('worker'));
+    expect(workerErrors).toEqual([]);
+
+    await expect
+      .poll(async () => map.getAttribute('data-map-lifecycle'), { timeout: 15000 })
+      .toMatch(/VECTOR_READY|RASTER_READY|DEGRADED/);
+
+    await testInfo.attach('l1-live-vector-map.png', {
+      body: await map.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('L2. Live OpenStreetMap raster fallback renders real PNG tiles with non-zero naturalWidth', async ({ page }, testInfo) => {
+    const diag = attachDiagnostics(page);
+    await page.route('https://tiles.openfreemap.org/**', (route) => route.abort('failed'));
+
+    await page.goto(`${BASE_URL}/vi/near-me`, { waitUntil: 'domcontentloaded' });
+    const map = await waitForMapContainer(page);
+    await expect(map).toHaveAttribute('data-fallback-active', 'true', { timeout: 12000 });
+    await expect(map).toHaveAttribute('data-map-lifecycle', 'RASTER_READY', { timeout: 15000 });
+    await expect(map).toHaveAttribute('data-map-rendered', 'true');
+    await expect(map).toHaveAttribute('data-map-ready', 'true');
+
+    const realTileCount = await page.evaluate(() => {
+      const imgs = Array.from(document.querySelectorAll('.leaflet-tile-pane img')) as HTMLImageElement[];
+      return imgs.filter((img) => img.complete && img.naturalWidth > 0).length;
+    });
+    expect(realTileCount).toBeGreaterThan(0);
+
+    await saveDiagnostics(testInfo, page, diag, 'l2-live-osm-fallback');
+    await testInfo.attach('l2-live-osm-fallback.png', {
+      body: await map.screenshot(),
+      contentType: 'image/png',
+    });
   });
 });

@@ -22,23 +22,23 @@ export interface ReadinessMatrixItem {
 export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
   {
     gate: 'Gate 01',
-    area: 'Software Complete & Map Recovery (V7.0.1)',
+    area: 'Software Complete & Map CI Gate (V7.0.2)',
     status: 'PASS',
-    evidence: 'SMP91–100 completed: explicit MapLibre v6 ES-module worker URL init (setWorkerUrl), 9-state deterministic lifecycle, WebGL context-loss fallback, Promise-based clustering, MapLibre radius overlay, Leaflet tileload/tileerror verification, accurate readiness attributes, and dev-only diagnostics.',
+    evidence: 'SMP101–110 completed: isolated vector/raster attempt generation tokens & timers, absolute worker URL, honest non-faked tile counts, separated basemap/rendered/markers readiness, zero-false-positive E2E map tests, dedicated browser_map CI release gate, and verified V7.0.1 live Vercel worker MIME & SW headers.',
     blockerForCommercial: false,
   },
   {
     gate: 'Gate 02',
     area: 'Production Build & Vercel Config',
     status: 'PASS',
-    evidence: 'Clean npm ci --dry-run, Vite build (emitting MapLibre worker asset), strict TypeScript check, check:secrets, check:version, check:data, and vercel.json .mjs MIME/rewrite rules pass locally.',
+    evidence: 'Clean npm ci --dry-run, Vite build (emitting MapLibre worker asset), strict TypeScript check, check:secrets, check:version, check:data, and vercel.json .mjs MIME/rewrite rules pass locally; live V7.0.1 worker asset returned HTTP 200 application/javascript.',
     blockerForCommercial: false,
   },
   {
     gate: 'Gate 02',
-    area: 'Remote V7.0.1 Push & Vercel Deploy',
+    area: 'Remote V7.0.2 Push & Vercel Deploy',
     status: 'BLOCKED',
-    evidence: 'No .git remote or Vercel CLI token in this container; remote deploy & build-meta.json verification must run after push.',
+    evidence: 'No .git remote or Vercel CLI token in this container; live Vercel currently serves V7.0.1 (94a774e). Push V7.0.2 to update production alias.',
     blockerForCommercial: true,
   },
   {
@@ -87,7 +87,7 @@ export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
     gate: 'Gate 09',
     area: 'Smart Map 3.0 (OpenFreeMap / Leaflet OSM Fallback)',
     status: 'NOT TESTED',
-    evidence: 'MapLibre v6 explicit worker init, 9-state lifecycle, Promise-based clustering, radius overlay, WebGL context-loss fallback, and Leaflet tileload monitoring implemented; live Chromium rendering and external tile loading remain NOT TESTED in this headless container.',
+    evidence: 'Live OpenFreeMap style (HTTP 200), OSM tile (HTTP 200), and Vercel worker .mjs (HTTP 200 JS MIME) verified via HTTP probe; live Chromium browser rendering & screenshots remain NOT TESTED in this headless container (configured in browser_map CI job).',
     blockerForCommercial: false,
   },
   {
@@ -115,7 +115,7 @@ export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
     gate: 'Gate 13',
     area: 'Automated Unit & Integration Suites',
     status: 'PASS',
-    evidence: 'All 31 unit/integration suites pass with exit code 0 (incl. V6.3.0, V6.4.0, V6.5.0, V7.0.0, and V7.0.1 SMP91–100 map recovery suites), plus 4-locale i18n parity and check:data master data quality checks.',
+    evidence: 'All 32 unit/integration suites pass with exit code 0 (incl. V6.3.0, V6.4.0, V6.5.0, V7.0.0, V7.0.1, and V7.0.2 SMP101–110 suites), plus 4-locale i18n parity and check:data master data quality checks.',
     blockerForCommercial: false,
   },
   {
