@@ -75,7 +75,8 @@ export function DemoMapProvider({ items, onSearchThisArea }: MapProviderProps) {
       },
       () => {
         setGeoMessage(t('map.locationDenied'));
-      }
+      },
+      { timeout: 8000, maximumAge: 60000 }
     );
   };
 

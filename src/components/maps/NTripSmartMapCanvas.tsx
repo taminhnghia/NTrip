@@ -1,5 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { Layers, LocateFixed, Maximize2, Minimize2, Minus, Plus, RefreshCw, RotateCcw, Search, Box } from 'lucide-react';
+import {
+  Activity,
+  Box,
+  Layers,
+  LocateFixed,
+  Maximize2,
+  Minimize2,
+  Minus,
+  Plus,
+  RefreshCw,
+  RotateCcw,
+  Search,
+} from 'lucide-react';
 import {
   MAP_CONFIG,
   getMapStylePreset,
@@ -43,7 +55,50 @@ export interface NTripSmartMapCanvasProps {
   ariaLabel?: string;
 }
 
-type ActiveEngine = 'initializing' | 'maplibre' | 'leaflet' | 'unavailable';
+export type ActiveMapEngine = 'initializing' | 'maplibre' | 'leaflet' | 'unavailable';
+
+export type MapLifecycleState =
+  | 'INITIALIZING'
+  | 'LOADING_VECTOR'
+  | 'VECTOR_READY'
+  | 'SWITCHING_PROVIDER'
+  | 'LOADING_RASTER'
+  | 'RASTER_READY'
+  | 'DEGRADED'
+  | 'UNAVAILABLE'
+  | 'RETRYING';
+
+type WorkerStatus = 'idle' | 'loaded' | 'error';
+
+interface MapDiagnostics {
+  workerStatus: WorkerStatus;
+  containerWidth: number;
+  containerHeight: number;
+  webglSupported: boolean;
+  styleLoaded: boolean;
+  tilesLoaded: number;
+  tileErrors: number;
+  initDurationMs: number | null;
+  fallbackReason: string | null;
+  lastError: string | null;
+  retryAttempt: number;
+}
+
+const MAX_VECTOR_AUTO_RETRIES = 1;
+const RASTER_LOAD_TIMEOUT_MS = 6500;
+const INITIAL_DIAGNOSTICS: MapDiagnostics = {
+  workerStatus: 'idle',
+  containerWidth: 0,
+  containerHeight: 0,
+  webglSupported: false,
+  styleLoaded: false,
+  tilesLoaded: 0,
+  tileErrors: 0,
+  initDurationMs: null,
+  fallbackReason: null,
+  lastError: null,
+  retryAttempt: 0,
+};
 
 function toGeoJson(markers: SmartMapMarker[]) {
   return {
@@ -66,11 +121,91 @@ function toGeoJson(markers: SmartMapMarker[]) {
   };
 }
 
+function buildCircleGeoJson(
+  center: { lat: number; lng: number } | null | undefined,
+  radiusKm: number | null | undefined,
+  steps = 64
+) {
+  if (!center || !radiusKm || radiusKm <= 0 || !validateLatLng(center.lat, center.lng).valid) {
+    return { type: 'FeatureCollection' as const, features: [] };
+  }
+  const coords: [number, number][] = [];
+  const earthRadiusKm = 6371;
+  const latRad = (center.lat * Math.PI) / 180;
+  const lngRad = (center.lng * Math.PI) / 180;
+  const angularDist = radiusKm / earthRadiusKm;
+
+  for (let i = 0; i <= steps; i += 1) {
+    const bearing = (i / steps) * 2 * Math.PI;
+    const pLat = Math.asin(
+      Math.sin(latRad) * Math.cos(angularDist) +
+        Math.cos(latRad) * Math.sin(angularDist) * Math.cos(bearing)
+    );
+    const pLng =
+      lngRad +
+      Math.atan2(
+        Math.sin(bearing) * Math.sin(angularDist) * Math.cos(latRad),
+        Math.cos(angularDist) - Math.sin(latRad) * Math.sin(pLat)
+      );
+    coords.push([(pLng * 180) / Math.PI, (pLat * 180) / Math.PI]);
+  }
+
+  return {
+    type: 'FeatureCollection' as const,
+    features: [
+      {
+        type: 'Feature' as const,
+        properties: { radiusKm },
+        geometry: {
+          type: 'Polygon' as const,
+          coordinates: [coords],
+        },
+      },
+    ],
+  };
+}
+
+function formatErrorMessage(err: unknown): string {
+  if (!err) return 'Unknown map error';
+  if (typeof err === 'string') return err;
+  if (typeof err === 'object') {
+    const e = err as { error?: { message?: string }; message?: string };
+    if (e.error?.message) return String(e.error.message);
+    if (e.message) return String(e.message);
+  }
+  return 'Map provider error';
+}
+
+function isFatalMapLibreError(err: unknown): boolean {
+  const msg = formatErrorMessage(err).toLowerCase();
+  if (!msg) return false;
+  // Ignore isolated non-fatal glyph/sprite warnings once style is loading
+  if (msg.includes('glyph') || msg.includes('sprite') || msg.includes('image')) {
+    return false;
+  }
+  return (
+    msg.includes('style') ||
+    msg.includes('worker') ||
+    msg.includes('webgl') ||
+    msg.includes('failed to fetch') ||
+    msg.includes('networkerror') ||
+    msg.includes('err_') ||
+    msg.includes('cors') ||
+    msg.includes('404') ||
+    msg.includes('500') ||
+    msg.includes('502') ||
+    msg.includes('503')
+  );
+}
+
 /**
- * NTrip Smart Geo Engine 3.0 Canvas
- * - Primary: lazy-loaded MapLibre GL JS + OpenFreeMap vector styles with GeoJSON clustering.
- * - Fallback: lazy-loaded Leaflet + OpenStreetMap raster tiles (no WebGL required).
- * - Explicit unavailable state if both providers fail or are offline.
+ * NTrip Smart Geo Engine 3.0 Canvas (V7.0.1 Hardened Runtime)
+ * - Primary: lazy-loaded MapLibre GL JS v6 with explicit Vite ?url ES-module worker
+ *   initialization (`setWorkerUrl`) + OpenFreeMap vector styles + GeoJSON clustering.
+ * - Fallback: single-flight lazy-loaded Leaflet + OpenStreetMap raster tiles with real
+ *   tileload/tileerror verification (never reports ready before tiles load).
+ * - Explicit 9-state lifecycle, generation tokens, WebGL context-loss recovery,
+ *   ResizeObserver + delayed resize/invalidateSize, and dev-only diagnostics panel.
  */
 export function NTripSmartMapCanvas({
   markers,
@@ -95,8 +230,12 @@ export function NTripSmartMapCanvas({
   const leafletRef = useRef<any>(null);
   const leafletLayerRef = useRef<any>(null);
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
+  const initGenRef = useRef(0);
+  const fallbackStartedRef = useRef(false);
+  const lastViewKeyRef = useRef<string>(`${center.lat.toFixed(4)},${center.lng.toFixed(4)},${zoom}`);
 
-  const [engine, setEngine] = useState<ActiveEngine>('initializing');
+  const [engine, setEngine] = useState<ActiveMapEngine>('initializing');
+  const [lifecycle, setLifecycle] = useState<MapLifecycleState>('INITIALIZING');
   const [stylePreset, setStylePreset] = useState<MapStylePresetId>('standard');
   const [enable3D, setEnable3D] = useState(false);
   const [areaDirty, setAreaDirty] = useState(false);
@@ -104,6 +243,16 @@ export function NTripSmartMapCanvas({
   const [lastBounds, setLastBounds] = useState<SmartMapBounds | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [retryNonce, setRetryNonce] = useState(0);
+  const [containerMounted, setContainerMounted] = useState(false);
+  const [showDiagnostics, setShowDiagnostics] = useState(false);
+  const [diagnostics, setDiagnostics] = useState<MapDiagnostics>(INITIAL_DIAGNOSTICS);
+
+  const isInteractiveReady = lifecycle === 'VECTOR_READY' || lifecycle === 'RASTER_READY';
+  const activeStylePreset = getMapStylePreset(stylePreset);
+
+  useEffect(() => {
+    setContainerMounted(Boolean(containerRef.current));
+  }, []);
 
   useEffect(() => {
     if (!isFullscreen) return;
@@ -114,8 +263,17 @@ export function NTripSmartMapCanvas({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isFullscreen]);
 
+  // Ref mirrors keep event handlers fresh without tearing down the map instance
   const markersRef = useRef(markers);
   markersRef.current = markers;
+  const userCenterRef = useRef(userCenter);
+  userCenterRef.current = userCenter;
+  const radiusKmRef = useRef(radiusKm);
+  radiusKmRef.current = radiusKm;
+  const centerRef = useRef(center);
+  centerRef.current = center;
+  const zoomRef = useRef(zoom);
+  zoomRef.current = zoom;
   const onSelectRef = useRef(onSelectMarker);
   onSelectRef.current = onSelectMarker;
   const onPickRef = useRef(onPickCoordinates);
@@ -124,18 +282,59 @@ export function NTripSmartMapCanvas({
   onBoundsRef.current = onBoundsChange;
 
   useEffect(() => {
+    const gen = ++initGenRef.current;
+    fallbackStartedRef.current = false;
     let cancelled = false;
-    let loadTimer: ReturnType<typeof setTimeout> | null = null;
+    let vectorRetryCount = 0;
+    const timers: Array<ReturnType<typeof setTimeout>> = [];
+    let webglLostCleanup: (() => void) | null = null;
+    const initStartedAt = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
-    const cleanup = () => {
-      if (loadTimer) clearTimeout(loadTimer);
+    const isStale = () => cancelled || initGenRef.current !== gen || !containerRef.current;
+
+    const scheduleTimer = (fn: () => void, ms: number) => {
+      const id = setTimeout(() => {
+        if (!isStale()) fn();
+      }, ms);
+      timers.push(id);
+      return id;
+    };
+
+    const clearTimers = () => {
+      while (timers.length > 0) {
+        const id = timers.pop();
+        if (id) clearTimeout(id);
+      }
+    };
+
+    const measureContainer = () => {
+      const el = containerRef.current;
+      if (!el) return { w: 0, h: 0 };
+      const rect = el.getBoundingClientRect();
+      return { w: Math.round(rect.width), h: Math.round(rect.height) };
+    };
+
+    const patchDiagnostics = (partial: Partial<MapDiagnostics>) => {
+      if (isStale()) return;
+      setDiagnostics((prev) => ({ ...prev, ...partial }));
+    };
+
+    const destroyMapInstances = () => {
+      if (webglLostCleanup) {
+        try {
+          webglLostCleanup();
+        } catch {
+          // ignore cleanup error
+        }
+        webglLostCleanup = null;
+      }
       resizeObserverRef.current?.disconnect();
       resizeObserverRef.current = null;
       if (mapLibreRef.current) {
         try {
           mapLibreRef.current.remove();
         } catch {
-          // ignore cleanup errors
+          // ignore cleanup error
         }
         mapLibreRef.current = null;
       }
@@ -143,7 +342,7 @@ export function NTripSmartMapCanvas({
         try {
           leafletRef.current.remove();
         } catch {
-          // ignore cleanup errors
+          // ignore cleanup error
         }
         leafletRef.current = null;
         leafletLayerRef.current = null;
@@ -151,30 +350,88 @@ export function NTripSmartMapCanvas({
     };
 
     const initLeafletFallback = async (reason: string) => {
-      if (cancelled || !containerRef.current) return;
-      cleanup();
+      if (isStale() || fallbackStartedRef.current) return;
+      fallbackStartedRef.current = true;
+      clearTimers();
+      setLifecycle('SWITCHING_PROVIDER');
       setStatusNote(reason);
+      patchDiagnostics({ fallbackReason: reason, styleLoaded: false, tilesLoaded: 0, tileErrors: 0 });
+      destroyMapInstances();
+
+      if (isStale()) return;
+      setLifecycle('LOADING_RASTER');
+
       try {
         const Lmod = await import('leaflet');
         await import('leaflet/dist/leaflet.css');
-        if (cancelled || !containerRef.current) return;
+        if (isStale() || !containerRef.current) return;
+
         const L = (Lmod as any).default ?? Lmod;
+        const dims = measureContainer();
+        patchDiagnostics({ containerWidth: dims.w, containerHeight: dims.h });
+
         const map = L.map(containerRef.current, {
-          center: [center.lat, center.lng],
-          zoom,
+          center: [centerRef.current.lat, centerRef.current.lng],
+          zoom: zoomRef.current,
           zoomControl: false,
           attributionControl: true,
         });
-        L.tileLayer(MAP_CONFIG.osmRasterTileUrl, {
+
+        let rasterLoadedCount = 0;
+        let rasterErrorCount = 0;
+        let rasterSettled = false;
+
+        const tileLayer = L.tileLayer(MAP_CONFIG.osmRasterTileUrl, {
           maxZoom: MAP_CONFIG.maxZoom,
           attribution: '© OpenStreetMap contributors',
-        }).addTo(map);
+        });
 
+        tileLayer.on('loading', () => {
+          if (isStale()) return;
+          if (!rasterSettled) setLifecycle('LOADING_RASTER');
+        });
+
+        tileLayer.on('tileload', () => {
+          if (isStale()) return;
+          rasterLoadedCount += 1;
+          rasterSettled = true;
+          const elapsed = Math.round(
+            (typeof performance !== 'undefined' ? performance.now() : Date.now()) - initStartedAt
+          );
+          setEngine('leaflet');
+          setLifecycle('RASTER_READY');
+          setStatusNote(reason);
+          patchDiagnostics({
+            tilesLoaded: rasterLoadedCount,
+            tileErrors: rasterErrorCount,
+            initDurationMs: elapsed,
+            styleLoaded: true,
+          });
+        });
+
+        tileLayer.on('tileerror', (ev: any) => {
+          if (isStale()) return;
+          rasterErrorCount += 1;
+          const errMsg = formatErrorMessage(ev?.error || 'Raster tile load failed');
+          patchDiagnostics({
+            tilesLoaded: rasterLoadedCount,
+            tileErrors: rasterErrorCount,
+            lastError: errMsg,
+          });
+          if (rasterLoadedCount > 0 && rasterErrorCount >= 4) {
+            setLifecycle('DEGRADED');
+            setStatusNote('Some OpenStreetMap raster tiles failed to load. Map remains partially usable.');
+          }
+        });
+
+        tileLayer.addTo(map);
         const group = L.layerGroup().addTo(map);
         leafletRef.current = map;
         leafletLayerRef.current = group;
+        setEngine('leaflet');
 
         const updateBounds = () => {
+          if (isStale()) return;
           const b = map.getBounds();
           const nb: SmartMapBounds = {
             minLat: b.getSouth(),
@@ -194,39 +451,121 @@ export function NTripSmartMapCanvas({
         });
 
         if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
-          const ro = new ResizeObserver(() => map.invalidateSize());
+          const ro = new ResizeObserver(() => {
+            if (isStale() || !leafletRef.current) return;
+            const nextDims = measureContainer();
+            patchDiagnostics({ containerWidth: nextDims.w, containerHeight: nextDims.h });
+            leafletRef.current.invalidateSize({ animate: false });
+          });
           ro.observe(containerRef.current);
           resizeObserverRef.current = ro;
         }
-        setEngine('leaflet');
-      } catch {
-        if (!cancelled) {
+
+        // Delayed post-layout invalidations fix 0px/partial-tile rendering in animated tabs/grids
+        scheduleTimer(() => {
+          if (leafletRef.current) leafletRef.current.invalidateSize({ animate: false });
+        }, 120);
+        scheduleTimer(() => {
+          if (leafletRef.current) leafletRef.current.invalidateSize({ animate: false });
+        }, 380);
+
+        scheduleTimer(() => {
+          if (rasterLoadedCount === 0) {
+            setEngine('unavailable');
+            setLifecycle('UNAVAILABLE');
+            const msg =
+              'OpenFreeMap and OpenStreetMap tiles could not be loaded. List view remains active.';
+            setStatusNote(msg);
+            patchDiagnostics({
+              lastError: rasterErrorCount > 0 ? 'All OSM raster tiles failed' : 'OSM raster tile timeout',
+              tilesLoaded: 0,
+              tileErrors: rasterErrorCount,
+            });
+          } else if (rasterErrorCount > rasterLoadedCount) {
+            setLifecycle('DEGRADED');
+          }
+        }, RASTER_LOAD_TIMEOUT_MS);
+      } catch (err) {
+        if (!isStale()) {
           setEngine('unavailable');
-          setStatusNote('Map tiles are unavailable in this environment. List view remains active.');
+          setLifecycle('UNAVAILABLE');
+          const msg = 'Map tiles are unavailable in this environment. List view remains active.';
+          setStatusNote(msg);
+          patchDiagnostics({ lastError: formatErrorMessage(err) });
         }
       }
     };
 
+    const configureMapLibreWorker = async (maplibregl: any): Promise<boolean> => {
+      try {
+        const workerMod = await import('maplibre-gl/dist/maplibre-gl-worker.mjs?url');
+        const workerUrl = (workerMod as any)?.default ?? workerMod;
+        if (typeof workerUrl === 'string' && workerUrl.length > 0) {
+          if (typeof maplibregl.setWorkerUrl === 'function') {
+            maplibregl.setWorkerUrl(workerUrl);
+          }
+          if (maplibregl.config && typeof maplibregl.config === 'object') {
+            maplibregl.config.WORKER_URL = workerUrl;
+          }
+          patchDiagnostics({ workerStatus: 'loaded' });
+          return true;
+        }
+        patchDiagnostics({ workerStatus: 'error', lastError: 'Empty MapLibre worker URL' });
+        return false;
+      } catch (err) {
+        patchDiagnostics({
+          workerStatus: 'error',
+          lastError: `Worker asset load failed: ${formatErrorMessage(err)}`,
+        });
+        return false;
+      }
+    };
+
     const initMapLibre = async () => {
-      if (!containerRef.current) return;
-      if (!isWebGLAvailable()) {
+      if (isStale() || !containerRef.current) return;
+      const webglOk = isWebGLAvailable();
+      const dims = measureContainer();
+      setEngine('initializing');
+      setLifecycle(retryNonce > 0 ? 'RETRYING' : 'INITIALIZING');
+      setDiagnostics({
+        ...INITIAL_DIAGNOSTICS,
+        containerWidth: dims.w,
+        containerHeight: dims.h,
+        webglSupported: webglOk,
+        retryAttempt: retryNonce,
+      });
+
+      if (!webglOk) {
         await initLeafletFallback('WebGL unavailable — switched to OpenStreetMap raster fallback.');
         return;
       }
 
+      setLifecycle('LOADING_VECTOR');
+
       try {
         const mlMod = await import('maplibre-gl');
         await import('maplibre-gl/dist/maplibre-gl.css');
-        if (cancelled || !containerRef.current) return;
-        const maplibregl = (mlMod as any).default ?? mlMod;
-        const preset = getMapStylePreset(stylePreset);
+        if (isStale() || !containerRef.current) return;
 
-        let loaded = false;
+        const maplibregl = (mlMod as any).default ?? mlMod;
+        const workerOk = await configureMapLibreWorker(maplibregl);
+        if (isStale() || !containerRef.current) return;
+        if (!workerOk) {
+          await initLeafletFallback('Vector map worker unavailable — switched to OpenStreetMap raster fallback.');
+          return;
+        }
+
+        const preset = getMapStylePreset(stylePreset);
+        let styleReady = false;
+        let mapLoaded = false;
+        let vectorTileCount = 0;
+        let fatalErrorHandled = false;
+
         const map = new maplibregl.Map({
           container: containerRef.current,
           style: preset.styleUrl,
-          center: [center.lng, center.lat],
-          zoom,
+          center: [centerRef.current.lng, centerRef.current.lat],
+          zoom: zoomRef.current,
           minZoom: MAP_CONFIG.minZoom,
           maxZoom: MAP_CONFIG.maxZoom,
           pitch: enable3D && preset.supports3DBuildings ? 45 : 0,
@@ -234,23 +573,98 @@ export function NTripSmartMapCanvas({
         });
         mapLibreRef.current = map;
 
-        loadTimer = setTimeout(() => {
-          if (!loaded && !cancelled) {
+        const canvas = typeof map.getCanvas === 'function' ? map.getCanvas() : null;
+        if (canvas && typeof canvas.addEventListener === 'function') {
+          const onContextLost = (ev: Event) => {
+            if (isStale()) return;
+            ev.preventDefault();
+            patchDiagnostics({ lastError: 'WebGL context lost' });
+            void initLeafletFallback('WebGL context lost — switched to OpenStreetMap raster fallback.');
+          };
+          canvas.addEventListener('webglcontextlost', onContextLost, false);
+          webglLostCleanup = () => canvas.removeEventListener('webglcontextlost', onContextLost, false);
+        }
+
+        scheduleTimer(() => {
+          if (!mapLoaded && !fallbackStartedRef.current) {
+            patchDiagnostics({ lastError: 'Vector provider timeout' });
             void initLeafletFallback('Vector map timed out — switched to OpenStreetMap raster fallback.');
           }
         }, MAP_CONFIG.providerLoadTimeoutMs);
 
-        map.on('error', () => {
-          if (!loaded && !cancelled) {
+        map.on('styledata', () => {
+          if (isStale()) return;
+          if (!styleReady && typeof map.isStyleLoaded === 'function' && map.isStyleLoaded()) {
+            styleReady = true;
+            patchDiagnostics({ styleLoaded: true });
+          }
+        });
+
+        map.on('sourcedata', (ev: any) => {
+          if (isStale()) return;
+          if (ev?.isSourceLoaded && ev?.sourceId && ev.sourceId !== 'ntrip-places' && ev.sourceId !== 'ntrip-radius') {
+            vectorTileCount += 1;
+            patchDiagnostics({ tilesLoaded: vectorTileCount });
+          }
+        });
+
+        map.on('error', (ev: any) => {
+          if (isStale()) return;
+          const msg = formatErrorMessage(ev);
+          const fatal = isFatalMapLibreError(ev);
+          patchDiagnostics({
+            lastError: msg,
+            tileErrors: fatal ? vectorTileCount === 0 ? 1 : 2 : 1,
+          });
+          if (!mapLoaded && fatal && !fatalErrorHandled) {
+            fatalErrorHandled = true;
+            if (vectorRetryCount < MAX_VECTOR_AUTO_RETRIES) {
+              vectorRetryCount += 1;
+              setLifecycle('RETRYING');
+              destroyMapInstances();
+              scheduleTimer(() => {
+                void initMapLibre();
+              }, 250);
+              return;
+            }
             void initLeafletFallback('Vector map provider unreachable — switched to OpenStreetMap raster fallback.');
+          } else if (mapLoaded && fatal) {
+            setLifecycle('DEGRADED');
+            setStatusNote('Some vector map tiles encountered network errors.');
           }
         });
 
         map.on('load', () => {
-          if (cancelled) return;
-          loaded = true;
-          if (loadTimer) clearTimeout(loadTimer);
+          if (isStale()) return;
+          mapLoaded = true;
+          styleReady = true;
+          clearTimers();
           setStatusNote(null);
+
+          // Radius overlay source/layers keep radius visualization identical to Leaflet
+          map.addSource('ntrip-radius', {
+            type: 'geojson',
+            data: buildCircleGeoJson(userCenterRef.current, radiusKmRef.current),
+          });
+          map.addLayer({
+            id: 'ntrip-radius-fill',
+            type: 'fill',
+            source: 'ntrip-radius',
+            paint: {
+              'fill-color': '#0066FF',
+              'fill-opacity': 0.08,
+            },
+          });
+          map.addLayer({
+            id: 'ntrip-radius-line',
+            type: 'line',
+            source: 'ntrip-radius',
+            paint: {
+              'line-color': '#0066FF',
+              'line-width': 1.5,
+              'line-opacity': 0.85,
+            },
+          });
 
           map.addSource('ntrip-places', {
             type: 'geojson',
@@ -298,15 +712,22 @@ export function NTripSmartMapCanvas({
             },
           });
 
+          // MapLibre v6 uses Promise-based getClusterExpansionZoom(clusterId)
           map.on('click', 'ntrip-clusters', (e: any) => {
             const features = map.queryRenderedFeatures(e.point, { layers: ['ntrip-clusters'] });
             const clusterId = features?.[0]?.properties?.cluster_id;
+            const coords = features?.[0]?.geometry?.coordinates;
             const src = map.getSource('ntrip-places');
-            if (clusterId != null && src?.getClusterExpansionZoom) {
-              src.getClusterExpansionZoom(clusterId, (err: any, nextZoom: number) => {
-                if (err) return;
-                map.easeTo({ center: features[0].geometry.coordinates, zoom: nextZoom });
-              });
+            if (clusterId != null && coords && src?.getClusterExpansionZoom) {
+              Promise.resolve(src.getClusterExpansionZoom(clusterId))
+                .then((nextZoom: number) => {
+                  if (!isStale() && mapLibreRef.current && typeof nextZoom === 'number') {
+                    map.easeTo({ center: coords, zoom: nextZoom });
+                  }
+                })
+                .catch(() => {
+                  // Ignore stale cluster expansion errors
+                });
             }
           });
 
@@ -322,6 +743,7 @@ export function NTripSmartMapCanvas({
           });
 
           map.on('moveend', () => {
+            if (isStale()) return;
             const b = map.getBounds();
             const nb: SmartMapBounds = {
               minLat: b.getSouth(),
@@ -335,14 +757,34 @@ export function NTripSmartMapCanvas({
           });
 
           if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
-            const ro = new ResizeObserver(() => map.resize());
+            const ro = new ResizeObserver(() => {
+              if (isStale() || !mapLibreRef.current) return;
+              const nextDims = measureContainer();
+              patchDiagnostics({ containerWidth: nextDims.w, containerHeight: nextDims.h });
+              mapLibreRef.current.resize();
+            });
             ro.observe(containerRef.current);
             resizeObserverRef.current = ro;
           }
 
+          scheduleTimer(() => mapLibreRef.current?.resize(), 120);
+          scheduleTimer(() => mapLibreRef.current?.resize(), 350);
+
+          const elapsed = Math.round(
+            (typeof performance !== 'undefined' ? performance.now() : Date.now()) - initStartedAt
+          );
           setEngine('maplibre');
+          setLifecycle('VECTOR_READY');
+          patchDiagnostics({
+            styleLoaded: true,
+            tilesLoaded: Math.max(vectorTileCount, 1),
+            initDurationMs: elapsed,
+            containerWidth: measureContainer().w,
+            containerHeight: measureContainer().h,
+          });
         });
-      } catch {
+      } catch (err) {
+        patchDiagnostics({ lastError: formatErrorMessage(err) });
         await initLeafletFallback('Vector map engine unavailable — using OpenStreetMap raster fallback.');
       }
     };
@@ -350,20 +792,50 @@ export function NTripSmartMapCanvas({
     void initMapLibre();
     return () => {
       cancelled = true;
-      cleanup();
+      clearTimers();
+      destroyMapInstances();
     };
-    // Re-initialize only when style preset or 3D toggle changes
+    // Re-initialize only when style preset, 3D toggle, or explicit retry changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stylePreset, enable3D, retryNonce]);
 
-  // Sync markers into active map engine without full re-init
+  // Keep live map centered when destination or anchor props change
+  useEffect(() => {
+    const viewKey = `${center.lat.toFixed(4)},${center.lng.toFixed(4)},${zoom}`;
+    if (viewKey === lastViewKeyRef.current) return;
+    lastViewKeyRef.current = viewKey;
+    if (!validateLatLng(center.lat, center.lng).valid) return;
+
+    if (engine === 'maplibre' && mapLibreRef.current) {
+      mapLibreRef.current.easeTo({ center: [center.lng, center.lat], zoom });
+    } else if (engine === 'leaflet' && leafletRef.current) {
+      leafletRef.current.setView([center.lat, center.lng], zoom);
+    }
+  }, [center.lat, center.lng, zoom, engine]);
+
+  // Resize map whenever fullscreen mode toggles
+  useEffect(() => {
+    const id = setTimeout(() => {
+      if (engine === 'maplibre' && mapLibreRef.current) {
+        mapLibreRef.current.resize();
+      } else if (engine === 'leaflet' && leafletRef.current) {
+        leafletRef.current.invalidateSize({ animate: false });
+      }
+    }, 100);
+    return () => clearTimeout(id);
+  }, [isFullscreen, engine]);
+
+  // Sync markers and radius overlay into active map engine without full re-init
   useEffect(() => {
     if (engine === 'maplibre' && mapLibreRef.current) {
-      const src = mapLibreRef.current.getSource('ntrip-places');
-      if (src?.setData) src.setData(toGeoJson(markers));
+      const placeSrc = mapLibreRef.current.getSource('ntrip-places');
+      if (placeSrc?.setData) placeSrc.setData(toGeoJson(markers));
+      const radiusSrc = mapLibreRef.current.getSource('ntrip-radius');
+      if (radiusSrc?.setData) radiusSrc.setData(buildCircleGeoJson(userCenter, radiusKm));
     } else if (engine === 'leaflet' && leafletRef.current && leafletLayerRef.current) {
       void (async () => {
         const Lmod = await import('leaflet');
+        if (!leafletRef.current || !leafletLayerRef.current) return;
         const L = (Lmod as any).default ?? Lmod;
         const group = leafletLayerRef.current;
         group.clearLayers();
@@ -411,6 +883,13 @@ export function NTripSmartMapCanvas({
     setAreaDirty(false);
   };
 
+  const handleRetry = () => {
+    setEngine('initializing');
+    setLifecycle('RETRYING');
+    setStatusNote(null);
+    setRetryNonce((n) => n + 1);
+  };
+
   const handleGeolocate = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       onGeolocationError?.('Location services are unavailable in this browser.');
@@ -427,38 +906,76 @@ export function NTripSmartMapCanvas({
         onUserLocation?.(coords);
         setAreaDirty(true);
       },
-      () => {
-        onGeolocationError?.('Location permission denied. Use manual area selection.');
+      (err) => {
+        if (err?.code === 3) {
+          onGeolocationError?.('Location request timed out. Use manual area selection.');
+        } else {
+          onGeolocationError?.('Location permission denied. Use manual area selection.');
+        }
       },
       { timeout: 8000, maximumAge: 60000 }
     );
   };
 
+  const providerLabel =
+    lifecycle === 'VECTOR_READY'
+      ? 'MapLibre · OpenFreeMap'
+      : lifecycle === 'RASTER_READY'
+        ? 'Leaflet · OSM Raster Fallback'
+        : lifecycle === 'DEGRADED'
+          ? engine === 'leaflet'
+            ? 'Leaflet · Degraded Tiles'
+            : 'MapLibre · Degraded Tiles'
+          : lifecycle === 'UNAVAILABLE'
+            ? 'Map Offline (List Active)'
+            : lifecycle === 'SWITCHING_PROVIDER' || lifecycle === 'LOADING_RASTER'
+              ? 'Loading OSM Fallback…'
+              : lifecycle === 'RETRYING'
+                ? 'Retrying Map…'
+                : 'Loading Map…';
+
   return (
     <div
       data-testid="ntrip-smart-map"
       data-map-engine={engine}
-      data-map-ready={engine !== 'initializing' ? 'true' : 'false'}
+      data-map-lifecycle={lifecycle}
+      data-map-ready={isInteractiveReady ? 'true' : 'false'}
+      data-container-mounted={containerMounted ? 'true' : 'false'}
+      data-style-loaded={diagnostics.styleLoaded ? 'true' : 'false'}
+      data-tiles-loaded={diagnostics.tilesLoaded}
+      data-tile-errors={diagnostics.tileErrors}
+      data-worker-status={diagnostics.workerStatus}
+      data-fallback-active={engine === 'leaflet' ? 'true' : 'false'}
+      data-provider-unavailable={lifecycle === 'UNAVAILABLE' ? 'true' : 'false'}
+      data-webgl-supported={diagnostics.webglSupported ? 'true' : 'false'}
       data-marker-count={markers.length}
       className={
         isFullscreen
-          ? 'fixed inset-0 z-50 bg-[#EAF2FC] overflow-hidden'
-          : `relative w-full ${heightClassName} bg-[#EAF2FC] overflow-hidden`
+          ? 'fixed inset-0 z-50 bg-[#EAF2FC] overflow-hidden min-h-[320px]'
+          : `relative w-full ${heightClassName} min-h-[260px] bg-[#EAF2FC] overflow-hidden`
       }
     >
-      <div ref={containerRef} className="w-full h-full" aria-label={ariaLabel} />
+      <div
+        ref={containerRef}
+        className="w-full h-full min-h-[240px]"
+        aria-label={ariaLabel}
+      />
 
       {/* Provider & status pill */}
       <div className="absolute top-3 left-3 z-20 flex flex-wrap items-center gap-1.5 max-w-[75%]">
         <span className="rounded-md bg-white/95 border border-[#E2E8F0] px-2 py-1 text-[10px] font-semibold text-[#10233F] shadow-sm">
-          {engine === 'maplibre'
-            ? 'MapLibre · OpenFreeMap'
-            : engine === 'leaflet'
-              ? 'Leaflet · OSM Raster Fallback'
-              : engine === 'unavailable'
-                ? 'Map Offline (List Active)'
-                : 'Loading Map…'}
+          {providerLabel}
         </span>
+        {import.meta.env.DEV && (
+          <button
+            type="button"
+            data-testid="map-diagnostics-toggle"
+            onClick={() => setShowDiagnostics((v) => !v)}
+            className="inline-flex items-center gap-1 rounded-md bg-white/95 border border-[#CBD5E1] px-1.5 py-1 text-[10px] font-semibold text-[#334155] shadow-sm hover:bg-[#F8FAFC]"
+          >
+            <Activity className="h-3 w-3" /> Diag
+          </button>
+        )}
         {areaDirty && onSearchThisArea && lastBounds && (
           <button
             type="button"
@@ -472,6 +989,32 @@ export function NTripSmartMapCanvas({
           </button>
         )}
       </div>
+
+      {/* Dev-only diagnostic panel (never shipped to production users) */}
+      {import.meta.env.DEV && showDiagnostics && (
+        <div
+          data-testid="map-diagnostics-panel"
+          className="absolute top-12 left-3 z-30 w-64 rounded-lg border border-[#CBD5E1] bg-white/95 p-2.5 text-[10px] text-[#1E293B] shadow-md space-y-1 font-mono"
+        >
+          <div className="font-bold text-[#0F172A]">Map Diagnostics (Dev Only)</div>
+          <div>engine: {engine}</div>
+          <div>lifecycle: {lifecycle}</div>
+          <div>worker: {diagnostics.workerStatus}</div>
+          <div>webgl: {String(diagnostics.webglSupported)}</div>
+          <div>size: {diagnostics.containerWidth}x{diagnostics.containerHeight}px</div>
+          <div>styleLoaded: {String(diagnostics.styleLoaded)}</div>
+          <div>tiles: {diagnostics.tilesLoaded} ok / {diagnostics.tileErrors} err</div>
+          <div>markers: {markers.length}</div>
+          <div>initMs: {diagnostics.initDurationMs ?? 'pending'}</div>
+          <div className="truncate">styleUrl: {activeStylePreset.styleUrl}</div>
+          {diagnostics.fallbackReason && (
+            <div className="text-[#B45309] break-words">fallback: {diagnostics.fallbackReason}</div>
+          )}
+          {diagnostics.lastError && (
+            <div className="text-[#DC2626] break-words">err: {diagnostics.lastError}</div>
+          )}
+        </div>
+      )}
 
       {/* Controls */}
       <div className="absolute top-3 right-3 z-20 flex flex-col gap-1.5 items-end">
@@ -537,7 +1080,7 @@ export function NTripSmartMapCanvas({
                 {st.label}
               </button>
             ))}
-            {getMapStylePreset(stylePreset).supports3DBuildings && (
+            {activeStylePreset.supports3DBuildings && (
               <button
                 type="button"
                 onClick={() => setEnable3D((v) => !v)}
@@ -552,14 +1095,17 @@ export function NTripSmartMapCanvas({
         )}
       </div>
 
-      {statusNote && (
+      {statusNote && lifecycle !== 'UNAVAILABLE' && (
         <div className="absolute bottom-2 right-2 z-20 max-w-xs rounded-md bg-white/95 border border-[#E2E8F0] px-2.5 py-1 text-[10px] text-[#64748B] shadow-sm">
           {statusNote}
         </div>
       )}
 
-      {engine === 'unavailable' && (
-        <div className="absolute inset-0 z-10 flex items-center justify-center p-6 text-center bg-[#F1F5F9]">
+      {lifecycle === 'UNAVAILABLE' && (
+        <div
+          data-testid="map-unavailable-fallback"
+          className="absolute inset-0 z-10 flex items-center justify-center p-6 text-center bg-[#F1F5F9]"
+        >
           <div className="max-w-sm space-y-3 rounded-2xl border border-[#E2E8F0] bg-white p-5">
             <div className="text-sm font-bold text-[#10233F]">Map tiles unavailable</div>
             <p className="text-xs text-[#64748B]">
@@ -567,10 +1113,8 @@ export function NTripSmartMapCanvas({
             </p>
             <button
               type="button"
-              onClick={() => {
-                setEngine('initializing');
-                setRetryNonce((n) => n + 1);
-              }}
+              data-testid="map-retry-btn"
+              onClick={handleRetry}
               className="inline-flex items-center gap-1.5 rounded-lg bg-[#0066FF] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0052CC]"
             >
               <RefreshCw className="h-3.5 w-3.5" /> Retry Map
