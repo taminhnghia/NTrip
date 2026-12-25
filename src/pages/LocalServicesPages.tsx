@@ -31,6 +31,8 @@ import {
   resolveBusinessRules,
 } from '@/config/businessRuleRegistry';
 import { findCanonicalItemBySlug } from '@/services/canonicalCatalogService';
+import { getAllPartnerCrossModuleItems, resolvePackageIncludedRoute } from '@/services/interlinkService';
+import { RelatedModulesSection } from '@/components/common/RelatedModulesSection';
 import {
   checkSpaAppointmentAvailability,
   findAvailableDiningTable,
@@ -139,21 +141,40 @@ export function VenuesListPage({ kind }: { kind: LocalVenueKind }) {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {items.map((v) => {
             const minPrice = Math.min(...v.options.map((o) => o.priceVnd));
+            const subActionHref =
+              v.kind === 'coffee'
+                ? `/coffee/${v.slug}/menu`
+                : v.kind === 'wellness'
+                  ? `/wellness/${v.slug}/treatments`
+                  : `/restaurants/${v.slug}/menu`;
+            const subActionLabel =
+              v.kind === 'coffee'
+                ? (locale === 'vi' ? `Xem menu (${DEMO_CAFE_MENU.length} món)` : `View menu (${DEMO_CAFE_MENU.length})`)
+                : v.kind === 'wellness'
+                  ? (locale === 'vi' ? `Xem liệu trình (${DEMO_SPA_TREATMENTS.length} dịch vụ)` : `Treatments (${DEMO_SPA_TREATMENTS.length})`)
+                  : (locale === 'vi' ? 'Đặt bàn & Thực đơn' : 'Table & Menu');
             return (
-              <ServiceCard
-                key={v.id}
-                saveKey={`venue:${v.id}`}
-                to={lp(`${routePrefix}/${v.slug}`)}
-                image={v.images[0]}
-                title={v.title[locale]}
-                kicker={`${v.subCategory[locale]} · ${v.openingHours}`}
-                metaLine={`${v.priceRangeLabel} · ${v.rainyDayFriendly ? t('mkt.rainyDayFriendly') : v.address[locale]}`}
-                priceVnd={minPrice}
-                priceUnit={minPrice === 0 ? undefined : t('mkt.perOption')}
-                rating={v.rating}
-                reviewCount={v.reviewCount}
-                availabilityNote={v.confirmationMode === 'INSTANT' ? t('mkt.instantConfirm') : t('mkt.supplierConfirmRequired')}
-              />
+              <div key={v.id} className="flex flex-col gap-2">
+                <ServiceCard
+                  saveKey={`venue:${v.id}`}
+                  to={lp(`${routePrefix}/${v.slug}`)}
+                  image={v.images[0]}
+                  title={v.title[locale]}
+                  kicker={`${v.subCategory[locale]} · ${v.openingHours}`}
+                  metaLine={`${v.priceRangeLabel} · ${v.rainyDayFriendly ? t('mkt.rainyDayFriendly') : v.address[locale]}`}
+                  priceVnd={minPrice}
+                  priceUnit={minPrice === 0 ? undefined : t('mkt.perOption')}
+                  rating={v.rating}
+                  reviewCount={v.reviewCount}
+                  availabilityNote={v.confirmationMode === 'INSTANT' ? t('mkt.instantConfirm') : t('mkt.supplierConfirmRequired')}
+                />
+                <Link
+                  to={lp(subActionHref)}
+                  className="inline-flex items-center justify-center rounded-xl border border-[#E2E8F0] bg-white hover:border-[#0066FF] hover:text-[#0066FF] px-3 py-2 text-xs font-semibold text-[#172B4D] transition-colors"
+                >
+                  {subActionLabel}
+                </Link>
+              </div>
             );
           })}
         </div>
@@ -164,6 +185,9 @@ export function VenuesListPage({ kind }: { kind: LocalVenueKind }) {
 
 export function RestaurantsListPage() {
   return <VenuesListPage kind="restaurant" />;
+}
+export function CoffeeListPage() {
+  return <VenuesListPage kind="coffee" />;
 }
 export function WellnessListPage() {
   return <VenuesListPage kind="wellness" />;
@@ -345,42 +369,81 @@ export function VenueDetailPage({ backTo }: { backTo: string }) {
 
           {/* Connected Industry Workflow Engines */}
           {venue.kind === 'coffee' && (
-            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#B45309]">
-                  <Coffee className="h-4 w-4" /> Live Drink Customizer (Stable Option IDs)
+            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-1.5 text-sm font-bold text-[#B45309]">
+                  <Coffee className="h-4 w-4" />
+                  {locale === 'vi'
+                    ? `Menu đồ uống (${DEMO_CAFE_MENU.length} món)`
+                    : `Coffee Menu (${DEMO_CAFE_MENU.length} drinks)`}
                 </div>
-                <Link to={lp(`/coffee/${venue.slug}/menu`)} className="text-[11px] font-semibold text-[#0066FF] hover:underline">
-                  Full digital menu
+                <Link
+                  to={lp(`/coffee/${venue.slug}/menu`)}
+                  className="inline-flex items-center rounded-lg bg-[#0066FF] hover:bg-[#0052CC] px-3 py-1.5 text-xs font-semibold text-white transition-colors"
+                >
+                  {locale === 'vi' ? 'Mở menu đầy đủ & đặt món' : 'Full digital menu & order'}
                 </Link>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-                <select
-                  value={coffeeItemId}
-                  onChange={(e) => {
-                    const next = DEMO_CAFE_MENU.find((m) => m.id === e.target.value) ?? DEMO_CAFE_MENU[0];
-                    setCoffeeItemId(next.id);
-                    setCoffeeSizeId(next.sizes?.[0]?.id ?? '');
-                    setCoffeeMilkId(next.milkOptions?.[0]?.id ?? '');
-                    setCoffeeToppingIds([]);
-                  }}
-                  className="h-9 rounded-lg border border-[#E2E8F0] px-2 bg-white"
-                >
-                  {DEMO_CAFE_MENU.map((m) => <option key={m.id} value={m.id}>{m.name[locale]}</option>)}
-                </select>
-                <select value={coffeeSizeId} onChange={(e) => setCoffeeSizeId(e.target.value)} className="h-9 rounded-lg border border-[#E2E8F0] px-2 bg-white">
-                  {(coffeeItem.sizes ?? []).map((s) => <option key={s.id} value={s.id}>{s.label[locale]} (+{fmt(s.priceDeltaVnd)})</option>)}
-                </select>
-                <select value={coffeeMilkId} onChange={(e) => setCoffeeMilkId(e.target.value)} className="h-9 rounded-lg border border-[#E2E8F0] px-2 bg-white">
-                  <option value="">No extra milk</option>
-                  {(coffeeItem.milkOptions ?? []).map((mk) => <option key={mk.id} value={mk.id}>{mk.label[locale]} (+{fmt(mk.priceDeltaVnd)})</option>)}
-                </select>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {DEMO_CAFE_MENU.map((m) => (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => {
+                      setCoffeeItemId(m.id);
+                      setCoffeeSizeId(m.sizes?.[0]?.id ?? '');
+                      setCoffeeMilkId(m.milkOptions?.[0]?.id ?? '');
+                      setCoffeeToppingIds([]);
+                    }}
+                    className={`text-left rounded-xl border p-3 transition-colors ${
+                      coffeeItemId === m.id ? 'border-[#0066FF] bg-[#EFF6FF]' : 'border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#94A3B8]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-[10px] font-bold uppercase text-[#0F766E]">{m.category}</div>
+                        <div className="text-xs font-bold text-[#10233F]">{m.name[locale]}</div>
+                      </div>
+                      <span className="text-xs font-bold text-[#10233F] tabular-nums shrink-0">{fmt(m.basePriceVnd)}</span>
+                    </div>
+                    <p className="text-[11px] text-[#64748B] line-clamp-2 mt-1">{m.description[locale]}</p>
+                  </button>
+                ))}
               </div>
-              {coffeeCalc && (
-                <div className="text-xs font-semibold text-[#10233F]">
-                  {coffeeCalc.ok ? `Sample cup price: ${fmt(coffeeCalc.line.lineTotalVnd)} (0% pickup markup)` : `Validation error: ${coffeeCalc.message}`}
+
+              <div className="pt-2 border-t border-[#F1F5F9] space-y-2">
+                <div className="text-[11px] font-semibold text-[#64748B]">
+                  {locale === 'vi' ? 'Tùy chỉnh nhanh giá ly mẫu (không phụ thu pickup):' : 'Quick cup customizer (0% pickup markup):'}
                 </div>
-              )}
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                  <select
+                    value={coffeeItemId}
+                    onChange={(e) => {
+                      const next = DEMO_CAFE_MENU.find((m) => m.id === e.target.value) ?? DEMO_CAFE_MENU[0];
+                      setCoffeeItemId(next.id);
+                      setCoffeeSizeId(next.sizes?.[0]?.id ?? '');
+                      setCoffeeMilkId(next.milkOptions?.[0]?.id ?? '');
+                      setCoffeeToppingIds([]);
+                    }}
+                    className="h-9 rounded-lg border border-[#E2E8F0] px-2 bg-white"
+                  >
+                    {DEMO_CAFE_MENU.map((m) => <option key={m.id} value={m.id}>{m.name[locale]}</option>)}
+                  </select>
+                  <select value={coffeeSizeId} onChange={(e) => setCoffeeSizeId(e.target.value)} className="h-9 rounded-lg border border-[#E2E8F0] px-2 bg-white">
+                    {(coffeeItem.sizes ?? []).map((s) => <option key={s.id} value={s.id}>{s.label[locale]} (+{fmt(s.priceDeltaVnd)})</option>)}
+                  </select>
+                  <select value={coffeeMilkId} onChange={(e) => setCoffeeMilkId(e.target.value)} className="h-9 rounded-lg border border-[#E2E8F0] px-2 bg-white">
+                    <option value="">No extra milk</option>
+                    {(coffeeItem.milkOptions ?? []).map((mk) => <option key={mk.id} value={mk.id}>{mk.label[locale]} (+{fmt(mk.priceDeltaVnd)})</option>)}
+                  </select>
+                </div>
+                {coffeeCalc && (
+                  <div className="text-xs font-semibold text-[#10233F]">
+                    {coffeeCalc.ok ? `Sample cup price: ${fmt(coffeeCalc.line.lineTotalVnd)} (0% pickup markup)` : `Validation error: ${coffeeCalc.message}`}
+                  </div>
+                )}
+              </div>
             </div>
           )}
 
@@ -403,32 +466,68 @@ export function VenueDetailPage({ backTo }: { backTo: string }) {
           )}
 
           {venue.kind === 'wellness' && spaCheck && (
-            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0F766E]">
-                  <Sparkles className="h-4 w-4" /> Staff + Room + Equipment Guard
+            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="inline-flex items-center gap-1.5 text-sm font-bold text-[#0F766E]">
+                  <Sparkles className="h-4 w-4" />
+                  {locale === 'vi'
+                    ? `Dịch vụ & liệu trình Spa (${DEMO_SPA_TREATMENTS.length} dịch vụ)`
+                    : `Spa Treatments & Services (${DEMO_SPA_TREATMENTS.length})`}
                 </div>
-                <Link to={lp(`/wellness/${venue.slug}/treatments`)} className="text-[11px] font-semibold text-[#0066FF] hover:underline">
-                  Full spa scheduler
+                <Link
+                  to={lp(`/wellness/${venue.slug}/treatments`)}
+                  className="inline-flex items-center rounded-lg bg-[#0066FF] hover:bg-[#0052CC] px-3 py-1.5 text-xs font-semibold text-white transition-colors"
+                >
+                  {locale === 'vi' ? 'Đặt lịch & chọn KTV' : 'Full spa scheduler'}
                 </Link>
               </div>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
-                <select value={spaTreatmentId} onChange={(e) => setSpaTreatmentId(e.target.value)} className="h-9 rounded-lg border border-[#E2E8F0] px-2 bg-white">
-                  {DEMO_SPA_TREATMENTS.map((tr) => <option key={tr.id} value={tr.id}>{tr.name[locale]}</option>)}
-                </select>
-                <select value={spaStaffId} onChange={(e) => setSpaStaffId(e.target.value)} className="h-9 rounded-lg border border-[#E2E8F0] px-2 bg-white">
-                  {DEMO_SPA_STAFF.map((st) => <option key={st.staffId} value={st.staffId}>{st.name}</option>)}
-                </select>
-                <select value={spaRoomId} onChange={(e) => setSpaRoomId(e.target.value)} className="h-9 rounded-lg border border-[#E2E8F0] px-2 bg-white">
-                  <option value="room-zen-1">Room Zen 1</option>
-                  <option value="room-zen-2">Room Zen 2</option>
-                  <option value="room-wash-1">Herbal Wash Room</option>
-                </select>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {DEMO_SPA_TREATMENTS.map((tr) => (
+                  <button
+                    key={tr.id}
+                    type="button"
+                    onClick={() => setSpaTreatmentId(tr.id)}
+                    className={`text-left rounded-xl border p-3 transition-colors ${
+                      spaTreatmentId === tr.id ? 'border-[#0066FF] bg-[#EFF6FF]' : 'border-[#E2E8F0] bg-[#F8FAFC] hover:border-[#94A3B8]'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="text-[10px] font-bold uppercase text-[#0F766E]">{tr.durationMinutes} min · +{tr.prepMinutes + tr.cleanupMinutes}m buffer</div>
+                        <div className="text-xs font-bold text-[#10233F]">{tr.name[locale]}</div>
+                      </div>
+                      <span className="text-xs font-bold text-[#10233F] tabular-nums shrink-0">{fmt(tr.basePriceVnd)}</span>
+                    </div>
+                    <p className="text-[11px] text-[#64748B] line-clamp-2 mt-1">{tr.description[locale]}</p>
+                  </button>
+                ))}
               </div>
-              <div className={`rounded-lg px-3 py-2 text-xs font-medium ${spaCheck.available ? 'bg-[#ECFDF5] text-[#0F766E]' : 'bg-[#FEF2F2] text-[#DC2626]'}`}>
-                {spaCheck.available
-                  ? `Slot available · Ends ${spaCheck.endTime} (${spaCheck.totalBlockMinutes} min total incl. prep/cleanup)`
-                  : `Conflict detected: ${spaCheck.reason?.replace(/_/g, ' ')}`}
+
+              <div className="pt-2 border-t border-[#F1F5F9] space-y-2">
+                <div className="text-[11px] font-semibold text-[#64748B]">
+                  {locale === 'vi'
+                    ? 'Kiểm tra lịch trống KTV + Phòng + Thiết bị:'
+                    : 'Staff + Room + Equipment Availability Guard:'}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                  <select value={spaTreatmentId} onChange={(e) => setSpaTreatmentId(e.target.value)} className="h-9 rounded-lg border border-[#E2E8F0] px-2 bg-white">
+                    {DEMO_SPA_TREATMENTS.map((tr) => <option key={tr.id} value={tr.id}>{tr.name[locale]}</option>)}
+                  </select>
+                  <select value={spaStaffId} onChange={(e) => setSpaStaffId(e.target.value)} className="h-9 rounded-lg border border-[#E2E8F0] px-2 bg-white">
+                    {DEMO_SPA_STAFF.map((st) => <option key={st.staffId} value={st.staffId}>{st.name} (★ {st.rating})</option>)}
+                  </select>
+                  <select value={spaRoomId} onChange={(e) => setSpaRoomId(e.target.value)} className="h-9 rounded-lg border border-[#E2E8F0] px-2 bg-white">
+                    <option value="room-zen-1">Room Zen 1</option>
+                    <option value="room-zen-2">Room Zen 2</option>
+                    <option value="room-wash-1">Herbal Wash Room</option>
+                  </select>
+                </div>
+                <div className={`rounded-lg px-3 py-2 text-xs font-medium ${spaCheck.available ? 'bg-[#ECFDF5] text-[#0F766E]' : 'bg-[#FEF2F2] text-[#DC2626]'}`}>
+                  {spaCheck.available
+                    ? `Slot available · Ends ${spaCheck.endTime} (${spaCheck.totalBlockMinutes} min total incl. prep/cleanup)`
+                    : `Conflict detected: ${spaCheck.reason?.replace(/_/g, ' ')}`}
+                </div>
               </div>
             </div>
           )}
@@ -493,6 +592,13 @@ export function VenueDetailPage({ backTo }: { backTo: string }) {
           </div>
         </aside>
       </div>
+
+      <RelatedModulesSection
+        destinationSlug={venue.destinationSlug}
+        currentId={venue.id}
+        currentModule={venue.kind}
+        supplierId={venue.supplierId}
+      />
     </div>
   );
 }
@@ -665,6 +771,13 @@ export function LocalProductDetailPage() {
           </div>
         </div>
       </div>
+
+      <RelatedModulesSection
+        destinationSlug={product.destinationSlug}
+        currentId={product.id}
+        currentModule="local_product"
+        supplierId={product.supplierId}
+      />
     </div>
   );
 }
@@ -782,12 +895,30 @@ export function PackageDetailPage() {
           <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
             <h2 className="text-base font-bold text-[#172B4D]">{t('mkt.packageIncludedBreakdown')}</h2>
             <ul className="space-y-2 text-sm">
-              {pkg.includedItems.map((it, i) => (
-                <li key={i} className="flex items-center justify-between gap-3 py-1.5 border-b border-[#F1F5F9] last:border-0">
-                  <span className="inline-flex items-center gap-2"><Check className="h-4 w-4 text-[#0F766E]" />{it.title[locale]}</span>
-                  <span className="text-xs text-[#64748B] line-through tabular-nums">{fmt(it.standaloneValueVnd)}</span>
-                </li>
-              ))}
+              {pkg.includedItems.map((it, i) => {
+                const itemRoute = resolvePackageIncludedRoute(it);
+                return (
+                  <li key={i} className="flex items-center justify-between gap-3 py-1.5 border-b border-[#F1F5F9] last:border-0">
+                    {itemRoute ? (
+                      <Link
+                        to={lp(itemRoute)}
+                        className="inline-flex items-center gap-2 text-[#172B4D] hover:text-[#0066FF] font-medium transition-colors"
+                      >
+                        <Check className="h-4 w-4 text-[#0F766E] shrink-0" />
+                        <span className="underline decoration-[#CBD5E1] hover:decoration-[#0066FF] underline-offset-2">
+                          {it.title[locale]}
+                        </span>
+                      </Link>
+                    ) : (
+                      <span className="inline-flex items-center gap-2">
+                        <Check className="h-4 w-4 text-[#0F766E] shrink-0" />
+                        {it.title[locale]}
+                      </span>
+                    )}
+                    <span className="text-xs text-[#64748B] line-through tabular-nums">{fmt(it.standaloneValueVnd)}</span>
+                  </li>
+                );
+              })}
             </ul>
             <div className="flex justify-between text-xs text-[#0F766E] font-semibold pt-2">
               <span>{t('mkt.savingsVsStandalone')}</span>
@@ -822,6 +953,13 @@ export function PackageDetailPage() {
           </div>
         </aside>
       </div>
+
+      <RelatedModulesSection
+        destinationSlug={pkg.destinationSlug}
+        currentId={pkg.id}
+        currentModule="package"
+        supplierId={pkg.supplierId}
+      />
     </div>
   );
 }
@@ -830,22 +968,36 @@ export function PartnerDetailPage() {
   const { slug = '' } = useParams<{ slug: string }>();
   const { locale, t, lp } = useI18n();
   const partner = getPartnerBySlug(slug);
-  const [activeTab, setActiveTab] = useState<'all' | 'tours' | 'tickets' | 'vehicles'>('all');
+  const [activeTab, setActiveTab] = useState<string>('all');
+
+  const allItems = useMemo(
+    () => (partner ? getAllPartnerCrossModuleItems(partner.id, locale) : []),
+    [partner, locale]
+  );
 
   if (!partner) {
     return <div className="max-w-3xl mx-auto px-4 py-16 text-center">{t('common.notFoundTitle')}</div>;
   }
 
-  const tours = DEMO_TOURS.filter((x) => x.supplierId === partner.id);
-  const tickets = DEMO_TICKETS.filter((x) => x.supplierId === partner.id);
-  const vehicles = DEMO_VEHICLES.filter((x) => x.supplierId === partner.id);
+  const moduleGroups = Array.from(
+    allItems.reduce((acc, item) => {
+      const list = acc.get(item.module) ?? { label: item.moduleLabel, items: [] as typeof allItems };
+      list.items.push(item);
+      acc.set(item.module, list);
+      return acc;
+    }, new Map<string, { label: string; items: typeof allItems }>())
+  );
 
-  const tabs: Array<{ id: 'all' | 'tours' | 'tickets' | 'vehicles'; label: string; count: number }> = [
-    { id: 'all', label: 'All', count: tours.length + tickets.length + vehicles.length },
-    ...(tours.length > 0 ? [{ id: 'tours' as const, label: t('mkt.toursTitle'), count: tours.length }] : []),
-    ...(tickets.length > 0 ? [{ id: 'tickets' as const, label: t('mkt.ticketsTitle'), count: tickets.length }] : []),
-    ...(vehicles.length > 0 ? [{ id: 'vehicles' as const, label: t('mkt.rentalsTitle'), count: vehicles.length }] : []),
-  ];
+  const visibleItems = activeTab === 'all' ? allItems : allItems.filter((i) => i.module === activeTab);
+
+  // Determine primary destination from partner offerings to link back to destination hub
+  const primaryDestSlug =
+    DEMO_VENUES.find((v) => v.supplierId === partner.id)?.destinationSlug ??
+    DEMO_TOURS.find((x) => x.supplierId === partner.id)?.destinationSlug ??
+    DEMO_TICKETS.find((x) => x.supplierId === partner.id)?.destinationSlug ??
+    DEMO_VEHICLES.find((x) => x.supplierId === partner.id)?.destinationSlug ??
+    DEMO_PACKAGES.find((x) => x.supplierId === partner.id)?.destinationSlug ??
+    'da-lat';
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-8">
@@ -865,54 +1017,60 @@ export function PartnerDetailPage() {
         <p className="text-[11px] text-[#64748B]">
           Dữ liệu đối tác chỉ hiển thị ở chế độ trải nghiệm (Public Demo). Cổng quản trị đối tác NTrip Pro hoạt động độc lập và chưa kết nối backend thương mại.
         </p>
-        {tabs.length > 1 && (
+        {moduleGroups.length > 0 && (
           <div className="flex flex-wrap gap-2 pt-3">
-            {tabs.map((tb) => (
+            <button
+              type="button"
+              onClick={() => setActiveTab('all')}
+              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+                activeTab === 'all' ? 'border-[#0066FF] bg-[#EFF6FF] text-[#0066FF]' : 'border-[#E2E8F0] bg-white text-[#64748B]'
+              }`}
+            >
+              All ({allItems.length})
+            </button>
+            {moduleGroups.map(([modKey, grp]) => (
               <button
-                key={tb.id}
+                key={modKey}
                 type="button"
-                onClick={() => setActiveTab(tb.id)}
+                onClick={() => setActiveTab(modKey)}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
-                  activeTab === tb.id ? 'border-[#0066FF] bg-[#EFF6FF] text-[#0066FF]' : 'border-[#E2E8F0] bg-white text-[#64748B]'
+                  activeTab === modKey ? 'border-[#0066FF] bg-[#EFF6FF] text-[#0066FF]' : 'border-[#E2E8F0] bg-white text-[#64748B]'
                 }`}
               >
-                {tb.label} ({tb.count})
+                {grp.label} ({grp.items.length})
               </button>
             ))}
           </div>
         )}
       </div>
 
-      {tours.length > 0 && (activeTab === 'all' || activeTab === 'tours') && (
+      {visibleItems.length > 0 && (
         <section className="space-y-4">
-          <h2 className="text-lg font-bold text-[#172B4D]">{t('mkt.toursTitle')}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {tours.map((x) => (
-              <ServiceCard key={x.id} saveKey={`tour:${x.id}`} to={lp(`/tours/${x.slug}`)} image={x.images[0]} title={x.title[locale]} kicker={`${x.durationHours}h`} metaLine={x.subtitle[locale]} priceVnd={x.adultPriceVnd} priceUnit={t('mkt.perAdult')} rating={x.rating} reviewCount={x.reviewCount} />
+            {visibleItems.map((x) => (
+              <ServiceCard
+                key={x.key}
+                saveKey={x.key}
+                to={lp(x.href)}
+                image={x.image}
+                title={x.title}
+                kicker={x.moduleLabel}
+                metaLine={x.subtitle}
+                priceVnd={x.priceVnd}
+                priceUnit={x.priceVnd === 0 ? undefined : t('mkt.perOption')}
+                rating={x.rating ?? 4.8}
+                reviewCount={24}
+              />
             ))}
           </div>
         </section>
       )}
-      {tickets.length > 0 && (activeTab === 'all' || activeTab === 'tickets') && (
-        <section className="space-y-4">
-          <h2 className="text-lg font-bold text-[#172B4D]">{t('mkt.ticketsTitle')}</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {tickets.map((x) => (
-              <ServiceCard key={x.id} saveKey={`ticket:${x.id}`} to={lp(`/tickets/${x.slug}`)} image={x.images[0]} title={x.title[locale]} kicker={x.openingHours} metaLine={x.subtitle[locale]} priceVnd={x.options[0]?.priceVnd ?? 0} priceUnit={t('mkt.fromPerTicket')} rating={x.rating} reviewCount={x.reviewCount} />
-            ))}
-          </div>
-        </section>
-      )}
-      {vehicles.length > 0 && (activeTab === 'all' || activeTab === 'vehicles') && (
-        <section className="space-y-4">
-          <h2 className="text-lg font-bold text-[#172B4D]">{t('mkt.rentalsTitle')}</h2>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {vehicles.map((x) => (
-              <ServiceCard key={x.id} saveKey={`vehicle:${x.id}`} to={lp(`/rentals/${x.slug}`)} image={x.images[0]} title={x.name} kicker={`${x.transmission} · ${x.fuel}`} metaLine={x.brand} priceVnd={x.dailyRateVnd} priceUnit={t('mkt.perDay')} rating={x.rating} reviewCount={x.reviewCount} />
-            ))}
-          </div>
-        </section>
-      )}
+
+      <RelatedModulesSection
+        destinationSlug={primaryDestSlug}
+        currentId={partner.id}
+        currentModule="partner"
+      />
     </div>
   );
 }

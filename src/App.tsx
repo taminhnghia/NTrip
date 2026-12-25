@@ -58,6 +58,7 @@ const RestaurantsListPage = lazy(() => import('@/pages/LocalServicesPages').then
 const RestaurantDetailPage = lazy(() => import('@/pages/LocalServicesPages').then((m) => ({ default: m.RestaurantDetailPage })));
 const WellnessListPage = lazy(() => import('@/pages/LocalServicesPages').then((m) => ({ default: m.WellnessListPage })));
 const WellnessDetailPage = lazy(() => import('@/pages/LocalServicesPages').then((m) => ({ default: m.WellnessDetailPage })));
+const CoffeeListPage = lazy(() => import('@/pages/LocalServicesPages').then((m) => ({ default: m.CoffeeListPage })));
 const CoffeeDetailPage = lazy(() => import('@/pages/LocalServicesPages').then((m) => ({ default: m.CoffeeDetailPage })));
 const LocalProductsListPage = lazy(() => import('@/pages/LocalServicesPages').then((m) => ({ default: m.LocalProductsListPage })));
 const LocalProductDetailPage = lazy(() => import('@/pages/LocalServicesPages').then((m) => ({ default: m.LocalProductDetailPage })));
@@ -245,7 +246,7 @@ function LocaleShell() {
           <Route path="wellness/:slug" element={<WellnessDetailPage />} />
           <Route path="food" element={<ExperienceHubPage kind="food" />} />
           <Route path="food/:slug" element={<RestaurantMenuReservationPage />} />
-          <Route path="coffee" element={<ExperienceHubPage kind="coffee" />} />
+          <Route path="coffee" element={<CoffeeListPage />} />
           <Route path="coffee/:slug/menu" element={<CoffeeMenuV2Page />} />
           <Route path="coffee/:slug" element={<CoffeeDetailPage />} />
           <Route path="local-products" element={<LocalProductsListPage />} />

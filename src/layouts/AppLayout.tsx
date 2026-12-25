@@ -82,6 +82,19 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const unreadCount = notifications.filter((n) => !n.read).length + v2Notifications.filter((n) => !n.read).length;
 
   useEffect(() => {
+    if (location.hash) {
+      const target = document.getElementById(location.hash.slice(1));
+      if (target) {
+        target.scrollIntoView({ behavior: 'auto' });
+        return;
+      }
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
+  }, [location.pathname, location.search, location.hash]);
+
+  useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 24);
     window.addEventListener('scroll', onScroll, { passive: true });
     return () => window.removeEventListener('scroll', onScroll);
@@ -321,7 +334,17 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
       {/* Footer */}
       {!isReelsPage && (
-        <footer className="bg-[#10233F] text-white/90 mt-16 no-print">
+        <footer
+          className="bg-[#10233F] text-white/90 mt-16 no-print"
+          onClick={(e) => {
+            const anchor = (e.target as HTMLElement | null)?.closest('a');
+            if (anchor) {
+              window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+              document.documentElement.scrollTop = 0;
+              document.body.scrollTop = 0;
+            }
+          }}
+        >
           <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-12">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-8 pb-10 border-b border-white/10">
               <div className="col-span-2 md:col-span-1 space-y-3">

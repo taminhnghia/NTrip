@@ -18,6 +18,7 @@ import { useNTripStore } from '@/stores/useNTripStore';
 import { ServiceCard } from '@/components/marketplace/ServiceCard';
 import { SmartImage } from '@/components/common/SmartImage';
 import { IndustryStorefrontView } from '@/components/v50/IndustryStorefrontView';
+import { RelatedModulesSection } from '@/components/common/RelatedModulesSection';
 import { MOBILITY_ROUTES_V50, calculateMobilityPlanV50 } from '@/services/v50SuperCoreService';
 
 const DEFAULT_START_DATE = format(addDays(new Date(), 3), 'yyyy-MM-dd');
@@ -303,6 +304,13 @@ export function RentalDetailPage() {
           </div>
         </aside>
       </div>
+
+      <RelatedModulesSection
+        destinationSlug={vehicle.destinationSlug}
+        currentId={vehicle.id}
+        currentModule="vehicle"
+        supplierId={vehicle.supplierId}
+      />
     </div>
   );
 }
@@ -521,6 +529,13 @@ export function TransferDetailPage() {
           </div>
         </aside>
       </div>
+
+      <RelatedModulesSection
+        destinationSlug={transfer.destinationSlug}
+        currentId={transfer.id}
+        currentModule="transfer"
+        supplierId={transfer.supplierId}
+      />
     </div>
   );
 }

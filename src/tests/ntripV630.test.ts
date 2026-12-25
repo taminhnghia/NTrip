@@ -39,6 +39,13 @@ import {
 } from '../services/localServicesEngine';
 import { evaluateRefundTransition } from '../../server/lib/refundStateMachine';
 import { generateEcosystemDataset } from '../data/ecosystemGeneratorV62';
+import { DEMO_PACKAGES } from '../data/packagesData';
+import {
+  findPackagesContainingRefId,
+  getAllPartnerCrossModuleItems,
+  getRelatedEcosystemContext,
+  resolvePackageIncludedRoute,
+} from '../services/interlinkService';
 
 let passed = 0;
 
@@ -339,6 +346,35 @@ async function main() {
     });
     assert.equal(denied.allowed, false);
     assert.equal(denied.reason, 'INSUFFICIENT_ROLE');
+  });
+
+  // Cross-Module Interlinking Integrity
+  await test('V630-LINK. Bidirectional interlink resolves 100% package includedItems, bundles, partner & destination modules', () => {
+    for (const pkg of DEMO_PACKAGES) {
+      for (const item of pkg.includedItems) {
+        const href = resolvePackageIncludedRoute(item);
+        assert.ok(href && href.startsWith('/'), `Unresolved package item ${item.refId} in ${pkg.id}`);
+        // Reverse lookup: item must link back to its containing package
+        const reversePkgs = findPackagesContainingRefId(item.refId);
+        assert.ok(
+          reversePkgs.some((p) => p.id === pkg.id),
+          `Reverse link missing from ${item.refId} to ${pkg.id}`
+        );
+      }
+    }
+    const partnerItems = getAllPartnerCrossModuleItems('sup-dalat-trails', 'vi');
+    assert.ok(partnerItems.length >= 2, 'Expected partner to link across multiple modules');
+
+    const ctx = getRelatedEcosystemContext({
+      destinationSlug: 'da-lat',
+      currentId: 'prop-1',
+      currentModule: 'stay',
+      locale: 'vi',
+    });
+    assert.ok(ctx.destination?.href === '/destinations/da-lat');
+    assert.equal(ctx.quickModuleLinks.length, 11);
+    assert.ok(ctx.containingPackages.length >= 1);
+    assert.ok(ctx.relatedItems.every((i) => i.href.startsWith('/')));
   });
 
   console.log(`\nNTrip V6.3.0 Suite: ${passed} PASS / 0 FAIL`);

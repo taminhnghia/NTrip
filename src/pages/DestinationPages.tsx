@@ -237,37 +237,37 @@ export function DestinationDetailPage() {
         {/* Places / Food / Coffee / Experiences */}
         <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5">
-            <h2 className="font-bold text-sm text-[#10233F] mb-3 inline-flex items-center gap-1.5">
+            <Link to={lp(`/tickets?dest=${dest.slug}`)} className="font-bold text-sm text-[#10233F] hover:text-[#0066FF] mb-3 inline-flex items-center gap-1.5">
               <MapPin className="h-4 w-4 text-[#0066FF]" />
               {t('property.nearbyAttractions')}
-            </h2>
+            </Link>
             <ul className="space-y-2 text-xs text-[#64748B]">
               {dest.attractions.map((a, i) => <li key={i}>• {a[locale]}</li>)}
             </ul>
           </div>
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5">
-            <h2 className="font-bold text-sm text-[#10233F] mb-3 inline-flex items-center gap-1.5">
+            <Link to={lp(`/restaurants?dest=${dest.slug}`)} className="font-bold text-sm text-[#10233F] hover:text-[#0066FF] mb-3 inline-flex items-center gap-1.5">
               <Utensils className="h-4 w-4 text-[#FF681F]" />
               {t('property.nearbyFood')}
-            </h2>
+            </Link>
             <ul className="space-y-2 text-xs text-[#64748B]">
               {dest.foodHighlights.map((f, i) => <li key={i}>• {f[locale]}</li>)}
             </ul>
           </div>
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5">
-            <h2 className="font-bold text-sm text-[#10233F] mb-3 inline-flex items-center gap-1.5">
+            <Link to={lp(`/coffee?dest=${dest.slug}`)} className="font-bold text-sm text-[#10233F] hover:text-[#0066FF] mb-3 inline-flex items-center gap-1.5">
               <Coffee className="h-4 w-4 text-[#10233F]" />
               {t('categories.coffee')}
-            </h2>
+            </Link>
             <ul className="space-y-2 text-xs text-[#64748B]">
               {(guide?.coffeeSpots ?? []).map((c, i) => <li key={i}>• {c[locale]}</li>)}
             </ul>
           </div>
           <div className="bg-white rounded-2xl border border-[#E2E8F0] p-5">
-            <h2 className="font-bold text-sm text-[#10233F] mb-3 inline-flex items-center gap-1.5">
+            <Link to={lp(`/tours?dest=${dest.slug}`)} className="font-bold text-sm text-[#10233F] hover:text-[#0066FF] mb-3 inline-flex items-center gap-1.5">
               <Compass className="h-4 w-4 text-[#00B8A9]" />
               {t('categories.experience')}
-            </h2>
+            </Link>
             <ul className="space-y-2 text-xs text-[#64748B]">
               {(guide?.experiences ?? []).map((e, i) => <li key={i}>• {e[locale]}</li>)}
             </ul>
@@ -315,13 +315,18 @@ export function DestinationDetailPage() {
         <section className="space-y-4">
           <div className="flex flex-wrap gap-2">
             {[
+              { to: `/stays?dest=${dest.slug}`, label: t('nav.stays') },
+              { to: `/coffee?dest=${dest.slug}`, label: t('mkt.coffeeTitle') },
+              { to: `/restaurants?dest=${dest.slug}`, label: t('mkt.restaurantsTitle') },
+              { to: `/wellness?dest=${dest.slug}`, label: t('mkt.wellnessTitle') },
               { to: `/tours?dest=${dest.slug}`, label: t('mkt.toursTitle') },
               { to: `/tickets?dest=${dest.slug}`, label: t('mkt.ticketsTitle') },
               { to: `/rentals?dest=${dest.slug}`, label: t('mkt.rentalsTitle') },
               { to: `/transfers?dest=${dest.slug}`, label: t('mkt.transfersTitle') },
-              { to: `/restaurants?dest=${dest.slug}`, label: t('mkt.restaurantsTitle') },
-              { to: `/wellness?dest=${dest.slug}`, label: t('mkt.wellnessTitle') },
+              { to: `/workshops?dest=${dest.slug}`, label: 'Workshops' },
+              { to: `/local-products?dest=${dest.slug}`, label: t('mkt.localProductsTitle') },
               { to: `/packages?dest=${dest.slug}`, label: t('mkt.packagesTitle') },
+              { to: `/search?dest=${dest.slug}`, label: t('nav.search') || 'Map & Search' },
             ].map((link) => (
               <Link
                 key={link.to}

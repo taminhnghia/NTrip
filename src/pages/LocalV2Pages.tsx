@@ -33,6 +33,7 @@ import {
 import type { FoodOrderLine } from '@/types/v2';
 import { SmartImage } from '@/components/common/SmartImage';
 import { EntityNotFound } from '@/components/common/EntityStates';
+import { RelatedModulesSection } from '@/components/common/RelatedModulesSection';
 
 const TOMORROW = format(addDays(new Date(), 1), 'yyyy-MM-dd');
 
@@ -62,7 +63,7 @@ export function LocalMarketplaceHubPage() {
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link to={lp('/coffee/morning-mist-roasters-da-lat-demo/menu')} className="rounded-xl bg-[#0066FF] hover:bg-[#0052CC] px-4 py-2.5 text-xs font-semibold text-white">
+          <Link to={lp('/coffee/mist-roasters-da-lat-demo/menu')} className="rounded-xl bg-[#0066FF] hover:bg-[#0052CC] px-4 py-2.5 text-xs font-semibold text-white">
             Thử đặt Cà phê ngay
           </Link>
           <Link to={lp('/near-me')} className="rounded-xl bg-white/10 hover:bg-white/20 px-4 py-2.5 text-xs font-semibold text-white">
@@ -384,12 +385,17 @@ function CoffeeMenuV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number] })
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-6">
-      <Link to={lp('/local')} className="inline-flex items-center gap-1.5 text-sm text-[#64748B] hover:text-[#0066FF]">
-        <ArrowLeft className="h-4 w-4" /> Local Marketplace
-      </Link>
+      <div className="flex flex-wrap items-center gap-4 text-sm">
+        <Link to={lp(`/coffee/${venue.slug}`)} className="inline-flex items-center gap-1.5 text-[#64748B] hover:text-[#0066FF]">
+          <ArrowLeft className="h-4 w-4" /> {venue.title[locale]}
+        </Link>
+        <Link to={lp('/coffee')} className="text-xs font-semibold text-[#0066FF] hover:underline">
+          Tất cả quán cà phê
+        </Link>
+      </div>
       <div className="space-y-1">
         <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B45309]">
-          <Coffee className="h-4 w-4" /> DIGITAL COFFEE MENU (DEMO)
+          <Coffee className="h-4 w-4" /> DIGITAL COFFEE MENU (DEMO · {DEMO_CAFE_MENU.length} món)
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold text-[#172B4D]">{venue.title[locale]}</h1>
       </div>
@@ -560,6 +566,13 @@ function CoffeeMenuV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number] })
           </button>
         </aside>
       </div>
+
+      <RelatedModulesSection
+        destinationSlug={venue.destinationSlug}
+        currentId={venue.id}
+        currentModule="coffee"
+        supplierId={venue.supplierId}
+      />
     </div>
   );
 }
@@ -759,14 +772,19 @@ function SpaTreatmentsV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number]
   };
 
   return (
-    <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8 space-y-6">
-      <Link to={lp('/wellness')} className="inline-flex items-center gap-1.5 text-sm text-[#64748B] hover:text-[#0066FF]">
-        <ArrowLeft className="h-4 w-4" /> Spa & Wellness
-      </Link>
+    <div className="max-w-[1040px] mx-auto px-4 sm:px-6 py-8 space-y-6">
+      <div className="flex flex-wrap items-center gap-4 text-sm">
+        <Link to={lp(`/wellness/${venue.slug}`)} className="inline-flex items-center gap-1.5 text-[#64748B] hover:text-[#0066FF]">
+          <ArrowLeft className="h-4 w-4" /> {venue.title[locale]}
+        </Link>
+        <Link to={lp('/wellness')} className="text-xs font-semibold text-[#0066FF] hover:underline">
+          Tất cả Spa & Wellness
+        </Link>
+      </div>
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-5">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F766E]">
-            <Sparkles className="h-4 w-4" /> STAFF + ROOM COLLISION GUARD (DEMO)
+            <Sparkles className="h-4 w-4" /> DỊCH VỤ & LIỆU TRÌNH SPA (DEMO · {DEMO_SPA_TREATMENTS.length} dịch vụ)
           </div>
           <h1 className="text-2xl font-bold text-[#172B4D]">{venue.title[locale]}</h1>
           <p className="text-xs text-[#64748B]">Tự động khóa thời gian chuẩn bị + trị liệu + dọn phòng để chống trùng cả KTV và phòng.</p>
@@ -778,10 +796,11 @@ function SpaTreatmentsV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number]
               key={tr.id}
               type="button"
               onClick={() => setTreatmentId(tr.id)}
-              className={`text-left rounded-2xl border p-4 ${treatmentId === tr.id ? 'border-[#0066FF] bg-[#EFF6FF]' : 'border-[#E2E8F0]'}`}
+              className={`text-left rounded-2xl border p-4 transition-colors ${treatmentId === tr.id ? 'border-[#0066FF] bg-[#EFF6FF]' : 'border-[#E2E8F0] hover:border-[#94A3B8]'}`}
             >
               <div className="text-sm font-bold text-[#172B4D]">{tr.name[locale]}</div>
-              <div className="text-[11px] text-[#64748B] mt-1">
+              <p className="text-[11px] text-[#64748B] mt-1 line-clamp-2">{tr.description[locale]}</p>
+              <div className="text-[11px] text-[#0F766E] font-medium mt-1.5">
                 {tr.durationMinutes}p + {tr.prepMinutes}p chuẩn bị + {tr.cleanupMinutes}p dọn
               </div>
               <div className="text-sm font-bold text-[#10233F] tabular-nums mt-2">{fmt(tr.basePriceVnd)}</div>
@@ -791,7 +810,7 @@ function SpaTreatmentsV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number]
 
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs">
           <select value={staffId} onChange={(e) => setStaffId(e.target.value)} className="h-10 rounded-xl border border-[#E2E8F0] px-3 bg-white">
-            {DEMO_SPA_STAFF.map((s) => <option key={s.staffId} value={s.staffId}>{s.name}</option>)}
+            {DEMO_SPA_STAFF.map((s) => <option key={s.staffId} value={s.staffId}>{s.name} (★ {s.rating})</option>)}
           </select>
           <select value={roomId} onChange={(e) => setRoomId(e.target.value)} className="h-10 rounded-xl border border-[#E2E8F0] px-3 bg-white">
             <option value="room-zen-1">Phòng Zen 1</option>
@@ -817,6 +836,13 @@ function SpaTreatmentsV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number]
           Đặt lịch Spa (Demo) · {fmt(treatment.basePriceVnd)}
         </button>
       </div>
+
+      <RelatedModulesSection
+        destinationSlug={venue.destinationSlug}
+        currentId={venue.id}
+        currentModule="wellness"
+        supplierId={venue.supplierId}
+      />
     </div>
   );
 }
@@ -933,6 +959,13 @@ export function WorkshopDetailPage() {
           </button>
         </aside>
       </div>
+
+      <RelatedModulesSection
+        destinationSlug={ws.destinationSlug}
+        currentId={ws.id}
+        currentModule="workshop"
+        supplierId={ws.supplierId}
+      />
     </div>
   );
 }
@@ -941,7 +974,7 @@ export function LocalCategorySimplePage({ kind }: { kind: 'activities' | 'cowork
   const { lp } = useI18n();
   const copy = {
     activities: { title: 'Hoạt động địa phương & dã ngoại (Demo)', desc: 'Khám phá tour nửa ngày, trekking nhẹ và workshop sáng tạo.', link: '/workshops', cta: 'Xem Workshops' },
-    coworking: { title: 'Coworking & Cafe làm việc (Demo)', desc: 'Không gian Wi-Fi tốc độ cao, ổ cắm từng bàn, hỗ trợ gói ngày.', link: '/coffee/morning-mist-roasters-da-lat-demo/menu', cta: 'Đặt nước & chỗ ngồi' },
+    coworking: { title: 'Coworking & Cafe làm việc (Demo)', desc: 'Không gian Wi-Fi tốc độ cao, ổ cắm từng bàn, hỗ trợ gói ngày.', link: '/coffee/mist-roasters-da-lat-demo/menu', cta: 'Đặt nước & chỗ ngồi' },
     luggage: { title: 'Gửi hành lý ngắn hạn (Demo)', desc: 'Gửi vali sau giờ trả phòng, tính theo khung giờ (mô phỏng).', link: '/local', cta: 'Về Local Hub' },
     laundry: { title: 'Giặt ủi du lịch giao tận nơi (Demo)', desc: 'Dịch vụ giặt sấy nhanh 24h cho khách lưu trú (mô phỏng).', link: '/local', cta: 'Về Local Hub' },
     events: { title: 'Sự kiện & Phiên chợ địa phương (Demo)', desc: 'Lịch biểu diễn acoustic, triển lãm và ẩm thực cuối tuần.', link: '/workshops', cta: 'Khám phá trải nghiệm' },

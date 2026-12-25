@@ -4,7 +4,8 @@ import { DEMO_TOURS } from '@/data/toursData';
 import { DEMO_TICKETS } from '@/data/ticketsData';
 import { DEMO_VEHICLES } from '@/data/vehiclesData';
 import { DEMO_TRANSFERS } from '@/data/transfersData';
-import { DEMO_VENUES } from '@/data/diningWellnessData';
+import { DEMO_VENUES, DEMO_LOCAL_PRODUCTS } from '@/data/diningWellnessData';
+import { DEMO_PACKAGES } from '@/data/packagesData';
 import { getPartnerById } from '@/data/partnersData';
 import { useI18n } from '@/hooks/useI18n';
 import { useCurrency } from '@/hooks/useCurrency';
@@ -158,6 +159,44 @@ export function CrossSellSection({
       confirmationMode: spaOrCoffee.confirmationMode,
       cancellationPolicy: spaOrCoffee.cancellationPolicy,
       startTime: '17:00',
+    });
+  }
+
+  const localPrd = DEMO_LOCAL_PRODUCTS.find((x) => x.destinationSlug === destinationSlug && x.stockCount > 0);
+  if (localPrd) {
+    suggestions.push({
+      key: `prd-${localPrd.id}`,
+      serviceType: 'LOCAL_PRODUCT',
+      serviceId: localPrd.id,
+      serviceSlug: localPrd.slug,
+      title: localPrd.title[locale],
+      subtitle: localPrd.categoryLabel[locale],
+      detailHref: `/local-products/${localPrd.slug}`,
+      image: localPrd.images[0],
+      supplierId: localPrd.supplierId,
+      priceVnd: localPrd.priceVnd,
+      depositVnd: 0,
+      confirmationMode: 'INSTANT',
+      cancellationPolicy: 'free_24h',
+    });
+  }
+
+  const pkg = DEMO_PACKAGES.find((x) => x.destinationSlug === destinationSlug);
+  if (pkg) {
+    suggestions.push({
+      key: `pkg-${pkg.id}`,
+      serviceType: 'PACKAGE',
+      serviceId: pkg.id,
+      serviceSlug: pkg.slug,
+      title: pkg.title[locale],
+      subtitle: `${pkg.durationDays}D${pkg.durationNights}N · -${pkg.savingsPercent}%`,
+      detailHref: `/packages/${pkg.slug}`,
+      image: pkg.images[0],
+      supplierId: pkg.supplierId,
+      priceVnd: pkg.packagePricePerPersonVnd * Math.max(1, guests),
+      depositVnd: 0,
+      confirmationMode: pkg.confirmationMode,
+      cancellationPolicy: pkg.cancellationPolicy,
     });
   }
 

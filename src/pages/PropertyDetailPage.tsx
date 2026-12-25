@@ -36,6 +36,7 @@ import { PropertyCard } from '@/components/property/PropertyCard';
 import { PriceCalendar } from '@/components/search/PriceCalendar';
 import { RelatedReelsSection } from '@/components/reels/RelatedReelsSection';
 import { CrossSellSection } from '@/components/marketplace/CrossSellSection';
+import { RelatedModulesSection } from '@/components/common/RelatedModulesSection';
 import { StayBookingWidget } from '@/components/stay/StayBookingWidget';
 import { PropertyServicesSection } from '@/components/stay/PropertyServicesSection';
 import { DiscoverAroundHotel } from '@/components/property/DiscoverAroundHotel';
@@ -1172,6 +1173,16 @@ export function PropertyDetailPage() {
         checkOut={checkOut}
         guests={adults + children}
       />
+
+      {/* Connected Modules & Value Bundles containing this stay */}
+      <div className="mt-8">
+        <RelatedModulesSection
+          destinationSlug={property.destinationSlug}
+          currentId={property.id}
+          currentModule="stay"
+          showRelatedGrid={false}
+        />
+      </div>
 
       {/* Similar Stays */}
       <section className="mt-16">

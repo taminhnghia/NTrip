@@ -17,6 +17,7 @@ import { useMarketplaceStore } from '@/stores/useMarketplaceStore';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { ServiceCard } from '@/components/marketplace/ServiceCard';
 import { SmartImage } from '@/components/common/SmartImage';
+import { RelatedModulesSection } from '@/components/common/RelatedModulesSection';
 import { format, addDays } from 'date-fns';
 
 const DEFAULT_DATE = format(addDays(new Date(), 3), 'yyyy-MM-dd');
@@ -424,6 +425,13 @@ export function TourDetailPage() {
           </div>
         </aside>
       </div>
+
+      <RelatedModulesSection
+        destinationSlug={tour.destinationSlug}
+        currentId={tour.id}
+        currentModule="tour"
+        supplierId={tour.supplierId}
+      />
     </div>
   );
 }
@@ -644,6 +652,13 @@ export function TicketDetailPage() {
           </div>
         </aside>
       </div>
+
+      <RelatedModulesSection
+        destinationSlug={ticket.destinationSlug}
+        currentId={ticket.id}
+        currentModule="ticket"
+        supplierId={ticket.supplierId}
+      />
     </div>
   );
 }
