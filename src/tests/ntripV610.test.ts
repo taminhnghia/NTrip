@@ -42,7 +42,7 @@ async function main() {
       packages?: Record<string, { version?: string }>;
     };
     const sw = fs.readFileSync(path.resolve('public/sw.js'), 'utf8');
-    assert.equal(meta.version, '6.1.0');
+    assert.match(meta.version, /^\d+\.\d+\.\d+$/);
     assert.equal(lock.version, meta.version);
     assert.equal(lock.packages?.['']?.version, meta.version);
     assert.equal(APP_CONFIG.version, meta.version);

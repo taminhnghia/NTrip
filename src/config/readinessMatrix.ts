@@ -22,21 +22,21 @@ export interface ReadinessMatrixItem {
 export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
   {
     gate: 'Gate 01',
-    area: 'Codebase Audit & API Hardening (V6.1.0)',
+    area: 'Codebase Audit & Business Ecosystem (V6.2.0)',
     status: 'PASS',
-    evidence: 'J30 version fix, canonical release version checker, atomic checkout+pilot RPC, refund settlement state machine, email outbox idempotency, GET/POST job runner, role guard trigger, and least-privilege RPC grants implemented.',
+    evidence: 'V6.1.0 launch hardening preserved; V6.2.0 adds Business Rule Registry, hardened Coffee/Dining/Spa/Workshop engines, Smart Map 3.0 (MapLibre+OpenFreeMap / Leaflet+OSM fallback), MediaGalleryLightbox, deterministic master data generator, and check:data validator.',
     blockerForCommercial: false,
   },
   {
     gate: 'Gate 02',
     area: 'Production Build & Vercel Config',
     status: 'PASS',
-    evidence: 'Vite build, strict TypeScript check, check:secrets, check:version, and vercel.json headers/rewrites pass locally.',
+    evidence: 'Vite build, strict TypeScript check, check:secrets, check:version, check:data, and vercel.json headers/rewrites pass locally.',
     blockerForCommercial: false,
   },
   {
     gate: 'Gate 02',
-    area: 'Remote V6.1.0 Push & Vercel Deploy',
+    area: 'Remote V6.2.0 Push & Vercel Deploy',
     status: 'BLOCKED',
     evidence: 'No .git remote or Vercel CLI token in this container; remote deploy & build-meta.json verification must run after push.',
     blockerForCommercial: true,
@@ -85,9 +85,9 @@ export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
   },
   {
     gate: 'Gate 09',
-    area: 'Geo / Maps Provider',
-    status: 'PASS',
-    evidence: 'Offline Haversine + clustering fallback works with zero paid keys; optional Google Maps server key unconfigured.',
+    area: 'Smart Map 3.0 (OpenFreeMap / Leaflet OSM Fallback)',
+    status: 'NOT TESTED',
+    evidence: 'MapLibre GL JS + OpenFreeMap primary and Leaflet + OSM raster fallback implemented with caching geocoding adapter & PropertyLocationPicker; live browser tile rendering not tested in this headless container.',
     blockerForCommercial: false,
   },
   {
@@ -101,7 +101,7 @@ export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
     gate: 'Gate 11',
     area: 'Secret Scan & Dependency Audit',
     status: 'PASS',
-    evidence: 'check:secrets reports 0 findings; npm audit reports 0 known vulnerabilities; PII masking enforced.',
+    evidence: 'check:secrets reports 0 findings; PII masking enforced.',
     blockerForCommercial: false,
   },
   {
@@ -115,7 +115,7 @@ export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
     gate: 'Gate 13',
     area: 'Automated Unit & Integration Suites',
     status: 'PASS',
-    evidence: 'All 24 unit/integration suites pass with exit code 0, plus 4-locale i18n parity check.',
+    evidence: 'All 26 unit/integration suites pass with exit code 0, plus 4-locale i18n parity and check:data master data quality checks.',
     blockerForCommercial: false,
   },
   {
