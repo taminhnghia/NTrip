@@ -21,15 +21,24 @@ export default withApiHandler(['POST'], async ({ req, res, config, correlationId
   const principal = token ? await verifySupabaseBearerToken(token, config) : null;
   assertAuthorized(principal, ['customer', 'partner_owner', 'admin', 'super_admin']);
 
-  const bookingId = typeof req.query?.id === 'string' ? req.query.id : '';
-  if (!bookingId) {
-    throw new ApiError(400, 'VALIDATION_ERROR', 'Booking id parameter is required.');
+  const bookingId = typeof req.query?.id === 'string' ? req.query.id.trim() : '';
+  if (!bookingId || !/^[a-zA-Z0-9_-]{3,80}$/.test(bookingId)) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'Booking id parameter must be 3–80 alphanumeric, underscore, or hyphen characters.');
   }
 
   const raw = await readJsonBody(req);
   const parsed = CancelBookingSchema.safeParse(raw);
   if (!parsed.success) {
     throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid cancellation request.');
+  }
+
+  // Never trust client-supplied collectedVnd, policy, or hoursBeforeStart for production refunds.
+  if (config.isProduction || config.flags.enableRealDatabase) {
+    throw new ApiError(
+      503,
+      'SERVICE_NOT_CONFIGURED',
+      'Authoritative cancellation refund execution requires server-side booking ownership and payment ledger lookup.'
+    );
   }
 
   const refundVnd = calculateCancellationRefundVnd(parsed.data);
@@ -39,7 +48,7 @@ export default withApiHandler(['POST'], async ({ req, res, config, correlationId
     targetType: 'booking',
     targetId: bookingId,
     ip,
-    metadata: { policy: parsed.data.policy, refundVnd },
+    metadata: { policy: parsed.data.policy, refundVnd, mode: 'PREVIEW_ONLY' },
   });
 
   sendJson(res, 200, {

@@ -35,19 +35,52 @@ interface NaviSession {
   >;
 }
 
-const QUICK_ACTIONS = [
-  'Tìm phòng gần tôi nghỉ 3 tiếng dưới 250k',
-  'Cuối tuần này đi Đà Lạt 2 người 3 triệu',
-  'Quán cà phê yên tĩnh có ổ cắm',
-  'Thuê xe máy giao tận khách sạn lúc 8 giờ',
-  'Đặt bàn nhà hàng hải sản cho 10 người',
-  'Đặt spa cho hai người chiều nay',
-  'Workshop cà phê sáng chủ nhật',
-  'Hôm nay có gì vui quanh đây?',
-];
+const QUICK_ACTIONS_BY_LOCALE = {
+  vi: [
+    'Tìm phòng gần tôi nghỉ 3 tiếng dưới 250k',
+    'Cuối tuần này đi Đà Lạt 2 người 3 triệu',
+    'Quán cà phê yên tĩnh có ổ cắm',
+    'Thuê xe máy giao tận khách sạn lúc 8 giờ',
+    'Đặt bàn nhà hàng hải sản cho 10 người',
+    'Đặt spa cho hai người chiều nay',
+    'Workshop cà phê sáng chủ nhật',
+    'Hôm nay có gì vui quanh đây?',
+  ],
+  en: [
+    'Hourly room near me under 250k VND',
+    'Da Lat weekend for 2, budget 3M VND',
+    'Quiet cafe with power outlets',
+    'Motorbike delivery to hotel at 8 AM',
+    'Seafood dinner table for 10 guests',
+    'Couples spa session this afternoon',
+    'Sunday morning coffee workshop',
+    'What is fun to do nearby today?',
+  ],
+  zh: [
+    '附近3小时钟点房预算25万越南盾',
+    '本周末大叻2人行预算300万',
+    '安静有插座的咖啡馆',
+    '早上8点送摩托车到酒店',
+    '预订10人海鲜餐厅座位',
+    '今天下午双人水疗SPA',
+    '周日上午咖啡手作体验',
+    '今天附近有什么好玩的？',
+  ],
+  ja: [
+    '近くで3時間・25万VND以下の部屋',
+    '週末ダラット2名・予算300万VND',
+    'コンセントのある静かなカフェ',
+    '朝8時にホテルへバイク配達',
+    '10名用のシーフードレストラン予約',
+    '今日の午後にペアスパ予約',
+    '日曜朝のコーヒーワークショップ',
+    '今日近くで楽しめるスポットは？',
+  ],
+} as const;
 
 export function NaviAIPage() {
   const { locale, currency, lp } = useI18n();
+  const QUICK_ACTIONS = QUICK_ACTIONS_BY_LOCALE[locale] ?? QUICK_ACTIONS_BY_LOCALE.vi;
   const { format: fmt } = useCurrency();
   const navigate = useNavigate();
   const upsertItinerary = useNTripStore((s) => s.upsertItinerary);

@@ -1,0 +1,23 @@
+# NTrip V6.0.0 Commercial Release Candidate — Release Report
+
+- **Release Target**: `NTRIP V6.0.0 Commercial Release Candidate` (`6.0.0`)
+- **Operating Mode**: `PUBLIC_DEMO` (Live Vercel baseline verified previously on `5.3.2` / `ca3f4cc`)
+- **Commercial Activation Status**: `COMMERCIAL_DISABLED` (real payments, monetary rewards redemption, and automatic affiliate payouts intentionally gated OFF)
+- **Service Worker Cache**: `ntrip-static-v600`
+- **Git Commit**: `local` (`.git` directory is not present in this build container; pending external push to `https://github.com/taminhnghia/NTrip.git`)
+
+## Implemented Capabilities (Super Mega Prompt 15)
+1. **System Audit & Defect Fixes**: Verified actual source files rather than prior reports; resolved stale health fallback version (`5.5.0` → `6.0.0`), enforced `noindex, nofollow` on private/account/checkout/admin routes even when indexing is enabled, expanded `public/sw.js` cache exclusions across sensitive paths, and added the least-privilege `support` server role to `server/lib/auth.ts`.
+2. **Production Control Center (`/admin` → Control Center tab & `GET /api/v6/control-center`)**: Displays version, environment, commercial mode, integration lifecycle states (`verified`, `configured`, `implemented`, `unavailable`) for Database, Auth, Payments, Email, Maps, AI, Monitoring, NTrip Connect, and Background Jobs, plus feature flag booleans and a production readiness checklist with zero secret values leaked.
+3. **Database Migration `0005_ntrip_v60_commercial_operations.sql`**: Adds 15 tables with RLS (`ntrip_reward_rules`, `ntrip_rewards_ledger`, `ntrip_affiliates`, `ntrip_referral_attributions`, `ntrip_affiliate_settlements`, `ntrip_gift_cards`, `ntrip_promotion_redemptions`, `ntrip_support_tickets`, `ntrip_support_messages`, `ntrip_satisfaction_surveys`, `ntrip_travel_companions`, `ntrip_marketing_campaigns`, `ntrip_marketing_deliveries`, `ntrip_connect_sync_logs`, `ntrip_background_jobs`) plus atomic RPCs `ntrip_redeem_promotion_atomic` and `ntrip_earn_reward_points_atomic`.
+4. **Customer Travel Super App (`/profile`)**: Extended with Saved Destinations, Travel Preferences, Travel Companions, Payment & Refund History summary, Marketing Consent toggles, GDPR JSON data export, and account deletion request workflow requiring `DELETE MY ACCOUNT`.
+5. **NTrip Rewards V6 (`/rewards`)**: Configurable `Explorer` / `Voyager` / `Adventurer` / `Elite` tiers with earn multipliers, birthday bonuses, 365-day expiration policy, and **monetary redemption gated OFF** (`ENABLE_MONETARY_REWARDS_REDEMPTION=false`).
+6. **Referral & Affiliate Hardening (`/affiliate/*`)**: Self-referral detection guard (user ID / code / email), pending vs eligible commission tracking, manual settlement request queue (**automatic payouts disabled** via `ENABLE_AUTO_AFFILIATE_PAYOUTS=false`), and admin manual approval control.
+7. **Promotions & Gift Engine (`/vouchers`, `POST /api/v6/promotions/validate`)**: Gift card balances, campaign budget/redemption trackers, eligibility rules (min spend, min guests, destination, date window), and strict non-stacking (`UNIQUE (master_order_id)`).
+8. **Customer Support & Service Quality (`/support`, `GET/POST /api/v6/support/tickets`)**: Replaced static `InfoPage` with real `SupportCenterPage` supporting categories (booking, payment dispute, refund inquiry, provider complaint, account, general), priority levels, booking references, message threads, staff resolution controls, FAQ, and CSAT 1–5 surveys.
+9. **Executive Business Intelligence (`/admin` → Executive BI tab & `GET /api/v6/bi/metrics`)**: Real session-derived KPIs strictly separated from production, with audited metric definitions for GBV, net platform revenue, confirmed/completed/cancelled counts, refund rate, ABV, conversion rate, outstanding provider liabilities, and support/CSAT.
+10. **NTrip Connect v1.0, Marketing Automation, NAVI AI, Geo, PWA & SEO**: Versioned independent NTrip Connect contract (`/api/v6/connect/contracts`), consent-aware deduplicated marketing preview (`/api/v6/marketing/preview`), 4-locale NAVI quick prompts grounded strictly in local catalog data, deterministic map clustering (`clusterGeoPoints`), hardened PWA manifest/SW `v600`, and private-route SEO `noindex`.
+
+## Final Go/No-Go Recommendation
+- **`PUBLIC_DEMO`**: **READY TO PUSH** once pushed to GitHub and verified green in remote CI.
+- **Commercial Production (`LIVE PAYMENTS`)**: **NO-GO** until external Supabase, PayOS, Resend, Sentry, and Google Maps credentials are configured, migrations `0001`–`0005` (excluding dev-only `0003`) are applied, live PayOS sandbox round-trips pass, and remote Playwright E2E passes.

@@ -10,6 +10,34 @@ export interface GeoPoint {
   category: 'stay' | 'restaurant' | 'experience' | 'landmark' | 'transport';
   lat: number;
   lng: number;
+  dataSource?: 'provider' | 'demo_catalog';
+}
+
+export interface GeoCluster {
+  id: string;
+  centerLat: number;
+  centerLng: number;
+  points: GeoPoint[];
+  count: number;
+}
+
+/** Deterministic grid-based clustering for map/list synchronization without paid map SDKs. */
+export function clusterGeoPoints(points: readonly GeoPoint[], cellDegrees = 0.05): GeoCluster[] {
+  const step = Math.max(0.005, cellDegrees);
+  const buckets = new Map<string, GeoPoint[]>();
+  for (const p of points) {
+    const key = `${Math.floor(p.lat / step)}:${Math.floor(p.lng / step)}`;
+    const list = buckets.get(key) ?? [];
+    list.push(p);
+    buckets.set(key, list);
+  }
+  const clusters: GeoCluster[] = [];
+  for (const [key, list] of buckets.entries()) {
+    const centerLat = Number((list.reduce((s, p) => s + p.lat, 0) / list.length).toFixed(5));
+    const centerLng = Number((list.reduce((s, p) => s + p.lng, 0) / list.length).toFixed(5));
+    clusters.push({ id: `cluster-${key}`, centerLat, centerLng, points: list, count: list.length });
+  }
+  return clusters.sort((a, b) => b.count - a.count);
 }
 
 export interface PlannedRouteLeg {

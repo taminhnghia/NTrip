@@ -8,6 +8,7 @@ import { buildCancellationPreview } from '@/services/availabilityService';
 import { getDiscountedNightlyPrice } from '@/services/pricingService';
 import { useI18n } from '@/hooks/useI18n';
 import { useNTripStore } from '@/stores/useNTripStore';
+import { useNTripV6Store } from '@/stores/useNTripV6Store';
 import { PropertyCard } from '@/components/property/PropertyCard';
 import { SmartImage } from '@/components/common/SmartImage';
 
@@ -192,12 +193,233 @@ export function ProfilePage() {
 
       {/* Useful account links */}
       <div className="flex flex-wrap gap-3 text-xs font-semibold">
-        {['/bookings', '/messages', '/rewards', '/notifications', '/creator', '/affiliate', '/partner', '/support'].map((path) => (
+        {['/trips', '/my-tickets', '/vouchers', '/bookings', '/messages', '/rewards', '/notifications', '/creator', '/affiliate', '/partner', '/support'].map((path) => (
           <Link key={path} to={lp(path)} className="rounded-xl bg-white border border-[#E2E8F0] px-4 py-2.5 hover:border-[#0066FF] capitalize">
             {path.slice(1)} ({locale.toUpperCase()})
           </Link>
         ))}
       </div>
+
+      {/* V6.0 Customer Travel Super App Modules */}
+      <CustomerSuperAppPanel />
+    </div>
+  );
+}
+
+function CustomerSuperAppPanel() {
+  const { fmtPrice } = useI18n();
+  const user = useNTripStore((s) => s.user);
+  const bookings = useNTripStore((s) => s.bookings);
+  const showToast = useNTripStore((s) => s.showToast);
+  const companions = useNTripV6Store((s) => s.companions);
+  const addCompanion = useNTripV6Store((s) => s.addCompanion);
+  const removeCompanion = useNTripV6Store((s) => s.removeCompanion);
+  const savedDestinations = useNTripV6Store((s) => s.savedDestinations);
+  const toggleSavedDestination = useNTripV6Store((s) => s.toggleSavedDestination);
+  const travelPrefs = useNTripV6Store((s) => s.travelPrefs);
+  const updateTravelPrefs = useNTripV6Store((s) => s.updateTravelPrefs);
+  const marketingPrefs = useNTripV6Store((s) => s.marketingPrefs);
+  const updateMarketingPrefs = useNTripV6Store((s) => s.updateMarketingPrefs);
+  const deletionRequestedAtIso = useNTripV6Store((s) => s.deletionRequestedAtIso);
+  const recordDeletionRequest = useNTripV6Store((s) => s.recordDeletionRequest);
+  const clearDeletionRequest = useNTripV6Store((s) => s.clearDeletionRequest);
+
+  const [companionName, setCompanionName] = useState('');
+  const [confirmPhrase, setConfirmPhrase] = useState('');
+
+  const handleExportMyData = () => {
+    const payload = {
+      exportedAtIso: new Date().toISOString(),
+      mode: 'PUBLIC_DEMO',
+      profile: { name: user.name, email: user.email, role: user.role },
+      savedDestinations,
+      companions,
+      travelPrefs,
+      marketingPrefs,
+      bookingCount: bookings.length,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `ntrip-my-data-${new Date().toISOString().slice(0, 10)}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast('Exported your personal demo data JSON.');
+  };
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      {/* Saved Destinations & Travel Preferences */}
+      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-4">
+        <h2 className="text-sm font-bold text-[#10233F]">Saved Destinations &amp; Travel Preferences</h2>
+        <div className="flex flex-wrap gap-2">
+          {DESTINATIONS.slice(0, 8).map((dest) => {
+            const active = savedDestinations.includes(dest.slug);
+            return (
+              <button
+                key={dest.slug}
+                type="button"
+                onClick={() => toggleSavedDestination(dest.slug)}
+                className={`rounded-xl px-3 py-1.5 text-xs font-semibold border transition-colors ${
+                  active ? 'border-[#0066FF] bg-[#EFF6FF] text-[#0066FF]' : 'border-[#E2E8F0] bg-white text-[#64748B]'
+                }`}
+              >
+                {active ? '★ ' : ''}{dest.name.en}
+              </button>
+            );
+          })}
+        </div>
+        <div className="grid grid-cols-3 gap-2 text-xs pt-2 border-t border-[#F1F5F9]">
+          <select
+            aria-label="Travel pace"
+            value={travelPrefs.pace}
+            onChange={(e) => updateTravelPrefs({ pace: e.target.value as typeof travelPrefs.pace })}
+            className="h-9 rounded-xl border border-[#E2E8F0] bg-white px-2"
+          >
+            <option value="relaxed">Relaxed</option>
+            <option value="balanced">Balanced</option>
+            <option value="packed">Packed</option>
+          </select>
+          <select
+            aria-label="Budget preference"
+            value={travelPrefs.budgetBand}
+            onChange={(e) => updateTravelPrefs({ budgetBand: e.target.value as typeof travelPrefs.budgetBand })}
+            className="h-9 rounded-xl border border-[#E2E8F0] bg-white px-2"
+          >
+            <option value="budget">Budget</option>
+            <option value="mid">Mid-range</option>
+            <option value="luxury">Luxury</option>
+          </select>
+          <select
+            aria-label="Preferred style"
+            value={travelPrefs.preferredStyle}
+            onChange={(e) => updateTravelPrefs({ preferredStyle: e.target.value as typeof travelPrefs.preferredStyle })}
+            className="h-9 rounded-xl border border-[#E2E8F0] bg-white px-2"
+          >
+            <option value="mountain">Mountain</option>
+            <option value="beach">Beach</option>
+            <option value="city">City</option>
+            <option value="culture">Culture</option>
+            <option value="food">Food</option>
+          </select>
+        </div>
+      </section>
+
+      {/* Travel Companions */}
+      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
+        <h2 className="text-sm font-bold text-[#10233F]">Travel Companions ({companions.length})</h2>
+        <div className="flex gap-2">
+          <input
+            value={companionName}
+            onChange={(e) => setCompanionName(e.target.value)}
+            placeholder="Companion full name"
+            className="flex-1 h-9 rounded-xl border border-[#E2E8F0] px-3 text-xs"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              if (!companionName.trim()) return;
+              addCompanion({ fullName: companionName.trim(), relationship: 'family', nationality: 'VN', dietaryNotes: '' });
+              setCompanionName('');
+              showToast('Added travel companion.');
+            }}
+            className="h-9 px-3 rounded-xl bg-[#0066FF] text-white text-xs font-semibold"
+          >
+            Add
+          </button>
+        </div>
+        <ul className="space-y-1.5 text-xs">
+          {companions.map((c) => (
+            <li key={c.id} className="flex items-center justify-between rounded-lg bg-[#F6F8FC] px-3 py-2">
+              <span><strong>{c.fullName}</strong> · {c.relationship}</span>
+              <button type="button" onClick={() => removeCompanion(c.id)} className="text-[#DC2626] hover:underline">Remove</button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      {/* Payment & Refund History Summary */}
+      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
+        <h2 className="text-sm font-bold text-[#10233F]">Payment &amp; Refund History ({bookings.length})</h2>
+        {bookings.length === 0 ? (
+          <p className="text-xs text-[#64748B]">No completed transactions in this demo session yet.</p>
+        ) : (
+          <ul className="space-y-1.5 text-xs tabular-nums">
+            {bookings.slice(0, 5).map((b) => (
+              <li key={b.id} className="flex items-center justify-between py-1.5 border-b border-[#F1F5F9] last:border-0">
+                <span>#{b.reference} · {b.paymentStatus}</span>
+                <strong>{fmtPrice(b.priceSnapshot.totalPayableVnd)}</strong>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {/* Privacy, Consent & GDPR Account Controls */}
+      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
+        <h2 className="text-sm font-bold text-[#10233F]">Privacy Settings &amp; Account Management</h2>
+        <div className="grid grid-cols-2 gap-2 text-xs">
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={marketingPrefs.emailPromotions && !marketingPrefs.unsubscribedAll}
+              onChange={(e) => updateMarketingPrefs({ emailPromotions: e.target.checked })}
+            />
+            Marketing offers
+          </label>
+          <label className="flex items-center gap-2 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={marketingPrefs.unsubscribedAll}
+              onChange={(e) => updateMarketingPrefs({ unsubscribedAll: e.target.checked })}
+            />
+            Unsubscribe all emails
+          </label>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#F1F5F9]">
+          <button
+            type="button"
+            onClick={handleExportMyData}
+            className="h-9 px-3 rounded-xl border border-[#E2E8F0] text-xs font-semibold hover:border-[#0066FF]"
+          >
+            Export My Data (JSON)
+          </button>
+          {deletionRequestedAtIso ? (
+            <button
+              type="button"
+              onClick={clearDeletionRequest}
+              className="h-9 px-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold"
+            >
+              Deletion Requested · Undo
+            </button>
+          ) : (
+            <>
+              <input
+                value={confirmPhrase}
+                onChange={(e) => setConfirmPhrase(e.target.value)}
+                placeholder="Type DELETE MY ACCOUNT"
+                className="h-9 rounded-xl border border-[#E2E8F0] px-2.5 text-[11px] w-44"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirmPhrase.trim() !== 'DELETE MY ACCOUNT') {
+                    showToast('Type DELETE MY ACCOUNT to submit request.');
+                    return;
+                  }
+                  recordDeletionRequest();
+                  setConfirmPhrase('');
+                  showToast('Account deletion request recorded (Demo).');
+                }}
+                className="h-9 px-3 rounded-xl border border-[#FECACA] text-[#DC2626] text-xs font-semibold hover:bg-red-50"
+              >
+                Request Deletion
+              </button>
+            </>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

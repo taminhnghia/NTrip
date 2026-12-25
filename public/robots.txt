@@ -1,3 +1,17 @@
-# PUBLIC_DEMO default: prevent indexing synthetic demonstration listings
+# PUBLIC_DEMO default: prevent indexing synthetic demonstration listings.
+# In PRODUCTION (VITE_ENABLE_INDEXING=true), replace Disallow: / with explicit
+# disallows for private account, checkout, wallet, affiliate, and admin paths:
+#   Disallow: /*/admin
+#   Disallow: /*/profile
+#   Disallow: /*/checkout
+#   Disallow: /*/service-checkout
+#   Disallow: /*/cart
+#   Disallow: /*/trips
+#   Disallow: /*/bookings
+#   Disallow: /*/my-bookings
+#   Disallow: /*/trip-wallet
+#   Disallow: /*/affiliate
+#   Disallow: /*/diagnostics
+#   Disallow: /api/
 User-agent: *
 Disallow: /

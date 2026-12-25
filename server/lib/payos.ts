@@ -158,6 +158,7 @@ export async function createPayOSPaymentLink(
       items: req.items,
       signature,
     }),
+    signal: AbortSignal.timeout(10_000),
   });
 
   const json = (await resp.json()) as {
@@ -202,6 +203,7 @@ export async function cancelPayOSPaymentLink(
       'x-api-key': config.payos.apiKey,
     },
     body: JSON.stringify({ cancellationReason: cancellationReason.slice(0, 120) }),
+    signal: AbortSignal.timeout(10_000),
   });
   if (!resp.ok) {
     throw new ApiError(502, 'INTERNAL_ERROR', 'PayOS payment cancellation failed.');
@@ -254,9 +256,14 @@ export function processPayOSWebhook(params: {
     };
   }
 
-  params.processedKeys.add(idempotencyKey);
+  const accepted =
+    params.payload.code === '00' && (params.payload.data.code ? params.payload.data.code === '00' : true);
+
+  if (accepted) {
+    params.processedKeys.add(idempotencyKey);
+  }
   return {
-    accepted: params.payload.code === '00' && (params.payload.data.code ? params.payload.data.code === '00' : true),
+    accepted,
     duplicate: false,
     orderCode,
     amountVnd,

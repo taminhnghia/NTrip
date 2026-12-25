@@ -139,6 +139,10 @@ const PersonalDayPage = lazy(() => import('@/pages/PersonalDayPage').then((m) =>
 // V5.0 lazy-loaded route modules
 const SuperPlatformV5Page = lazy(() => import('@/pages/SuperPlatformV5Page').then((m) => ({ default: m.SuperPlatformV5Page })));
 
+// V6.0 lazy-loaded route modules
+const SupportCenterPage = lazy(() => import('@/pages/SupportCenterPage').then((m) => ({ default: m.SupportCenterPage })));
+const PoliciesPage = lazy(() => import('@/pages/PoliciesPage').then((m) => ({ default: m.PoliciesPage })));
+
 function LocaleShell() {
   const { locale } = useParams<{ locale: string }>();
   const location = useLocation();
@@ -301,11 +305,12 @@ function LocaleShell() {
           <Route path="diagnostics" element={<DiagnosticsPage />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="notifications" element={<NotificationsV2Page />} />
-          <Route path="support" element={<InfoPage title="Hỗ trợ & Câu hỏi thường gặp" body="Giải đáp nhanh về cách đặt chỗ mô phỏng, chuyển đổi tiền tệ, ngôn ngữ và trải nghiệm dịch vụ trên NTrip." showFaq />} />
+          <Route path="support" element={<SupportCenterPage />} />
           <Route path="about" element={<InfoPage title="Về NTrip" body="NTrip là nền tảng du lịch thông minh giúp bạn khám phá điểm đến, xem trải nghiệm thực tế, lên lịch trình và đặt dịch vụ thuận tiện. Xem là thích. Thích là đi." showAppMeta />} />
           <Route path="contact" element={<InfoPage title="Liên hệ NTrip" body="Đây là phiên bản trải nghiệm công khai. Kênh hỗ trợ khách hàng và đối tác chính thức sẽ được công bố khi triển khai thương mại." />} />
-          <Route path="privacy" element={<InfoPage title="Chính sách bảo mật" body="Phiên bản trải nghiệm NTrip chỉ lưu tùy chọn, danh sách yêu thích, lịch trình và đặt chỗ mô phỏng ngay trên trình duyệt của bạn. Không yêu cầu thẻ thanh toán thật." />} />
-          <Route path="terms" element={<InfoPage title="Điều khoản & Hoàn hủy" body="Mọi đặt chỗ trên phiên bản trải nghiệm đều là mô phỏng, không phát sinh giao dịch tài chính thật và có thể hủy bất kỳ lúc nào trong mục Chuyến đi của tôi." />} />
+          <Route path="privacy" element={<PoliciesPage />} />
+          <Route path="terms" element={<PoliciesPage />} />
+          <Route path="policies" element={<PoliciesPage />} />
           <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </Suspense>

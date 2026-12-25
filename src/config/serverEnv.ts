@@ -55,6 +55,9 @@ export interface ServerConfig {
     serverKeyConfigured: boolean;
     serverKey: string;
   };
+  ai: {
+    configured: boolean;
+  };
   security: {
     voucherSigningSecret: string;
     rateLimitPerMinute: number;
@@ -67,6 +70,8 @@ export interface ServerConfig {
     enableRealEmail: boolean;
     enableNtripProSync: boolean;
     enableSentry: boolean;
+    enableMonetaryRewardsRedemption: boolean;
+    enableAutoAffiliatePayouts: boolean;
   };
   validationErrors: string[];
 }
@@ -117,6 +122,7 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
 
   const sentryDsn = (env.SENTRY_DSN || '').trim();
   const googleMapsServerKey = (env.GOOGLE_MAPS_SERVER_API_KEY || '').trim();
+  const aiConfigured = Boolean((env.GEMINI_API_KEY || '').trim());
 
   // Strict server-side flag enforcement: real integrations are ALWAYS false in PUBLIC_DEMO
   const enableRealDatabase = !isDemoLike && supabaseConfigured && parseBool(env.ENABLE_REAL_DATABASE, true);
@@ -125,6 +131,9 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
   const enableRealEmail = !isDemoLike && emailConfigured && parseBool(env.ENABLE_REAL_EMAIL, false);
   const enableNtripProSync = !isDemoLike && ntripProConfigured && parseBool(env.ENABLE_NTRIP_PRO_SYNC, false);
   const enableSentry = !isDemoLike && Boolean(sentryDsn);
+  // Governance safety locks: disabled until approved business rules & settlement controls pass
+  const enableMonetaryRewardsRedemption = !isDemoLike && parseBool(env.ENABLE_MONETARY_REWARDS_REDEMPTION, false);
+  const enableAutoAffiliatePayouts = !isDemoLike && parseBool(env.ENABLE_AUTO_AFFILIATE_PAYOUTS, false);
 
   const validationErrors: string[] = [];
   if (isProduction) {
@@ -185,6 +194,9 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
       serverKeyConfigured: Boolean(googleMapsServerKey),
       serverKey: googleMapsServerKey,
     },
+    ai: {
+      configured: aiConfigured,
+    },
     security: {
       voucherSigningSecret: (env.VOUCHER_SIGNING_SECRET || '').trim(),
       rateLimitPerMinute,
@@ -197,6 +209,8 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
       enableRealEmail,
       enableNtripProSync,
       enableSentry,
+      enableMonetaryRewardsRedemption,
+      enableAutoAffiliatePayouts,
     },
     validationErrors,
   };
@@ -218,6 +232,7 @@ export function getPublicHealthMetadata(config: ServerConfig, version: string) {
       ntripProSync: config.flags.enableNtripProSync,
       sentryMonitoring: config.flags.enableSentry,
       googleMapsServerKey: config.googleMaps.serverKeyConfigured,
+      aiProvider: config.ai.configured,
     },
     validationErrorCodes: config.validationErrors,
     timestamp: new Date().toISOString(),

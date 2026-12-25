@@ -3,6 +3,8 @@ import { processPayOSWebhook, type PayOSWebhookPayload } from '../../../../serve
 import { createSupabaseAdminClient } from '../../../../server/lib/supabaseDb';
 import { readJsonBody, sendJson, withApiHandler } from '../../../_utils';
 
+// Fast-path in-process replay cache; durable cross-instance idempotency is enforced
+// by the PostgreSQL ntrip_record_payment_webhook_atomic RPC on idempotency_key.
 const processedWebhookKeys = new Set<string>();
 
 export default withApiHandler(['POST'], async ({ req, res, config, correlationId }) => {
@@ -13,6 +15,13 @@ export default withApiHandler(['POST'], async ({ req, res, config, correlationId
   const body = (await readJsonBody(req)) as PayOSWebhookPayload;
   if (!body || typeof body !== 'object' || !body.data || typeof body.signature !== 'string') {
     throw new ApiError(400, 'VALIDATION_ERROR', 'Malformed PayOS webhook envelope.');
+  }
+  if (
+    typeof body.data.orderCode !== 'number' ||
+    !Number.isSafeInteger(body.data.orderCode) ||
+    body.data.orderCode <= 0
+  ) {
+    throw new ApiError(400, 'VALIDATION_ERROR', 'PayOS webhook orderCode must be a positive safe integer.');
   }
 
   if (!config.flags.enableRealDatabase) {
@@ -37,6 +46,20 @@ export default withApiHandler(['POST'], async ({ req, res, config, correlationId
     processedKeys: processedWebhookKeys,
   });
 
+  // Never call the atomic PAID transition RPC for non-00 / unaccepted payment codes.
+  if (!result.accepted) {
+    sendJson(res, 200, {
+      ok: true,
+      correlationId,
+      webhook: {
+        ...result,
+        duplicate: result.duplicate,
+        paymentStatus: 'FAILED',
+      },
+    });
+    return;
+  }
+
   const persisted = await db.recordPaymentWebhook({
     idempotencyKey: result.idempotencyKey,
     orderCode: result.orderCode,
@@ -52,7 +75,7 @@ export default withApiHandler(['POST'], async ({ req, res, config, correlationId
     webhook: {
       ...result,
       duplicate: result.duplicate || Boolean(persisted?.duplicate),
-      paymentStatus: persisted?.payment_status ?? (result.accepted ? 'PAID' : 'FAILED'),
+      paymentStatus: persisted?.payment_status ?? 'PAID',
     },
   });
 });

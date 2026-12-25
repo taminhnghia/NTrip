@@ -1,16 +1,16 @@
-# NTrip v5.6.0 (Public Demo `STABLE` · Commercial Pilot Candidate)
+# NTrip v6.0.0 (Commercial Release Candidate · Public Demo `READY`)
 
 Smart short-term travel discovery, local network, and unified multi-service booking web application. **See it. Love it. Go.**
 
 ## Quick Start
 - Runs immediately in **PUBLIC_DEMO** mode without paid API keys or external database credentials (`all 9 ENABLE_REAL_* flags = false`, independent from NTrip Pro).
-- `npm ci` — clean deterministic dependency install using synced `package-lock.json` (`5.6.0`).
+- `npm ci` — clean deterministic dependency install using synced `package-lock.json` (`6.0.0`).
 - `npm run dev` — start local Vite dev server on port 3000.
 - `npm run lint` — TypeScript check (`tsc --noEmit`).
 - `npm run check:secrets` — scan `src/`, `api/`, `server/`, and `supabase/` for hardcoded credentials.
-- `npm run test:run` — run all 21 automated unit & integration suites (**417 tests**) including `ntripV54.test.ts`, `ntripV55.test.ts`, and `ntripV56.test.ts`.
+- `npm run test:run` — run all 23 automated unit & integration suites (**443 tests**) including `ntripV54.test.ts`, `ntripV55.test.ts`, `ntripV56.test.ts`, `ntripV60.test.ts`, and `ntripV60Hardening.test.ts`.
 - `npm run check:i18n` — verify translation key parity, zero empty values, `{placeholder}` parity, and source `t('...')` key coverage across `vi`, `en`, `zh`, and `ja` (1,521 keys).
-- `npm run build` — production Vite build (emits `dist/build-meta.json` with `version: "5.6.0"`).
+- `npm run build` — production Vite build (emits `dist/build-meta.json` with `version: "6.0.0"`).
 - `npm run test:smoke` / `npm run test:e2e` / `npm run test:mobile` — `PW_SUITE`-isolated Playwright browser suites (requires `npx playwright install chromium`; configured in `.github/workflows/ci-e2e.yml`).
 
 ## Key Capabilities (v1.3.0 & Customer Marketplace)
@@ -27,8 +27,9 @@ Smart short-term travel discovery, local network, and unified multi-service book
 - **Master Data**: 30 destinations, 105 distinct properties, 315 room types, 15 curated collections, 30 destination guides, 12 Reels, 6 creators, 8 demo partners, 8 tours, 6 tickets, 8 vehicles, 6 transfers, 7 dining/coffee/wellness venues, 4 local products, and 4 travel packages.
 - **4 Languages & 4 Currencies**: `vi`, `en`, `zh`, `ja` (1,027 parity-verified keys) with independent `VND`, `USD`, `CNY`, `JPY` display conversion.
 
-## Documentation
-- `CHANGELOG.md`, `FEATURE_MATRIX.md`, `ARCHITECTURE.md`, `DATA_MODEL.md`
-- `BOOKING_ENGINE.md`, `PRICING_RULES.md`, `TESTING.md`, `KNOWN_LIMITATIONS.md`
-- `PRODUCTION_CHECKLIST.md`, `DESIGN_SYSTEM.md`, `PERSONALIZATION_ENGINE.md`
-- `COLLECTIONS_GUIDE.md`, `MEDIA_ASSET_GUIDE.md`
+## Documentation (V6.0.0 Gate 18)
+- `docs/NTRIP_FINAL_AUDIT.md`, `docs/NTRIP_PRODUCTION_SETUP.md`, `docs/NTRIP_ENVIRONMENT_VARIABLES.md`
+- `docs/NTRIP_INTEGRATION_MATRIX.md`, `docs/NTRIP_COMMERCIAL_PILOT.md`, `docs/NTRIP_SECURITY_AUDIT.md`
+- `docs/NTRIP_TEST_EVIDENCE.md`, `docs/NTRIP_GO_LIVE_CHECKLIST.md`, `docs/NTRIP_ROLLBACK_PLAN.md`
+- `docs/NTRIP_OPERATIONS_MANUAL.md`, `docs/NTRIP_RELEASE_NOTES_V600.md`
+- Core architecture docs: `CHANGELOG.md`, `ARCHITECTURE.md`, `DATA_MODEL.md`, `BOOKING_ENGINE.md`, `PRICING_RULES.md`

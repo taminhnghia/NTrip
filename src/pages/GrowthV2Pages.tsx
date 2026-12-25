@@ -22,6 +22,7 @@ import {
   validateReferralDestination,
 } from '@/services/affiliateRewardsEngine';
 import { DEMO_WALLET_VOUCHERS } from '@/data/localV2Data';
+import { useNTripV6Store } from '@/stores/useNTripV6Store';
 import type { AffiliateParticipantType, NotificationCategory } from '@/types/v2';
 
 export function AffiliateHubPage() {
@@ -306,6 +307,95 @@ export function AffiliateSectionPage({
           )}
         </div>
       )}
+
+      {/* V6.0 Settlement Request & Self-Referral Guard (Automatic Payouts Disabled) */}
+      <AffiliateSettlementGuardPanel estCommissionVnd={estCommission} referralCode={profile.referralCode} />
+    </div>
+  );
+}
+
+function AffiliateSettlementGuardPanel({ estCommissionVnd, referralCode }: { estCommissionVnd: number; referralCode: string }) {
+  const { format: fmt } = useCurrency();
+  const user = useNTripStore((s) => s.user);
+  const showToast = useNTripStore((s) => s.showToast);
+  const settlementRequests = useNTripV6Store((s) => s.settlementRequests);
+  const requestSettlement = useNTripV6Store((s) => s.requestSettlement);
+  const reviewSettlement = useNTripV6Store((s) => s.reviewSettlement);
+  const [testCode, setTestCode] = useState('');
+  const [note, setNote] = useState('');
+
+  const isSelfReferral = Boolean(testCode.trim() && testCode.trim().toUpperCase() === referralCode.toUpperCase());
+  const isAdmin = ['admin', 'super_admin'].includes(user.role);
+
+  return (
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
+        <div className="text-xs font-bold text-[#10233F]">Fraud Prevention · Self-Referral Check</div>
+        <p className="text-xs text-[#64748B]">Self-referrals are automatically blocked before commission accrual.</p>
+        <div className="flex gap-2">
+          <input
+            value={testCode}
+            onChange={(e) => setTestCode(e.target.value)}
+            placeholder={`Enter code (e.g. ${referralCode})`}
+            className="flex-1 h-9 rounded-xl border border-[#E2E8F0] px-3 text-xs uppercase"
+          />
+          <span
+            className={`inline-flex items-center px-3 rounded-xl text-[11px] font-bold ${
+              !testCode.trim() ? 'bg-[#F1F5F9] text-[#64748B]' : isSelfReferral ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'
+            }`}
+          >
+            {!testCode.trim() ? 'IDLE' : isSelfReferral ? 'BLOCKED (SELF)' : 'ELIGIBLE'}
+          </span>
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-bold text-[#10233F]">Settlement Requests (Auto-Payout Disabled)</span>
+          <span className="text-[11px] font-semibold text-[#64748B] tabular-nums">Eligible: {fmt(estCommissionVnd)}</span>
+        </div>
+        <div className="flex gap-2">
+          <input
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Settlement period note"
+            className="flex-1 h-9 rounded-xl border border-[#E2E8F0] px-3 text-xs"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              if (estCommissionVnd <= 0) {
+                showToast('No approved commission balance available for settlement.');
+                return;
+              }
+              requestSettlement(estCommissionVnd, note || 'Manual review request');
+              setNote('');
+              showToast('Settlement request queued for admin approval (no auto-payout).');
+            }}
+            className="h-9 px-3 rounded-xl bg-[#10233F] text-white text-xs font-semibold whitespace-nowrap"
+          >
+            Request Review
+          </button>
+        </div>
+        {settlementRequests.length > 0 && (
+          <ul className="space-y-1.5 text-xs pt-2 border-t border-[#F1F5F9]">
+            {settlementRequests.map((req) => (
+              <li key={req.id} className="flex items-center justify-between gap-2">
+                <span className="tabular-nums">{fmt(req.amountVnd)} · <strong>{req.status}</strong></span>
+                {isAdmin && req.status === 'REQUESTED' && (
+                  <button
+                    type="button"
+                    onClick={() => reviewSettlement(req.id, 'APPROVED_MANUAL_PAYOUT')}
+                    className="text-[11px] font-semibold text-emerald-700 hover:underline"
+                  >
+                    Approve (Manual)
+                  </button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
     </div>
   );
 }
@@ -336,42 +426,50 @@ export function RewardsV2Page({ tab = 'overview' }: { tab?: 'overview' | 'histor
       </div>
 
       {tab === 'tiers' && (
-        <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
-          {[
-            { name: 'Explorer', min: 0 },
-            { name: 'Silver', min: 2000 },
-            { name: 'Gold', min: 8000 },
-            { name: 'Platinum', min: 20000 },
-            { name: 'Diamond', min: 50000 },
-          ].map((t) => (
-            <div key={t.name} className={`rounded-2xl border p-4 ${summary.tier === t.name ? 'border-[#0066FF] bg-[#EFF6FF]' : 'border-[#E2E8F0] bg-white'}`}>
-              <div className="text-sm font-bold text-[#172B4D]">{t.name}</div>
-              <div className="text-xs text-[#64748B] tabular-nums mt-1">Từ {t.min.toLocaleString()} điểm</div>
-            </div>
-          ))}
+        <div className="space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            {[
+              { name: 'Explorer', min: 0, mult: '1.0×', birthday: '+100 pts' },
+              { name: 'Voyager', min: 2500, mult: '1.25×', birthday: '+250 pts' },
+              { name: 'Adventurer', min: 10000, mult: '1.5×', birthday: '+500 pts' },
+              { name: 'Elite', min: 25000, mult: '2.0×', birthday: '+1,000 pts' },
+            ].map((tier) => (
+              <div key={tier.name} className={`rounded-2xl border p-4 space-y-1 ${summary.tier === tier.name ? 'border-[#0066FF] bg-[#EFF6FF]' : 'border-[#E2E8F0] bg-white'}`}>
+                <div className="text-sm font-bold text-[#172B4D]">{tier.name}</div>
+                <div className="text-xs text-[#64748B] tabular-nums">From {tier.min.toLocaleString()} pts</div>
+                <div className="text-[11px] text-[#0F766E] font-medium">Earn {tier.mult} · Birthday {tier.birthday}</div>
+              </div>
+            ))}
+          </div>
+          <p className="text-[11px] text-[#64748B]">Points expire after 365 days under server-authoritative ledger policy.</p>
         </div>
       )}
 
       {tab === 'overview' && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
-            <div className="inline-flex items-center gap-2 text-sm font-bold text-[#172B4D]"><Gift className="h-4 w-4 text-[#0066FF]" /> Đổi điểm lấy voucher Demo</div>
-            <p className="text-xs text-[#64748B]">200 điểm = 1 lượt mô phỏng giảm giá cà phê/workshop.</p>
-            <button
-              type="button"
-              onClick={() => {
-                const ok = redeemPoints(200, 'Đổi ưu đãi Demo 200 điểm', `redeem-demo-${Date.now()}`);
-                showToast(ok ? 'Đã đổi 200 điểm thành công (Demo).' : 'Không đủ điểm khả dụng.');
-              }}
-              className="h-9 px-4 rounded-xl bg-[#0066FF] text-white text-xs font-semibold"
-            >
-              Đổi 200 điểm (Demo)
-            </button>
+        <div className="space-y-4">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">
+            <strong>Monetary Redemption Disabled:</strong> Cash-equivalent redemption is intentionally locked until business rules and financial liabilities are approved for commercial launch. Non-monetary demo previews remain available.
           </div>
-          <Link to={lp('/vouchers')} className="rounded-2xl border border-[#E2E8F0] bg-white p-5 hover:border-[#0066FF] space-y-1">
-            <div className="inline-flex items-center gap-2 text-sm font-bold text-[#172B4D]"><TicketPercent className="h-4 w-4 text-[#0F766E]" /> Ví Voucher</div>
-            <p className="text-xs text-[#64748B]">Kiểm tra mã giảm giá khả dụng, điều kiện hạng và hạn dùng.</p>
-          </Link>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
+              <div className="inline-flex items-center gap-2 text-sm font-bold text-[#172B4D]"><Gift className="h-4 w-4 text-[#0066FF]" /> Đổi điểm lấy voucher Demo</div>
+              <p className="text-xs text-[#64748B]">200 điểm = 1 lượt mô phỏng giảm giá cà phê/workshop (không có giá trị tiền mặt thật).</p>
+              <button
+                type="button"
+                onClick={() => {
+                  const ok = redeemPoints(200, 'Đổi ưu đãi Demo 200 điểm', `redeem-demo-${Date.now()}`);
+                  showToast(ok ? 'Đã đổi 200 điểm thành công (Demo).' : 'Không đủ điểm khả dụng.');
+                }}
+                className="h-9 px-4 rounded-xl bg-[#0066FF] text-white text-xs font-semibold"
+              >
+                Đổi 200 điểm (Demo)
+              </button>
+            </div>
+            <Link to={lp('/vouchers')} className="rounded-2xl border border-[#E2E8F0] bg-white p-5 hover:border-[#0066FF] space-y-1">
+              <div className="inline-flex items-center gap-2 text-sm font-bold text-[#172B4D]"><TicketPercent className="h-4 w-4 text-[#0F766E]" /> Ví Voucher &amp; Gift Cards</div>
+              <p className="text-xs text-[#64748B]">Kiểm tra mã giảm giá, gift card, điều kiện hạng và chống cộng dồn mã.</p>
+            </Link>
+          </div>
         </div>
       )}
 
@@ -439,6 +537,68 @@ export function VoucherWalletPage() {
             </div>
           );
         })}
+      </div>
+      <VoucherGiftEngineAddon />
+    </div>
+  );
+}
+
+function VoucherGiftEngineAddon() {
+  const { format: fmt } = useCurrency();
+  const giftCards = useNTripV6Store((s) => s.giftCards);
+  const campaigns = [
+    { code: 'NTRIPWELCOME', kind: 'Welcome / Seasonal', used: 124, limit: 500, budgetPct: 25 },
+    { code: 'DALATGROUP', kind: 'Destination / Group (≥4)', used: 41, limit: 200, budgetPct: 21 },
+    { code: 'EARLY2027', kind: 'Early Booking', used: 18, limit: 150, budgetPct: 12 },
+    { code: 'LASTMIN15', kind: 'Last-Minute Offer', used: 63, limit: 100, budgetPct: 63 },
+  ];
+
+  return (
+    <div className="space-y-6 pt-2">
+      <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-[#172B4D] inline-flex items-center gap-2">
+            <Gift className="h-4 w-4 text-[#0066FF]" />
+            Gift Cards (Demo Balances)
+          </h2>
+          <span className="text-[11px] font-semibold text-[#64748B]">Non-stackable · Single promo per order</span>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          {giftCards.map((gc) => (
+            <div key={gc.code} className="rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] p-4 flex items-center justify-between gap-3">
+              <div>
+                <code className="text-xs font-bold text-[#0066FF]">{gc.code}</code>
+                <div className="text-xs font-semibold text-[#10233F] mt-0.5">{gc.title}</div>
+                <div className="text-[11px] text-[#64748B]">Expires: {gc.expiresAtIso}</div>
+              </div>
+              <div className="text-right tabular-nums">
+                <div className="text-sm font-bold text-[#10233F]">{fmt(gc.remainingValueVnd)}</div>
+                <div className="text-[10px] text-[#64748B]">of {fmt(gc.initialValueVnd)}</div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
+        <h2 className="text-base font-bold text-[#172B4D]">Campaign Budgets &amp; Redemption Limits (Demo)</h2>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+          {campaigns.map((c) => (
+            <div key={c.code} className="rounded-xl border border-[#E2E8F0] p-3.5 space-y-2">
+              <div className="flex justify-between items-center">
+                <code className="font-bold text-[#10233F]">{c.code}</code>
+                <span className="text-[11px] text-[#64748B]">{c.kind}</span>
+              </div>
+              <div className="w-full h-2 rounded-full bg-[#E2E8F0] overflow-hidden">
+                <div className="h-full bg-[#0066FF]" style={{ width: `${c.budgetPct}%` }} />
+              </div>
+              <div className="flex justify-between text-[11px] text-[#64748B] tabular-nums">
+                <span>Used: {c.used} / {c.limit}</span>
+                <span>Budget: {c.budgetPct}%</span>
+              </div>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

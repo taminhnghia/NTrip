@@ -12,6 +12,7 @@ export type ServerRole =
   | 'creator'
   | 'partner_staff'
   | 'partner_owner'
+  | 'support'
   | 'finance'
   | 'admin'
   | 'super_admin';
@@ -40,6 +41,7 @@ const ROLE_ORDER: Record<ServerRole, number> = {
   creator: 2,
   partner_staff: 3,
   partner_owner: 4,
+  support: 4.5,
   finance: 5,
   admin: 6,
   super_admin: 7,

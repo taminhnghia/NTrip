@@ -2,12 +2,19 @@
   "id": "/",
   "name": "NTrip — Du lịch thông minh & Đặt dịch vụ",
   "short_name": "NTrip",
-  "description": "Xem là thích. Thích là đi. Khám phá điểm đến, lưu trú, ẩm thực, thuê xe, lịch trình và đặt dịch vụ demo.",
+  "description": "Xem là thích. Thích là đi. Khám phá điểm đến, lưu trú, ẩm thực, thuê xe, lịch trình và đặt dịch vụ.",
   "start_url": "/vi",
   "scope": "/",
   "display": "standalone",
+  "orientation": "portrait-primary",
+  "categories": ["travel", "lifestyle"],
   "background_color": "#F6F8FC",
   "theme_color": "#0066FF",
+  "shortcuts": [
+    { "name": "Stays", "url": "/vi/stays" },
+    { "name": "My Trips", "url": "/vi/trips" },
+    { "name": "Navi AI", "url": "/vi/ai" }
+  ],
   "icons": [
     {
       "src": "/pwa-192x192.png",

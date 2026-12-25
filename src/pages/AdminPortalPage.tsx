@@ -1,19 +1,78 @@
-import { useMemo } from 'react';
-import { BarChart3, Download, ShieldCheck } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Activity, BarChart3, CheckCircle2, Download, RefreshCw, ShieldCheck, TriangleAlert, XCircle } from 'lucide-react';
+import { APP_CONFIG } from '@/config/appConfig';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { useFlexibleStayStore } from '@/stores/useFlexibleStayStore';
 import { useMarketplaceStore } from '@/stores/useMarketplaceStore';
 import { useNTripV2Store } from '@/stores/useNTripV2Store';
 import { useNTripV35Store } from '@/stores/useNTripV35Store';
+import { useNTripV6Store } from '@/stores/useNTripV6Store';
 import { summarizeLedger } from '@/services/unifiedBookingEngine';
 import { reconcilePlatformFinancials } from '@/services/v45OneCoreService';
 import { useI18n } from '@/hooks/useI18n';
 import { useCurrency } from '@/hooks/useCurrency';
 import { sanitizeCsvCell } from '@/utils/csv';
+import {
+  PRODUCTION_READINESS_MATRIX,
+  summarizeReadinessMatrix,
+  type ReadinessStatus,
+} from '@/config/readinessMatrix';
+
+type AdminTab = 'overview' | 'control_center' | 'bi';
+
+interface ControlCenterIntegration {
+  key: string;
+  label: string;
+  state: 'verified' | 'configured' | 'implemented' | 'unavailable';
+  detail: string;
+}
+
+interface ControlCenterData {
+  version: string;
+  environment: string;
+  commercialMode: string;
+  featureFlags: Record<string, boolean>;
+  integrations: ControlCenterIntegration[];
+  checklist: Array<{ id: string; label: string; passed: boolean; blocking: boolean }>;
+  checkedAtIso: string;
+  source: 'live_api' | 'local_config_fallback';
+}
+
+function buildLocalControlCenterFallback(): ControlCenterData {
+  return {
+    version: APP_CONFIG.version,
+    environment: APP_CONFIG.mode,
+    commercialMode: APP_CONFIG.capabilityFlags.ENABLE_REAL_PAYMENTS ? 'COMMERCIAL_ACTIVE' : 'COMMERCIAL_DISABLED',
+    featureFlags: { ...APP_CONFIG.capabilityFlags },
+    integrations: [
+      { key: 'database', label: 'Supabase PostgreSQL', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_DATABASE ? 'configured' : 'implemented', detail: 'Migrations 0001–0005 ready; inactive in PUBLIC_DEMO.' },
+      { key: 'auth', label: 'Authentication (Supabase Auth)', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_AUTH ? 'configured' : 'implemented', detail: 'Demo role switcher active; JWT verification ready server-side.' },
+      { key: 'payments', label: 'Payment Provider (PayOS)', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_PAYMENTS ? 'configured' : 'unavailable', detail: 'DB-authoritative webhook verifier ready; live payments disabled.' },
+      { key: 'email', label: 'Transactional Email (Resend)', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_EMAIL ? 'configured' : 'implemented', detail: '10 escaped multilingual templates ready; sending disabled.' },
+      { key: 'maps', label: 'Geo / Maps Provider', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_MAPS ? 'configured' : 'implemented', detail: 'Offline Haversine + clustering engine active (no paid API required).' },
+      { key: 'ai', label: 'NAVI AI Provider', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_AI ? 'configured' : 'implemented', detail: 'Grounded local catalog concierge active (no fabricated live prices).' },
+      { key: 'monitoring', label: 'Error Monitoring (Sentry)', state: 'unavailable', detail: 'PII-scrubbing adapter implemented; SENTRY_DSN not configured.' },
+      { key: 'ntripConnect', label: 'NTrip Connect (Optional)', state: 'implemented', detail: 'Versioned HMAC v1.0 contract ready; NTrip stays independent.' },
+      { key: 'jobs', label: 'Background Jobs', state: 'implemented', detail: 'Job health schema ready in migration 0005 (hold expiry, reconciliation).' },
+    ],
+    checklist: [
+      { id: 'demo-mode', label: 'PUBLIC_DEMO isolated from production credentials', passed: APP_CONFIG.isDemoLike, blocking: false },
+      { id: 'real-pay-off', label: 'Real payments disabled until sandbox/live gates pass', passed: !APP_CONFIG.capabilityFlags.ENABLE_REAL_PAYMENTS, blocking: true },
+      { id: 'db-live', label: 'Live Supabase database connected', passed: APP_CONFIG.capabilityFlags.ENABLE_REAL_DATABASE, blocking: !APP_CONFIG.isDemoLike },
+      { id: 'auth-live', label: 'Live Supabase Auth enabled', passed: APP_CONFIG.capabilityFlags.ENABLE_REAL_AUTH, blocking: !APP_CONFIG.isDemoLike },
+      { id: 'monitoring-live', label: 'Live error monitoring configured', passed: false, blocking: false },
+    ],
+    checkedAtIso: new Date().toISOString(),
+    source: 'local_config_fallback',
+  };
+}
 
 export function AdminPortalPage() {
   const { t } = useI18n();
   const { format: fmt } = useCurrency();
+  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
+  const [ccData, setCcData] = useState<ControlCenterData>(() => buildLocalControlCenterFallback());
+  const [probing, setProbing] = useState(false);
 
   const bookings = useNTripStore((s) => s.bookings);
   const flexBookings = useFlexibleStayStore((s) => s.flexBookings);
@@ -29,6 +88,34 @@ export function AdminPortalPage() {
   const auditLogs = useNTripV35Store((s) => s.auditLogs);
   const demoPartners = useNTripV35Store((s) => s.demoPartners);
   const referralAttributions = useNTripV35Store((s) => s.referralAttributions);
+  const tickets = useNTripV6Store((s) => s.tickets);
+  const surveys = useNTripV6Store((s) => s.surveys);
+  const settlementRequests = useNTripV6Store((s) => s.settlementRequests);
+
+  const probeControlCenter = async () => {
+    setProbing(true);
+    try {
+      const resp = await fetch('/api/v6/control-center', { headers: { Accept: 'application/json' } });
+      if (resp.ok) {
+        const json = (await resp.json()) as ControlCenterData;
+        if (json && Array.isArray(json.integrations)) {
+          setCcData({ ...json, source: 'live_api' });
+          return;
+        }
+      }
+      setCcData(buildLocalControlCenterFallback());
+    } catch {
+      setCcData(buildLocalControlCenterFallback());
+    } finally {
+      setProbing(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeTab === 'control_center') {
+      void probeControlCenter();
+    }
+  }, [activeTab]);
 
   const reconciliation = useMemo(
     () =>
@@ -53,16 +140,37 @@ export function AdminPortalPage() {
 
     const allSubs = structuredOrders.flatMap((o) => o.subOrders);
     const cancelledCount = allSubs.filter((s) => s.confirmationStatus === 'CANCELLED').length;
-    const acceptedCount = allSubs.filter((s) => s.confirmationStatus === 'CONFIRMED' || s.confirmationStatus === 'COMPLETED').length;
+    const confirmedCount = allSubs.filter((s) => s.confirmationStatus === 'CONFIRMED').length;
+    const completedCount = allSubs.filter((s) => s.confirmationStatus === 'COMPLETED').length;
+    const acceptedCount = confirmedCount + completedCount;
     const decidedCount = allSubs.filter(
       (s) => s.confirmationStatus === 'CONFIRMED' || s.confirmationStatus === 'COMPLETED' || s.confirmationStatus === 'REJECTED'
     ).length;
 
+    const totalBookingCount =
+      structuredOrders.length + bookings.length + flexBookings.length + childReservations.length + foodOrders.length + spaAppointments.length + transferReservations.length;
+    const avgBookingValue = totalBookingCount > 0 ? Math.round(totalGbv / totalBookingCount) : 0;
+    const refundRate = ledger.totalCollectedVnd > 0 ? Math.round((ledger.totalRefundedVnd / ledger.totalCollectedVnd) * 100) : 0;
+
     const countEvt = (type: string) => analyticsEvents.filter((e) => e.type === type).length;
+    const checkoutStarts = countEvt('checkout_start');
+    const checkoutCompletes = countEvt('booking_completed');
+    const conversionRate = checkoutStarts > 0 ? Math.round((checkoutCompletes / checkoutStarts) * 100) : 0;
+
+    const avgCsat =
+      surveys.length > 0 ? (surveys.reduce((s, x) => s + x.csatScore, 0) / surveys.length).toFixed(1) : '—';
 
     return {
       totalGbv,
       ledger,
+      totalBookingCount,
+      confirmedCount,
+      completedCount,
+      cancelledCount,
+      avgBookingValue,
+      refundRate,
+      conversionRate,
+      avgCsat,
       cancelRate: allSubs.length > 0 ? Math.round((cancelledCount / allSubs.length) * 100) : 0,
       acceptRate: decidedCount > 0 ? Math.round((acceptedCount / decidedCount) * 100) : 0,
       funnel: [
@@ -70,8 +178,8 @@ export function AdminPortalPage() {
         { label: 'Service View', count: countEvt('service_view') },
         { label: 'Availability Check', count: countEvt('availability_check') },
         { label: 'Add to Cart', count: countEvt('add_to_cart') },
-        { label: 'Checkout Start', count: countEvt('checkout_start') },
-        { label: 'Booking Completed', count: countEvt('booking_completed') },
+        { label: 'Checkout Start', count: checkoutStarts },
+        { label: 'Booking Completed', count: checkoutCompletes },
       ],
       categories: [
         { key: 'Multi-Service Ledger (V4.0)', value: ledger.totalChargesVnd, count: structuredOrders.length },
@@ -83,7 +191,7 @@ export function AdminPortalPage() {
         { key: 'Transfers', value: trfGbv, count: transferReservations.length },
       ],
     };
-  }, [bookings, flexBookings, childReservations, foodOrders, spaAppointments, transferReservations, structuredOrders, ledgerEntries, analyticsEvents]);
+  }, [bookings, flexBookings, childReservations, foodOrders, spaAppointments, transferReservations, structuredOrders, ledgerEntries, analyticsEvents, surveys]);
 
   const handleExportCsv = () => {
     const header = ['entryId', 'masterOrderId', 'subOrderId', 'type', 'direction', 'amountVnd', 'createdAtIso'];
@@ -102,13 +210,30 @@ export function AdminPortalPage() {
     URL.revokeObjectURL(url);
   };
 
+  const stateStyle = (state: ControlCenterIntegration['state']) => {
+    if (state === 'verified') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    if (state === 'configured') return 'bg-blue-50 text-blue-700 border-blue-200';
+    if (state === 'implemented') return 'bg-amber-50 text-amber-700 border-amber-200';
+    return 'bg-slate-100 text-slate-600 border-slate-200';
+  };
+
+  const readinessSummary = useMemo(() => summarizeReadinessMatrix(PRODUCTION_READINESS_MATRIX), []);
+
+  const readinessStatusStyle = (status: ReadinessStatus) => {
+    if (status === 'PASS') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    if (status === 'FAIL') return 'bg-rose-50 text-rose-700 border-rose-200';
+    if (status === 'BLOCKED') return 'bg-amber-50 text-amber-800 border-amber-200';
+    if (status === 'NOT CONFIGURED') return 'bg-slate-100 text-slate-700 border-slate-200';
+    return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+  };
+
   return (
-    <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-8">
+    <div className="max-w-[1200px] mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-2">
           <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#0066FF]">
             <ShieldCheck className="h-4 w-4" />
-            PUBLIC_DEMO · V5.0 Financial Control Tower
+            {APP_CONFIG.mode} · V{APP_CONFIG.version} Admin &amp; Production Control Center
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-[#10233F] tracking-tight">{t('v35.adminTitle')}</h1>
           <p className="text-sm text-[#64748B] max-w-2xl">{t('v35.adminSubtitle')}</p>
@@ -124,180 +249,394 @@ export function AdminPortalPage() {
         </button>
       </div>
 
-      {/* KPI Grid */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      {/* Tabs */}
+      <div className="flex flex-wrap gap-2 border-b border-[#E2E8F0] pb-3">
         {[
-          { label: t('v35.adminGbv'), value: fmt(metrics.totalGbv) },
-          { label: t('v35.adminCollected'), value: fmt(metrics.ledger.totalCollectedVnd) },
-          { label: t('v35.adminOutstanding'), value: fmt(metrics.ledger.outstandingBalanceVnd) },
-          { label: t('v40.adminReceivableCancelled'), value: fmt(metrics.ledger.receivableCancelledVnd) },
-          { label: t('v35.adminRefunded'), value: fmt(metrics.ledger.totalRefundedVnd) },
-          { label: t('v35.adminNetRetained'), value: fmt(metrics.ledger.netRetainedVnd) },
-          { label: t('v35.adminNetCommission'), value: fmt(metrics.ledger.netCommissionVnd) },
-          { label: `${t('v35.adminCancelRate')} / ${t('v35.adminAcceptRate')}`, value: `${metrics.cancelRate}% / ${metrics.acceptRate}%` },
-        ].map((card) => (
-          <div key={card.label} className="rounded-2xl border border-[#E2E8F0] bg-white p-4 space-y-1">
-            <div className="text-[11px] font-medium text-[#64748B]">{card.label}</div>
-            <div className="text-lg font-bold text-[#10233F] tabular-nums">{card.value}</div>
-          </div>
+          { id: 'overview' as const, label: 'Financial Ledger & Ops', icon: ShieldCheck },
+          { id: 'control_center' as const, label: 'Production Control Center', icon: Activity },
+          { id: 'bi' as const, label: 'Executive BI', icon: BarChart3 },
+        ].map(({ id, label, icon: Icon }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setActiveTab(id)}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold transition-colors ${
+              activeTab === id ? 'bg-[#0066FF] text-white' : 'bg-white border border-[#E2E8F0] text-[#172B4D] hover:border-[#0066FF]'
+            }`}
+          >
+            <Icon className="h-3.5 w-3.5" />
+            {label}
+          </button>
         ))}
       </div>
 
-      {/* Authoritative Reconciliation Check (07Q) */}
-      <section
-        className={`rounded-2xl border p-4 text-xs flex flex-wrap items-center justify-between gap-3 ${
-          reconciliation.balanced
-            ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-            : 'border-rose-200 bg-rose-50 text-rose-900'
-        }`}
-      >
-        <div className="font-bold">
-          {reconciliation.balanced ? t('v45.reconBalanced') : t('v45.reconDiscrepancy')}
-        </div>
-        <div className="tabular-nums flex flex-wrap gap-x-4 gap-y-1">
-          <span>Sub-orders: {fmt(reconciliation.subOrderChargesSumVnd)}</span>
-          <span>Ledger: {fmt(reconciliation.ledgerChargesVnd)}</span>
-          <span>Referrals: {referralAttributions.length}</span>
-          <span>Comm remaining: {fmt(reconciliation.commissionRemainingVnd)}</span>
-        </div>
-      </section>
-
-      {/* Measurable Conversion Funnel */}
-      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
-        <h2 className="text-sm font-bold text-[#10233F]">{t('v40.adminFunnelTitle')}</h2>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          {metrics.funnel.map((step) => (
-            <div key={step.label} className="rounded-xl bg-[#F6F8FC] p-3 text-center space-y-1">
-              <div className="text-[11px] text-[#64748B]">{step.label}</div>
-              <div className="text-lg font-bold text-[#0066FF] tabular-nums">{step.count}</div>
+      {activeTab === 'control_center' && (
+        <div className="space-y-6">
+          <div className="rounded-2xl border border-[#E2E8F0] bg-[#10233F] text-white p-5 flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1">
+              <div className="text-[11px] font-semibold uppercase text-[#00E0CE]">
+                {ccData.environment} · {ccData.commercialMode} · {ccData.source === 'live_api' ? 'Live /api/v6/control-center probe' : 'Local config snapshot (API unavailable in static preview)'}
+              </div>
+              <div className="text-xl font-bold tabular-nums">NTrip v{ccData.version}</div>
+              <div className="text-xs text-white/70">Checked: {ccData.checkedAtIso.slice(0, 19).replace('T', ' ')} UTC · Zero secrets exposed</div>
             </div>
-          ))}
-        </div>
-      </section>
-
-      {/* Commission Ledger */}
-      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
-        <h2 className="text-sm font-bold text-[#10233F]">
-          {t('v40.adminCommissionTitle')} ({commissionLedger.length})
-        </h2>
-        {commissionLedger.length === 0 ? (
-          <p className="text-xs text-[#64748B]">0</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="text-[#64748B] border-b border-[#E2E8F0]">
-                <tr>
-                  <th className="py-2 pr-3 font-semibold">Sub-Order</th>
-                  <th className="py-2 pr-3 font-semibold">Creator</th>
-                  <th className="py-2 pr-3 font-semibold">Status</th>
-                  <th className="py-2 pr-3 font-semibold text-right">Original</th>
-                  <th className="py-2 pr-3 font-semibold text-right">Reversed</th>
-                  <th className="py-2 font-semibold text-right">Remaining</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F1F5F9] tabular-nums">
-                {commissionLedger.map((c) => (
-                  <tr key={c.allocationId}>
-                    <td className="py-2 pr-3 font-mono text-[11px]">{c.subOrderId}</td>
-                    <td className="py-2 pr-3">{c.creatorId}</td>
-                    <td className="py-2 pr-3 font-semibold text-[#0066FF]">{c.status}</td>
-                    <td className="py-2 pr-3 text-right">{fmt(c.originalCommissionVnd)}</td>
-                    <td className="py-2 pr-3 text-right text-[#DC2626]">{fmt(c.reversedCommissionVnd)}</td>
-                    <td className="py-2 text-right font-bold">{fmt(c.remainingCommissionVnd)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <button
+              type="button"
+              onClick={() => void probeControlCenter()}
+              disabled={probing}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 hover:bg-white/20 px-4 py-2 text-xs font-semibold"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${probing ? 'animate-spin' : ''}`} />
+              Refresh Health Checks
+            </button>
           </div>
-        )}
-      </section>
 
-      {/* Category Breakdown */}
-      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
-        <h2 className="text-sm font-bold text-[#10233F] flex items-center gap-2">
-          <BarChart3 className="h-4 w-4 text-[#0066FF]" />
-          {t('v35.adminCategoryBreakdown')}
-        </h2>
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="text-[#64748B] border-b border-[#E2E8F0]">
-              <tr>
-                <th className="py-2 pr-4 font-semibold">Category</th>
-                <th className="py-2 pr-4 font-semibold text-right">Records</th>
-                <th className="py-2 font-semibold text-right">GBV (Demo)</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#F1F5F9] tabular-nums">
-              {metrics.categories.map((row) => (
-                <tr key={row.key}>
-                  <td className="py-2.5 pr-4 font-medium text-[#172B4D]">{row.key}</td>
-                  <td className="py-2.5 pr-4 text-right text-[#64748B]">{row.count}</td>
-                  <td className="py-2.5 text-right font-semibold text-[#10233F]">{fmt(row.value)}</td>
-                </tr>
+          <section className="space-y-3">
+            <h2 className="text-sm font-bold text-[#10233F]">Integration Lifecycle Status (implemented vs configured vs verified vs unavailable)</h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {ccData.integrations.map((item) => (
+                <div key={item.key} className="rounded-2xl border border-[#E2E8F0] bg-white p-4 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-sm font-bold text-[#10233F]">{item.label}</span>
+                    <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-lg border ${stateStyle(item.state)}`}>
+                      {item.state}
+                    </span>
+                  </div>
+                  <p className="text-xs text-[#64748B] leading-relaxed">{item.detail}</p>
+                </div>
               ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      {/* Append-Only Ledger & Partners */}
-      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
-        <h2 className="text-sm font-bold text-[#10233F]">
-          {t('v35.adminPartnersTitle')} ({demoPartners.length})
-        </h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {demoPartners.map((p) => (
-            <div key={p.partnerId} className="rounded-xl bg-[#F6F8FC] p-3 text-xs space-y-0.5">
-              <div className="font-bold text-[#10233F]">{p.businessName}</div>
-              <div className="text-[#64748B]">{p.category.toUpperCase()} · {p.destinationSlug}</div>
             </div>
-          ))}
-        </div>
-      </section>
+          </section>
 
-      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
-        <h2 className="text-sm font-bold text-[#10233F]">{t('v35.adminLedgerTitle')} ({ledgerEntries.length})</h2>
-        {ledgerEntries.length === 0 ? (
-          <p className="text-xs text-[#64748B]">{t('v35.adminNoLedger')}</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead className="text-[#64748B] border-b border-[#E2E8F0]">
-                <tr>
-                  <th className="py-2 pr-3 font-semibold">Order</th>
-                  <th className="py-2 pr-3 font-semibold">Type</th>
-                  <th className="py-2 pr-3 font-semibold">Dir</th>
-                  <th className="py-2 pr-3 font-semibold text-right">Amount</th>
-                  <th className="py-2 font-semibold">Time</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#F1F5F9] tabular-nums">
-                {ledgerEntries.slice(0, 50).map((e) => (
-                  <tr key={e.entryId}>
-                    <td className="py-2 pr-3 font-mono text-[11px] text-[#475569]">{e.masterOrderId}</td>
-                    <td className="py-2 pr-3 font-semibold text-[#10233F]">{e.type}</td>
-                    <td className="py-2 pr-3 text-[#64748B]">{e.direction}</td>
-                    <td className="py-2 pr-3 text-right font-bold text-[#10233F]">{fmt(e.amountVnd)}</td>
-                    <td className="py-2 text-[#64748B]">{e.createdAtIso.slice(0, 19).replace('T', ' ')}</td>
-                  </tr>
+          <section className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
+              <h2 className="text-sm font-bold text-[#10233F]">Production Readiness Checklist</h2>
+              <ul className="space-y-2 text-xs">
+                {ccData.checklist.map((item) => (
+                  <li key={item.id} className="flex items-center justify-between gap-2 py-1.5 border-b border-[#F1F5F9] last:border-0">
+                    <span className="flex items-center gap-2 text-[#172B4D]">
+                      {item.passed ? (
+                        <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                      ) : item.blocking ? (
+                        <XCircle className="h-4 w-4 text-rose-600 shrink-0" />
+                      ) : (
+                        <TriangleAlert className="h-4 w-4 text-amber-500 shrink-0" />
+                      )}
+                      {item.label}
+                    </span>
+                    <span className="text-[11px] font-semibold text-[#64748B] shrink-0">
+                      {item.passed ? 'PASS' : item.blocking ? 'BLOCKER' : 'PENDING'}
+                    </span>
+                  </li>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
-        <h2 className="text-sm font-bold text-[#10233F]">{t('v40.adminAuditTitle')} ({auditLogs.length})</h2>
-        <div className="space-y-1.5 text-xs max-h-60 overflow-y-auto">
-          {auditLogs.slice(0, 30).map((log) => (
-            <div key={log.logId} className="rounded-lg bg-[#F6F8FC] px-3 py-2 flex flex-wrap justify-between gap-2">
-              <span><strong>{log.action}</strong> · {log.targetId} — {log.detail}</span>
-              <span className="text-[#64748B] tabular-nums">{log.createdAtIso.slice(0, 19).replace('T', ' ')}</span>
+              </ul>
             </div>
-          ))}
+
+            <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
+              <h2 className="text-sm font-bold text-[#10233F]">Active Feature Flags (Server-Safe Booleans)</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                {Object.entries(ccData.featureFlags).map(([flag, val]) => (
+                  <div key={flag} className="flex items-center justify-between rounded-lg bg-[#F6F8FC] px-3 py-2">
+                    <span className="font-mono text-[11px] text-[#475569] truncate pr-2">{flag}</span>
+                    <span className={`font-bold shrink-0 ${val ? 'text-emerald-700' : 'text-slate-500'}`}>
+                      {val ? 'ON' : 'OFF'}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold text-[#10233F]">
+                  Production Readiness Matrix (Evidence-Backed Gate Status)
+                </h2>
+                <p className="text-xs text-[#64748B]">
+                  Commercial Go/No-Go: <strong>{readinessSummary.commercialGoNoGo}</strong> · {readinessSummary.commercialBlockers} blocking external gates remain.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-1.5 text-[10px] font-bold">
+                {(['PASS', 'FAIL', 'BLOCKED', 'NOT CONFIGURED', 'NOT TESTED'] as ReadinessStatus[]).map((st) => (
+                  <span key={st} className={`px-2 py-1 rounded-lg border ${readinessStatusStyle(st)}`}>
+                    {st}: {readinessSummary.counts[st]}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="border-b border-[#E2E8F0] text-[#64748B]">
+                  <tr>
+                    <th className="py-2 pr-3 font-semibold">Gate</th>
+                    <th className="py-2 pr-3 font-semibold">Area</th>
+                    <th className="py-2 pr-3 font-semibold">Status</th>
+                    <th className="py-2 font-semibold">Evidence / Notes</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F1F5F9]">
+                  {PRODUCTION_READINESS_MATRIX.map((row) => (
+                    <tr key={`${row.gate}-${row.area}`}>
+                      <td className="py-2.5 pr-3 font-mono text-[11px] font-semibold text-[#475569] whitespace-nowrap">
+                        {row.gate}
+                      </td>
+                      <td className="py-2.5 pr-3 font-semibold text-[#10233F] whitespace-nowrap">
+                        {row.area}
+                      </td>
+                      <td className="py-2.5 pr-3 whitespace-nowrap">
+                        <span className={`inline-block text-[10px] font-bold uppercase px-2 py-0.5 rounded-lg border ${readinessStatusStyle(row.status)}`}>
+                          {row.status}
+                        </span>
+                      </td>
+                      <td className="py-2.5 text-[#64748B] leading-relaxed">{row.evidence}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
         </div>
-      </section>
+      )}
+
+      {activeTab === 'bi' && (
+        <div className="space-y-6">
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 text-xs text-amber-900">
+            <strong>Data Scope Separation:</strong> Figures below reflect local <strong>{APP_CONFIG.mode}</strong> browser session records only — never mixed with commercial production analytics.
+          </div>
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              { label: 'Gross Booking Value (Demo)', value: fmt(metrics.totalGbv) },
+              { label: 'Net Platform Revenue (Demo)', value: fmt(metrics.ledger.netCommissionVnd) },
+              { label: 'Total Orders / Confirmed / Completed', value: `${metrics.totalBookingCount} / ${metrics.confirmedCount} / ${metrics.completedCount}` },
+              { label: 'Average Booking Value', value: fmt(metrics.avgBookingValue) },
+              { label: 'Cancellation Rate', value: `${metrics.cancelRate}%` },
+              { label: 'Refund Rate', value: `${metrics.refundRate}%` },
+              { label: 'Checkout Conversion Rate', value: `${metrics.conversionRate}%` },
+              { label: 'Support Tickets / Avg CSAT', value: `${tickets.length} / ${metrics.avgCsat}` },
+              { label: 'Outstanding Provider Liabilities', value: fmt(metrics.ledger.outstandingBalanceVnd) },
+              { label: 'Affiliate Settlement Requests', value: String(settlementRequests.length) },
+              { label: 'Active Demo Partners', value: String(demoPartners.length) },
+              { label: 'Referral Attributions', value: String(referralAttributions.length) },
+            ].map((card) => (
+              <div key={card.label} className="rounded-2xl border border-[#E2E8F0] bg-white p-4 space-y-1">
+                <div className="text-[11px] font-medium text-[#64748B]">{card.label}</div>
+                <div className="text-lg font-bold text-[#10233F] tabular-nums">{card.value}</div>
+              </div>
+            ))}
+          </div>
+
+          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
+            <h2 className="text-sm font-bold text-[#10233F]">Metric Definitions (Audit Reference)</h2>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="border-b border-[#E2E8F0] text-[#64748B]">
+                  <tr>
+                    <th className="py-2 pr-4 font-semibold">Metric</th>
+                    <th className="py-2 font-semibold">Definition</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F1F5F9]">
+                  {[
+                    ['GBV', 'Sum of confirmed + completed booking totals prior to refunds.'],
+                    ['Net Platform Revenue', 'Retained commission minus reversed commissions and payment fees.'],
+                    ['Cancellation Rate', 'Cancelled sub-orders ÷ total sub-orders × 100.'],
+                    ['Refund Rate', 'Total refunded amount ÷ total collected amount × 100.'],
+                    ['Conversion Rate', 'Completed bookings ÷ checkout starts × 100.'],
+                    ['Outstanding Liabilities', 'Collected balance owed to providers pending manual settlement.'],
+                  ].map(([k, v]) => (
+                    <tr key={k}>
+                      <td className="py-2 pr-4 font-semibold text-[#10233F]">{k}</td>
+                      <td className="py-2 text-[#64748B]">{v}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {activeTab === 'overview' && (
+        <div className="space-y-8">
+          {/* KPI Grid */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              { label: t('v35.adminGbv'), value: fmt(metrics.totalGbv) },
+              { label: t('v35.adminCollected'), value: fmt(metrics.ledger.totalCollectedVnd) },
+              { label: t('v35.adminOutstanding'), value: fmt(metrics.ledger.outstandingBalanceVnd) },
+              { label: t('v40.adminReceivableCancelled'), value: fmt(metrics.ledger.receivableCancelledVnd) },
+              { label: t('v35.adminRefunded'), value: fmt(metrics.ledger.totalRefundedVnd) },
+              { label: t('v35.adminNetRetained'), value: fmt(metrics.ledger.netRetainedVnd) },
+              { label: t('v35.adminNetCommission'), value: fmt(metrics.ledger.netCommissionVnd) },
+              { label: `${t('v35.adminCancelRate')} / ${t('v35.adminAcceptRate')}`, value: `${metrics.cancelRate}% / ${metrics.acceptRate}%` },
+            ].map((card) => (
+              <div key={card.label} className="rounded-2xl border border-[#E2E8F0] bg-white p-4 space-y-1">
+                <div className="text-[11px] font-medium text-[#64748B]">{card.label}</div>
+                <div className="text-lg font-bold text-[#10233F] tabular-nums">{card.value}</div>
+              </div>
+            ))}
+          </div>
+
+          {/* Authoritative Reconciliation Check (07Q) */}
+          <section
+            className={`rounded-2xl border p-4 text-xs flex flex-wrap items-center justify-between gap-3 ${
+              reconciliation.balanced
+                ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                : 'border-rose-200 bg-rose-50 text-rose-900'
+            }`}
+          >
+            <div className="font-bold">
+              {reconciliation.balanced ? t('v45.reconBalanced') : t('v45.reconDiscrepancy')}
+            </div>
+            <div className="tabular-nums flex flex-wrap gap-x-4 gap-y-1">
+              <span>Sub-orders: {fmt(reconciliation.subOrderChargesSumVnd)}</span>
+              <span>Ledger: {fmt(reconciliation.ledgerChargesVnd)}</span>
+              <span>Referrals: {referralAttributions.length}</span>
+              <span>Comm remaining: {fmt(reconciliation.commissionRemainingVnd)}</span>
+            </div>
+          </section>
+
+          {/* Measurable Conversion Funnel */}
+          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
+            <h2 className="text-sm font-bold text-[#10233F]">{t('v40.adminFunnelTitle')}</h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              {metrics.funnel.map((step) => (
+                <div key={step.label} className="rounded-xl bg-[#F6F8FC] p-3 text-center space-y-1">
+                  <div className="text-[11px] text-[#64748B]">{step.label}</div>
+                  <div className="text-lg font-bold text-[#0066FF] tabular-nums">{step.count}</div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Commission Ledger */}
+          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
+            <h2 className="text-sm font-bold text-[#10233F]">
+              {t('v40.adminCommissionTitle')} ({commissionLedger.length})
+            </h2>
+            {commissionLedger.length === 0 ? (
+              <p className="text-xs text-[#64748B]">0</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left">
+                  <thead className="text-[#64748B] border-b border-[#E2E8F0]">
+                    <tr>
+                      <th className="py-2 pr-3 font-semibold">Sub-Order</th>
+                      <th className="py-2 pr-3 font-semibold">Creator</th>
+                      <th className="py-2 pr-3 font-semibold">Status</th>
+                      <th className="py-2 pr-3 font-semibold text-right">Original</th>
+                      <th className="py-2 pr-3 font-semibold text-right">Reversed</th>
+                      <th className="py-2 font-semibold text-right">Remaining</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F1F5F9] tabular-nums">
+                    {commissionLedger.map((c) => (
+                      <tr key={c.allocationId}>
+                        <td className="py-2 pr-3 font-mono text-[11px]">{c.subOrderId}</td>
+                        <td className="py-2 pr-3">{c.creatorId}</td>
+                        <td className="py-2 pr-3 font-semibold text-[#0066FF]">{c.status}</td>
+                        <td className="py-2 pr-3 text-right">{fmt(c.originalCommissionVnd)}</td>
+                        <td className="py-2 pr-3 text-right text-[#DC2626]">{fmt(c.reversedCommissionVnd)}</td>
+                        <td className="py-2 text-right font-bold">{fmt(c.remainingCommissionVnd)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          {/* Category Breakdown */}
+          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
+            <h2 className="text-sm font-bold text-[#10233F] flex items-center gap-2">
+              <BarChart3 className="h-4 w-4 text-[#0066FF]" />
+              {t('v35.adminCategoryBreakdown')}
+            </h2>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="text-[#64748B] border-b border-[#E2E8F0]">
+                  <tr>
+                    <th className="py-2 pr-4 font-semibold">Category</th>
+                    <th className="py-2 pr-4 font-semibold text-right">Records</th>
+                    <th className="py-2 font-semibold text-right">GBV (Demo)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#F1F5F9] tabular-nums">
+                  {metrics.categories.map((row) => (
+                    <tr key={row.key}>
+                      <td className="py-2.5 pr-4 font-medium text-[#172B4D]">{row.key}</td>
+                      <td className="py-2.5 pr-4 text-right text-[#64748B]">{row.count}</td>
+                      <td className="py-2.5 text-right font-semibold text-[#10233F]">{fmt(row.value)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {/* Partners & Ledger & Audit */}
+          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
+            <h2 className="text-sm font-bold text-[#10233F]">
+              {t('v35.adminPartnersTitle')} ({demoPartners.length})
+            </h2>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+              {demoPartners.map((p) => (
+                <div key={p.partnerId} className="rounded-xl bg-[#F6F8FC] p-3 text-xs space-y-0.5">
+                  <div className="font-bold text-[#10233F]">{p.businessName}</div>
+                  <div className="text-[#64748B]">{p.category.toUpperCase()} · {p.destinationSlug}</div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
+            <h2 className="text-sm font-bold text-[#10233F]">{t('v35.adminLedgerTitle')} ({ledgerEntries.length})</h2>
+            {ledgerEntries.length === 0 ? (
+              <p className="text-xs text-[#64748B]">{t('v35.adminNoLedger')}</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left">
+                  <thead className="text-[#64748B] border-b border-[#E2E8F0]">
+                    <tr>
+                      <th className="py-2 pr-3 font-semibold">Order</th>
+                      <th className="py-2 pr-3 font-semibold">Type</th>
+                      <th className="py-2 pr-3 font-semibold">Dir</th>
+                      <th className="py-2 pr-3 font-semibold text-right">Amount</th>
+                      <th className="py-2 font-semibold">Time</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#F1F5F9] tabular-nums">
+                    {ledgerEntries.slice(0, 50).map((e) => (
+                      <tr key={e.entryId}>
+                        <td className="py-2 pr-3 font-mono text-[11px] text-[#475569]">{e.masterOrderId}</td>
+                        <td className="py-2 pr-3 font-semibold text-[#10233F]">{e.type}</td>
+                        <td className="py-2 pr-3 text-[#64748B]">{e.direction}</td>
+                        <td className="py-2 pr-3 text-right font-bold text-[#10233F]">{fmt(e.amountVnd)}</td>
+                        <td className="py-2 text-[#64748B]">{e.createdAtIso.slice(0, 19).replace('T', ' ')}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
+            <h2 className="text-sm font-bold text-[#10233F]">{t('v40.adminAuditTitle')} ({auditLogs.length})</h2>
+            <div className="space-y-1.5 text-xs max-h-60 overflow-y-auto">
+              {auditLogs.slice(0, 30).map((log) => (
+                <div key={log.logId} className="rounded-lg bg-[#F6F8FC] px-3 py-2 flex flex-wrap justify-between gap-2">
+                  <span><strong>{log.action}</strong> · {log.targetId} — {log.detail}</span>
+                  <span className="text-[#64748B] tabular-nums">{log.createdAtIso.slice(0, 19).replace('T', ' ')}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }

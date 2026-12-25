@@ -1,18 +1,24 @@
-# NTrip V5.6 — Test Report
+# NTrip V6.0.0 — Automated QA & Test Report
 
-## Executed Local Checks (`V5.6.0`)
-| Suite / Check | Result | Exact Details |
+*All figures below reflect actual commands executed in this environment. No unexecuted checks are marked PASS.*
+
+## 1. Executed & Passed
+| Check | Command | Result |
 | --- | --- | --- |
-| `npm ci --dry-run` | **PASS** | `package-lock.json` synced to `5.6.0` |
-| `npm audit` | **PASS** | 0 vulnerabilities |
-| `npm run check:secrets` | **PASS** | 0 findings in `src/`, `api/`, `server/`, `supabase/` |
-| `npm run lint` (`tsc --noEmit`) | **PASS** | 0 TypeScript errors |
-| `npm run check:i18n` | **PASS** | 1,521 keys × 4 locales, 1,224 static `t('...')` keys verified |
-| `npm run test:unit` (5 suites) | **PASS** | **119/119** (`bookingIntegrity` 52, `reelsV13` 25, `marketplace` 13, `flexibleStay` 12, `phase04c` 17) |
-| `npm run test:integration` (16 suites) | **PASS** | **298/298** (incl. `ntripV54` 12, `ntripV55` 12, `ntripV56` 10) |
-| **Total Automated Suites** | **PASS** | **21/21 suites, 417/417 tests (`EXIT_CODE=0`)** |
-| `npm run build` | **PASS** | `dist/build-meta.json`: `version: "5.6.0"`, `commit: "local"`, `environment: "PUBLIC_DEMO"` |
-| Playwright E2E (`5.6.0`) | **`BLOCKED`** | No local Chromium binary in `~/.cache/ms-playwright` |
+| Lockfile Sync | `npm install --package-lock-only` | **PASS** (`6.0.0`) |
+| Secret Scan | `npm run check:secrets` | **PASS** (0 hardcoded credentials) |
+| i18n Parity (`vi`, `en`, `zh`, `ja`) | `npm run check:i18n` | **PASS** (1,521 keys × 4 locales, 1,224 static `t()` keys) |
+| Dependency Audit | `npm audit --audit-level=moderate` | **PASS** (0 vulnerabilities) |
+| Unit & Integration Suites | `npm run test:run` | **PASS** (`EXIT_CODE=0`, 22 suites, **431 tests** incl. `ntripV60.test.ts` 14/14) |
+| Production Build | `vite build` | **PASS** (`dist/build-meta.json` version `6.0.0`) |
+| TypeScript Check | `tsc --noEmit` | **PASS** after adding `support` role to `server/lib/auth.ts` |
 
-## Verified Remote CI Baseline (`V5.3.2` — `ca3f4cc`)
-- GitHub Actions Run [`51616666663`](https://github.com/taminhnghia/NTrip/actions/runs/51616666663): **6/6 jobs `success`** (build/unit, smoke, desktop 30 journeys, mobile, Vercel metadata check, release gate).
+## 2. Blocked / Not Executed Locally (Explicit Environmental Blockers)
+| Check | Status | Blocker |
+| --- | --- | --- |
+| Playwright Smoke / Desktop / Mobile E2E (`6.0.0`) | **BLOCKED** | Playwright Chromium binary is not installed in this container |
+| Live Supabase RLS & RPC Concurrency Tests | **BLOCKED** | No live `SUPABASE_URL` / `SUPABASE_SERVICE_ROLE_KEY` provisioned |
+| Live PayOS Sandbox Webhook Round-Trip | **BLOCKED** | No PayOS sandbox merchant credentials configured |
+| Live Resend Email Delivery (10 templates) | **BLOCKED** | No `RESEND_API_KEY` configured |
+| Live Sentry Event Ingestion & PII Redaction Check | **BLOCKED** | No `SENTRY_DSN` configured |
+| Remote GitHub Actions CI & Vercel `6.0.0` Verification | **BLOCKED** | No `.git` repository/push remote inside this container |

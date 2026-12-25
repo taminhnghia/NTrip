@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ntrip-static-v560';
+const CACHE_NAME = 'ntrip-static-v600';
 const STATIC_ASSETS = [
   '/manifest.webmanifest',
   '/icon.svg',
@@ -11,6 +11,46 @@ const STATIC_ASSETS = [
   '/apple-touch-icon.png',
   '/brand-avatar.png',
 ];
+
+const SENSITIVE_PATH_PREFIXES = [
+  '/api/',
+  '/admin',
+  '/profile',
+  '/checkout',
+  '/service-checkout',
+  '/cart',
+  '/trips',
+  '/bookings',
+  '/my-bookings',
+  '/my-tickets',
+  '/my-rentals',
+  '/my-transfers',
+  '/my-appointments',
+  '/my-reservations',
+  '/my-food-orders',
+  '/my-activities',
+  '/service-bookings',
+  '/trip-wallet',
+  '/pass',
+  '/vouchers',
+  '/rewards',
+  '/affiliate',
+  '/creator',
+  '/notifications',
+  '/messages',
+  '/support',
+  '/diagnostics',
+];
+
+function isSensitivePath(pathname) {
+  const withoutLocale = pathname.replace(/^\/(vi|en|zh|ja)(?=\/|$)/, '') || '/';
+  return SENSITIVE_PATH_PREFIXES.some(
+    (prefix) =>
+      pathname.startsWith(prefix) ||
+      withoutLocale === prefix ||
+      withoutLocale.startsWith(`${prefix}/`)
+  );
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -41,17 +81,11 @@ self.addEventListener('activate', (event) => {
 
 self.addEventListener('fetch', (event) => {
   const { request } = event;
+  // Never queue or simulate offline mutations (payments, bookings, cancellations)
   if (request.method !== 'GET') return;
 
   const url = new URL(request.url);
-  // Never cache booking, checkout, service-checkout, payment, or API requests
-  if (
-    url.pathname.startsWith('/api/') ||
-    url.pathname.includes('/checkout') ||
-    url.pathname.includes('/service-checkout') ||
-    url.pathname.includes('/my-bookings') ||
-    url.pathname.includes('/my-food-orders')
-  ) {
+  if (isSensitivePath(url.pathname)) {
     return;
   }
 
