@@ -51,6 +51,9 @@ jobs:
       - name: Check 4-locale i18n parity
         run: npm run check:i18n
 
+      - name: Validate ecosystem master data quality
+        run: npm run check:data
+
       - name: TypeScript typecheck
         run: npm run lint
 

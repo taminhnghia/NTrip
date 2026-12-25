@@ -30,6 +30,7 @@ import {
   mapVenueOptionTypeToPricingUnit,
   resolveBusinessRules,
 } from '@/config/businessRuleRegistry';
+import { findCanonicalItemBySlug } from '@/services/canonicalCatalogService';
 import {
   checkSpaAppointmentAvailability,
   findAvailableDiningTable,
@@ -170,10 +171,12 @@ export function WellnessListPage() {
 
 export function VenueDetailPage({ backTo }: { backTo: string }) {
   const { slug = '' } = useParams<{ slug: string }>();
+  const [searchParams] = useSearchParams();
   const { locale, t, lp } = useI18n();
   const { format: fmt } = useCurrency();
   const navigate = useNavigate();
   const venue = getVenueBySlug(slug);
+  const ecoRefItem = findCanonicalItemBySlug(searchParams.get('ecoRef'));
   const addToCart = useMarketplaceStore((s) => s.addToCart);
   const showToast = useNTripStore((s) => s.showToast);
   const existingReservations = useNTripV2Store((s) => s.tableReservations);
@@ -310,6 +313,18 @@ export function VenueDetailPage({ backTo }: { backTo: string }) {
         <ArrowLeft className="h-4 w-4" />
         {t('common.back')}
       </Link>
+      {ecoRefItem && (
+        <div
+          data-testid="eco-ref-banner"
+          className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-900 flex flex-wrap items-center justify-between gap-2"
+        >
+          <span>
+            <strong>Illustrative demo catalog reference:</strong> {ecoRefItem.title[locale]} ({ecoRefItem.destinationSlug}) ·{' '}
+            {fmt(ecoRefItem.priceVnd)}
+          </span>
+          <span className="font-mono text-[11px] text-amber-800">{ecoRefItem.slug}</span>
+        </div>
+      )}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-7 space-y-4">
           <MediaGalleryLightbox images={venue.images} alt={venue.title[locale]} />

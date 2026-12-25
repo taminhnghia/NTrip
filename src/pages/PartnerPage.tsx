@@ -8,6 +8,7 @@ import { useI18n } from '@/hooks/useI18n';
 import { useCurrency } from '@/hooks/useCurrency';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { useNTripV35Store } from '@/stores/useNTripV35Store';
+import { getCanonicalCatalogSummary } from '@/services/canonicalCatalogService';
 
 const PARTNER_CATEGORIES: PartnerCategoryV35[] = [
   'accommodation',
@@ -96,6 +97,8 @@ export function PartnerPage() {
     return { grossVnd, estCommissionVnd };
   }, [incomingSubOrders]);
 
+  const catalogSummary = useMemo(() => getCanonicalCatalogSummary(), []);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const destLabel = DESTINATIONS.find((d) => d.slug === destination)?.name[locale] || destination;
@@ -140,6 +143,11 @@ export function PartnerPage() {
           {t('partner.headline')}
         </h1>
         <p className="text-sm sm:text-base text-white/80 max-w-2xl leading-relaxed">{t('partner.subtitle')}</p>
+        <p className="text-xs text-white/70">
+          Connected demo ecosystem: {catalogSummary.destinations} destinations ·{' '}
+          {catalogSummary.catalogListings.toLocaleString()} listings ({catalogSummary.totalRecords.toLocaleString()} total records) ·{' '}
+          {catalogSummary.providers} providers · {catalogSummary.branches} branches
+        </p>
 
         <div className="flex flex-wrap gap-2 pt-2">
           <button

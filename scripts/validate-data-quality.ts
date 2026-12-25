@@ -86,6 +86,7 @@ for (const it of ds.items) {
   }
 }
 
+const totalRecords = ds.destinations.length + ds.items.length;
 console.log(
-  `[check:data] PASS: ${ds.destinations.length} destinations, ${ds.items.length} catalog records validated across ${checkedMedia.size} local media assets (0 errors).`
+  `[check:data] PASS: ${ds.destinations.length} destinations + ${ds.items.length} catalog listings = ${totalRecords} total records validated across ${checkedMedia.size} local media assets (0 errors).`
 );

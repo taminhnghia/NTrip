@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Layers, LocateFixed, Minus, Plus, RotateCcw, Search, Box } from 'lucide-react';
+import { Layers, LocateFixed, Maximize2, Minimize2, Minus, Plus, RefreshCw, RotateCcw, Search, Box } from 'lucide-react';
 import {
   MAP_CONFIG,
   getMapStylePreset,
@@ -102,6 +102,17 @@ export function NTripSmartMapCanvas({
   const [areaDirty, setAreaDirty] = useState(false);
   const [statusNote, setStatusNote] = useState<string | null>(null);
   const [lastBounds, setLastBounds] = useState<SmartMapBounds | null>(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const [retryNonce, setRetryNonce] = useState(0);
+
+  useEffect(() => {
+    if (!isFullscreen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setIsFullscreen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isFullscreen]);
 
   const markersRef = useRef(markers);
   markersRef.current = markers;
@@ -343,7 +354,7 @@ export function NTripSmartMapCanvas({
     };
     // Re-initialize only when style preset or 3D toggle changes
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stylePreset, enable3D]);
+  }, [stylePreset, enable3D, retryNonce]);
 
   // Sync markers into active map engine without full re-init
   useEffect(() => {
@@ -423,7 +434,13 @@ export function NTripSmartMapCanvas({
   };
 
   return (
-    <div className={`relative w-full ${heightClassName} bg-[#EAF2FC] overflow-hidden`}>
+    <div
+      className={
+        isFullscreen
+          ? 'fixed inset-0 z-50 bg-[#EAF2FC] overflow-hidden'
+          : `relative w-full ${heightClassName} bg-[#EAF2FC] overflow-hidden`
+      }
+    >
       <div ref={containerRef} className="w-full h-full" aria-label={ariaLabel} />
 
       {/* Provider & status pill */}
@@ -488,6 +505,14 @@ export function NTripSmartMapCanvas({
               <LocateFixed className="h-3.5 w-3.5" />
             </button>
           )}
+          <button
+            type="button"
+            onClick={() => setIsFullscreen((v) => !v)}
+            aria-label={isFullscreen ? 'Exit fullscreen map' : 'Open fullscreen map'}
+            className="h-8 w-8 rounded-lg bg-white border border-[#E2E8F0] shadow-sm flex items-center justify-center text-[#10233F] hover:bg-[#F6F8FC]"
+          >
+            {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+          </button>
         </div>
 
         {showStyleSwitcher && engine === 'maplibre' && (
@@ -530,11 +555,21 @@ export function NTripSmartMapCanvas({
 
       {engine === 'unavailable' && (
         <div className="absolute inset-0 z-10 flex items-center justify-center p-6 text-center bg-[#F1F5F9]">
-          <div className="max-w-sm space-y-2 rounded-2xl border border-[#E2E8F0] bg-white p-5">
+          <div className="max-w-sm space-y-3 rounded-2xl border border-[#E2E8F0] bg-white p-5">
             <div className="text-sm font-bold text-[#10233F]">Map tiles unavailable</div>
             <p className="text-xs text-[#64748B]">
               External OpenFreeMap and OpenStreetMap tiles could not be loaded in this runtime. Switch to List view to browse all {markers.length} items with full details.
             </p>
+            <button
+              type="button"
+              onClick={() => {
+                setEngine('initializing');
+                setRetryNonce((n) => n + 1);
+              }}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0066FF] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0052CC]"
+            >
+              <RefreshCw className="h-3.5 w-3.5" /> Retry Map
+            </button>
           </div>
         </div>
       )}

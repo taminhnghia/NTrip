@@ -1,11 +1,17 @@
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Compass, RotateCcw, Search, Star } from 'lucide-react';
+import { Compass, Map as MapIcon, RotateCcw, Search, Star } from 'lucide-react';
 import { DESTINATIONS } from '@/data/destinations';
 import {
   searchAllServices,
   type UniversalSearchCategory,
 } from '@/services/universalSearchService';
+import {
+  getCanonicalCatalogSummary,
+  searchCanonicalCatalog,
+} from '@/services/canonicalCatalogService';
+import type { BusinessIndustryKey } from '@/config/businessRuleRegistry';
+import { NTripSmartMapCanvas } from '@/components/maps/NTripSmartMapCanvas';
 import { useI18n } from '@/hooks/useI18n';
 import { useCurrency } from '@/hooks/useCurrency';
 import { useNTripStore } from '@/stores/useNTripStore';
@@ -53,6 +59,36 @@ export function UniversalSearchPage() {
   const maxPriceParam = Number(params.get('maxPrice') || '0') || undefined;
 
   const [draftQuery, setDraftQuery] = useState(qParam);
+  const [ecoPage, setEcoPage] = useState(1);
+  const [showEcoMap, setShowEcoMap] = useState(false);
+
+  const ecoIndustryMap: Partial<Record<UniversalSearchCategory, BusinessIndustryKey>> = {
+    stay: 'stay',
+    mobility: 'mobility',
+    restaurant: 'restaurant',
+    coffee: 'coffee',
+    spa: 'wellness',
+    workshop: 'workshop',
+    tour: 'tour',
+    ticket: 'ticket',
+    combo: 'package',
+  };
+  const ecoIndustry = ecoIndustryMap[catParam];
+  const ecoSummary = useMemo(() => getCanonicalCatalogSummary(), []);
+  const ecoResults = useMemo(
+    () =>
+      searchCanonicalCatalog({
+        query: qParam,
+        industry: ecoIndustry,
+        destinationSlug: cityParam || undefined,
+        maxPriceVnd: maxPriceParam,
+        sort: sortParam === 'price_asc' ? 'price_asc' : 'recommended',
+        locale,
+        page: ecoPage,
+        pageSize: 12,
+      }),
+    [qParam, ecoIndustry, cityParam, maxPriceParam, sortParam, locale, ecoPage]
+  );
 
   const updateParams = (patch: Record<string, string | undefined>) => {
     const next = new URLSearchParams(params);
@@ -60,6 +96,7 @@ export function UniversalSearchPage() {
       if (!v) next.delete(k);
       else next.set(k, v);
     }
+    setEcoPage(1);
     setParams(next, { replace: true });
   };
 
@@ -86,6 +123,7 @@ export function UniversalSearchPage() {
 
   const clearFilters = () => {
     setDraftQuery('');
+    setEcoPage(1);
     setParams(new URLSearchParams(), { replace: true });
   };
 
@@ -252,6 +290,92 @@ export function UniversalSearchPage() {
           ))}
         </div>
       )}
+
+      {/* Canonical Ecosystem Catalog (50 destinations + 2,400 catalog listings = 2,450 total demo records) */}
+      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-base font-bold text-[#10233F]">
+              Ecosystem Catalog (Demo) — {ecoResults.total.toLocaleString()} / {ecoSummary.catalogListings.toLocaleString()} listings
+            </h2>
+            <p className="text-xs text-[#64748B]">
+              Canonical index: {ecoSummary.destinations} destinations + {ecoSummary.catalogListings.toLocaleString()} catalog listings = {ecoSummary.totalRecords.toLocaleString()} total illustrative demo records.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowEcoMap((v) => !v)}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-[#10233F] hover:border-[#0066FF]"
+          >
+            <MapIcon className="h-3.5 w-3.5 text-[#0066FF]" />
+            {showEcoMap ? 'Hide Map' : 'Map View'}
+          </button>
+        </div>
+
+        {showEcoMap && (
+          <div className="rounded-xl overflow-hidden border border-[#E2E8F0]">
+            <NTripSmartMapCanvas
+              markers={ecoResults.items.map((it) => ({
+                id: it.id,
+                lat: it.lat,
+                lng: it.lng,
+                label: it.title[locale],
+                priceLabel: fmt(it.priceVnd),
+                category: it.industry,
+              }))}
+              heightClassName="h-[360px]"
+              ariaLabel="Canonical ecosystem catalog map"
+            />
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {ecoResults.items.map((it) => (
+            <Link
+              key={it.id}
+              to={lp(it.detailRoute)}
+              className="rounded-xl border border-[#E2E8F0] overflow-hidden hover:border-[#0066FF] transition-colors flex flex-col"
+            >
+              <div className="aspect-[16/10] bg-[#F1F5F9]">
+                <SmartImage src={it.image} alt={it.title[locale]} className="w-full h-full object-cover" />
+              </div>
+              <div className="p-3 space-y-1 flex-1 flex flex-col justify-between">
+                <div className="space-y-0.5">
+                  <div className="text-[10px] font-semibold text-[#0F766E] uppercase">{it.industry} · {it.destinationSlug}</div>
+                  <div className="text-xs font-bold text-[#172B4D] line-clamp-2">{it.title[locale]}</div>
+                </div>
+                <div className="text-xs font-bold text-[#10233F] tabular-nums pt-1">
+                  {fmt(it.priceVnd)} <span className="font-normal text-[#64748B]">/ {it.pricingUnit.replace('per_', '')}</span>
+                </div>
+              </div>
+            </Link>
+          ))}
+        </div>
+
+        <div className="flex items-center justify-between text-xs pt-2 border-t border-[#F1F5F9]">
+          <span className="text-[#64748B] tabular-nums">
+            Page {ecoResults.page} / {ecoResults.totalPages}
+          </span>
+          <div className="flex gap-2">
+            <button
+              type="button"
+              disabled={ecoResults.page <= 1}
+              onClick={() => setEcoPage((p) => Math.max(1, p - 1))}
+              className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] disabled:opacity-40 font-semibold"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              disabled={ecoResults.page >= ecoResults.totalPages}
+              onClick={() => setEcoPage((p) => Math.min(ecoResults.totalPages, p + 1))}
+              className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] disabled:opacity-40 font-semibold"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }

@@ -18,6 +18,7 @@ import {
   type ReadinessStatus,
 } from '@/config/readinessMatrix';
 import { ENV_WIZARD_ENTRIES } from '@/config/envWizard';
+import { getCanonicalCatalogSummary } from '@/services/canonicalCatalogService';
 
 type AdminTab = 'overview' | 'control_center' | 'bi';
 
@@ -46,15 +47,15 @@ function buildLocalControlCenterFallback(): ControlCenterData {
     commercialMode: APP_CONFIG.capabilityFlags.ENABLE_REAL_PAYMENTS ? 'COMMERCIAL_ACTIVE' : 'COMMERCIAL_DISABLED',
     featureFlags: { ...APP_CONFIG.capabilityFlags },
     integrations: [
-      { key: 'database', label: 'Supabase PostgreSQL', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_DATABASE ? 'configured' : 'implemented', detail: 'Migrations 0001–0005 ready; inactive in PUBLIC_DEMO.' },
+      { key: 'database', label: 'Supabase PostgreSQL', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_DATABASE ? 'configured' : 'implemented', detail: 'Migrations 0001–0007 ready; inactive in PUBLIC_DEMO.' },
       { key: 'auth', label: 'Authentication (Supabase Auth)', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_AUTH ? 'configured' : 'implemented', detail: 'Demo role switcher active; JWT verification ready server-side.' },
       { key: 'payments', label: 'Payment Provider (PayOS)', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_PAYMENTS ? 'configured' : 'unavailable', detail: 'DB-authoritative webhook verifier ready; live payments disabled.' },
-      { key: 'email', label: 'Transactional Email (Resend)', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_EMAIL ? 'configured' : 'implemented', detail: '10 escaped multilingual templates ready; sending disabled.' },
-      { key: 'maps', label: 'Geo / Maps Provider', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_MAPS ? 'configured' : 'implemented', detail: 'Offline Haversine + clustering engine active (no paid API required).' },
+      { key: 'email', label: 'Transactional Email (Resend)', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_EMAIL ? 'configured' : 'implemented', detail: '10 escaped multilingual templates + Idempotency-Key ready; sending disabled.' },
+      { key: 'maps', label: 'Smart Map 3.0 (OpenFreeMap / Leaflet OSM)', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_MAPS ? 'configured' : 'implemented', detail: 'MapLibre GL JS + OpenFreeMap primary with Leaflet + OSM raster fallback; live browser rendering pending CI verification.' },
       { key: 'ai', label: 'NAVI AI Provider', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_AI ? 'configured' : 'implemented', detail: 'Grounded local catalog concierge active (no fabricated live prices).' },
       { key: 'monitoring', label: 'Error Monitoring (Sentry)', state: 'unavailable', detail: 'PII-scrubbing adapter implemented; SENTRY_DSN not configured.' },
       { key: 'ntripConnect', label: 'NTrip Connect (Optional)', state: 'implemented', detail: 'Versioned HMAC v1.0 contract ready; NTrip stays independent.' },
-      { key: 'jobs', label: 'Background Jobs', state: 'implemented', detail: 'Job health schema ready in migration 0005 (hold expiry, reconciliation).' },
+      { key: 'jobs', label: 'Background Jobs', state: 'implemented', detail: 'GET/POST Vercel Cron job runner ready (hold expiry, reconciliation).' },
     ],
     checklist: [
       { id: 'demo-mode', label: 'PUBLIC_DEMO isolated from production credentials', passed: APP_CONFIG.isDemoLike, blocking: false },
@@ -219,6 +220,7 @@ export function AdminPortalPage() {
   };
 
   const readinessSummary = useMemo(() => summarizeReadinessMatrix(PRODUCTION_READINESS_MATRIX), []);
+  const catalogSummary = useMemo(() => getCanonicalCatalogSummary(), []);
 
   const readinessStatusStyle = (status: ReadinessStatus) => {
     if (status === 'PASS') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
@@ -541,6 +543,39 @@ export function AdminPortalPage() {
               <span>Ledger: {fmt(reconciliation.ledgerChargesVnd)}</span>
               <span>Referrals: {referralAttributions.length}</span>
               <span>Comm remaining: {fmt(reconciliation.commissionRemainingVnd)}</span>
+            </div>
+          </section>
+
+          {/* Canonical Ecosystem Catalog Summary (Reconciled Demo Dataset) */}
+          <section
+            data-testid="admin-canonical-catalog-summary"
+            className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-bold text-[#10233F]">
+                Canonical Ecosystem Catalog (Reconciled Demo Dataset)
+              </h2>
+              <span className="text-[11px] font-semibold text-[#64748B]">
+                {catalogSummary.destinations} destinations + {catalogSummary.catalogListings.toLocaleString()} listings ={' '}
+                {catalogSummary.totalRecords.toLocaleString()} total records
+              </span>
+            </div>
+            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 text-center">
+              {[
+                { label: 'Destinations', value: catalogSummary.destinations },
+                { label: 'Catalog Listings', value: catalogSummary.catalogListings },
+                { label: 'Total Records', value: catalogSummary.totalRecords },
+                { label: 'Providers', value: catalogSummary.providers },
+                { label: 'Branches', value: catalogSummary.branches },
+                { label: 'Services', value: catalogSummary.services },
+                { label: 'Products', value: catalogSummary.products },
+                { label: 'Packages', value: catalogSummary.packages },
+              ].map((stat) => (
+                <div key={stat.label} className="rounded-xl bg-[#F6F8FC] p-2.5 space-y-0.5">
+                  <div className="text-[10px] font-medium text-[#64748B]">{stat.label}</div>
+                  <div className="text-base font-bold text-[#10233F] tabular-nums">{stat.value.toLocaleString()}</div>
+                </div>
+              ))}
             </div>
           </section>
 

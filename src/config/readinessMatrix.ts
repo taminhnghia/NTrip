@@ -22,21 +22,21 @@ export interface ReadinessMatrixItem {
 export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
   {
     gate: 'Gate 01',
-    area: 'Codebase Audit & Business Ecosystem (V6.2.0)',
+    area: 'Codebase Audit, Lockfile Recovery & Business Ops (V6.3.0)',
     status: 'PASS',
-    evidence: 'V6.1.0 launch hardening preserved; V6.2.0 adds Business Rule Registry, hardened Coffee/Dining/Spa/Workshop engines, Smart Map 3.0 (MapLibre+OpenFreeMap / Leaflet+OSM fallback), MediaGalleryLightbox, deterministic master data generator, and check:data validator.',
+    evidence: 'package-lock.json regenerated cleanly under Node 22/npm 10.9.9 (npm ci --dry-run exit 0); canonical catalog service bridges 50 destinations + 2,400 listings = 2,450 total records; 12-mode commerce state machine, mobile fullscreen Smart Map 3.0, and 25-journey executable suite added.',
     blockerForCommercial: false,
   },
   {
     gate: 'Gate 02',
     area: 'Production Build & Vercel Config',
     status: 'PASS',
-    evidence: 'Vite build, strict TypeScript check, check:secrets, check:version, check:data, and vercel.json headers/rewrites pass locally.',
+    evidence: 'Clean npm ci --dry-run, Vite build, strict TypeScript check, check:secrets, check:version, check:data, and vercel.json headers/rewrites pass locally.',
     blockerForCommercial: false,
   },
   {
     gate: 'Gate 02',
-    area: 'Remote V6.2.0 Push & Vercel Deploy',
+    area: 'Remote V6.3.0 Push & Vercel Deploy',
     status: 'BLOCKED',
     evidence: 'No .git remote or Vercel CLI token in this container; remote deploy & build-meta.json verification must run after push.',
     blockerForCommercial: true,
@@ -115,7 +115,7 @@ export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
     gate: 'Gate 13',
     area: 'Automated Unit & Integration Suites',
     status: 'PASS',
-    evidence: 'All 26 unit/integration suites pass with exit code 0, plus 4-locale i18n parity and check:data master data quality checks.',
+    evidence: 'All 27 unit/integration suites pass with exit code 0 (incl. 25-journey V6.3.0 acceptance), plus 4-locale i18n parity and check:data master data quality checks.',
     blockerForCommercial: false,
   },
   {
