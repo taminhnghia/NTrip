@@ -95,35 +95,34 @@ async function waitForMapContainer(page: Page) {
   return map;
 }
 
-test.describe('@map-deterministic NTrip V7.0.2 Deterministic Map Acceptance', () => {
+test.describe('@map-deterministic NTrip V7.0.3 Deterministic Map Acceptance', () => {
   test('D1. renders non-zero map container and separated readiness attributes on /vi/stays', async ({ page }, testInfo) => {
     const diag = attachDiagnostics(page);
+    await page.route('https://tiles.openfreemap.org/**', (route) => route.abort('failed'));
+    await page.route('https://tile.openstreetmap.org/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'image/png', body: MOCK_TILE_PNG })
+    );
+
     await page.goto(`${BASE_URL}/vi/stays`, { waitUntil: 'domcontentloaded' });
 
-    const mapToggle = page.getByRole('button', { name: /bản đồ|map/i }).first();
-    if (await mapToggle.isVisible().catch(() => false)) {
-      await mapToggle.click();
-    }
+    const mapToggle = page.locator('[data-testid="stays-view-map-btn"]');
+    await expect(mapToggle).toBeVisible({ timeout: 10000 });
+    await mapToggle.click();
+    await expect(mapToggle).toHaveAttribute('aria-pressed', 'true');
 
     const map = await waitForMapContainer(page);
-    const lifecycle = await map.getAttribute('data-map-lifecycle');
-    expect([
-      'INITIALIZING',
-      'LOADING_VECTOR',
-      'VECTOR_READY',
-      'SWITCHING_PROVIDER',
-      'LOADING_RASTER',
-      'RASTER_READY',
-      'DEGRADED',
-      'UNAVAILABLE',
-      'RETRYING',
-    ]).toContain(lifecycle);
-
-    if (lifecycle !== 'VECTOR_READY' && lifecycle !== 'RASTER_READY') {
-      await expect(map).toHaveAttribute('data-map-ready', 'false');
-    }
+    await expect(map).toHaveAttribute('data-map-lifecycle', 'RASTER_READY', { timeout: 14000 });
+    await expect(map).toHaveAttribute('data-map-rendered', 'true');
+    await expect(map).toHaveAttribute('data-markers-rendered', 'true');
+    await expect(map).toHaveAttribute('data-map-ready', 'true');
+    expect(Number(await map.getAttribute('data-marker-count'))).toBeGreaterThan(0);
     expect(diag.pageErrors).toEqual([]);
+
     await saveDiagnostics(testInfo, page, diag, 'd1-stays');
+    await testInfo.attach('d1-stays-map.png', {
+      body: await map.screenshot(),
+      contentType: 'image/png',
+    });
   });
 
   test('D2. WebGL unavailable triggers Leaflet fallback and renders mocked raster tiles to RASTER_READY', async ({ page }, testInfo) => {
@@ -234,62 +233,114 @@ test.describe('@map-deterministic NTrip V7.0.2 Deterministic Map Acceptance', ()
     ).toBeVisible({ timeout: 5000 });
   });
 
-  test('D7. Geolocation granted, denied, timeout, and unavailable states behave gracefully', async ({ page }) => {
-    const scenarios: Array<{ label: string; setup: () => void }> = [
-      {
-        label: 'granted',
-        setup: () => {
-          Object.defineProperty(navigator, 'geolocation', {
-            configurable: true,
-            value: {
-              getCurrentPosition: (ok: (pos: { coords: { latitude: number; longitude: number } }) => void) =>
-                ok({ coords: { latitude: 11.9404, longitude: 108.4583 } }),
-            },
-          });
+  test('D7a. Geolocation granted updates coordinates, radius, and results without showing an error notice', async ({ page }) => {
+    await page.route('https://tiles.openfreemap.org/**', (route) => route.abort('failed'));
+    await page.route('https://tile.openstreetmap.org/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'image/png', body: MOCK_TILE_PNG })
+    );
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'geolocation', {
+        configurable: true,
+        value: {
+          getCurrentPosition: (ok: (pos: { coords: { latitude: number; longitude: number } }) => void) =>
+            ok({ coords: { latitude: 11.9404, longitude: 108.4583 } }),
         },
-      },
-      {
-        label: 'denied',
-        setup: () => {
-          Object.defineProperty(navigator, 'geolocation', {
-            configurable: true,
-            value: {
-              getCurrentPosition: (_ok: unknown, err: (e: { code: number; message: string }) => void) =>
-                err({ code: 1, message: 'Permission denied' }),
-            },
-          });
-        },
-      },
-      {
-        label: 'timeout',
-        setup: () => {
-          Object.defineProperty(navigator, 'geolocation', {
-            configurable: true,
-            value: {
-              getCurrentPosition: (_ok: unknown, err: (e: { code: number; message: string }) => void) =>
-                err({ code: 3, message: 'Timeout' }),
-            },
-          });
-        },
-      },
-      {
-        label: 'unavailable',
-        setup: () => {
-          Object.defineProperty(navigator, 'geolocation', {
-            configurable: true,
-            value: undefined,
-          });
-        },
-      },
-    ];
+      });
+    });
 
-    for (const s of scenarios) {
-      await page.addInitScript(s.setup);
-      await page.goto(`${BASE_URL}/vi/near-me`, { waitUntil: 'domcontentloaded' });
-      await waitForMapContainer(page);
-      await page.locator('[data-testid="near-me-geo-btn"]').click();
-      await expect(page.locator('[data-testid="near-me-geo-notice"]')).toBeVisible({ timeout: 5000 });
-    }
+    await page.goto(`${BASE_URL}/vi/near-me`, { waitUntil: 'domcontentloaded' });
+    await waitForMapContainer(page);
+    await page.locator('[data-testid="near-me-geo-btn"]').click();
+
+    await expect(page.locator('[data-geo-state="granted"]')).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('[data-geo-state="granted"]')).toHaveAttribute('data-user-coords', '11.9404,108.4583');
+    await expect(page.locator('[data-testid="near-me-geo-granted"]')).toBeVisible();
+    await expect(page.locator('[data-testid="near-me-geo-granted"]')).toContainText('11.9404, 108.4583');
+    await expect(page.locator('[data-testid="near-me-geo-notice"]')).toHaveCount(0);
+    await expect(
+      page.locator('[data-testid="near-me-venue-card"], [data-testid="near-me-empty-state"]').first()
+    ).toBeVisible({ timeout: 5000 });
+  });
+
+  test('D7b. Geolocation denied displays localized fallback notice and allows manual destination selection', async ({ page }) => {
+    await page.route('https://tiles.openfreemap.org/**', (route) => route.abort('failed'));
+    await page.route('https://tile.openstreetmap.org/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'image/png', body: MOCK_TILE_PNG })
+    );
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'geolocation', {
+        configurable: true,
+        value: {
+          getCurrentPosition: (_ok: unknown, err: (e: { code: number; message: string }) => void) =>
+            err({ code: 1, message: 'Permission denied' }),
+        },
+      });
+    });
+
+    await page.goto(`${BASE_URL}/vi/near-me`, { waitUntil: 'domcontentloaded' });
+    await waitForMapContainer(page);
+    await page.locator('[data-testid="near-me-geo-btn"]').click();
+
+    await expect(page.locator('[data-geo-state="denied"]')).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('[data-testid="near-me-geo-notice"]')).toBeVisible();
+    await expect(page.locator('[data-testid="near-me-geo-notice"]')).toContainText('từ chối');
+    await page.locator('[data-testid="near-me-dest-select"]').selectOption('phu-quoc');
+    await expect(
+      page.locator('[data-testid="near-me-venue-card"], [data-testid="near-me-empty-state"]').first()
+    ).toBeVisible({ timeout: 5000 });
+  });
+
+  test('D7c. Geolocation timeout displays localized fallback notice and allows manual destination selection', async ({ page }) => {
+    await page.route('https://tiles.openfreemap.org/**', (route) => route.abort('failed'));
+    await page.route('https://tile.openstreetmap.org/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'image/png', body: MOCK_TILE_PNG })
+    );
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'geolocation', {
+        configurable: true,
+        value: {
+          getCurrentPosition: (_ok: unknown, err: (e: { code: number; message: string }) => void) =>
+            err({ code: 3, message: 'Timeout' }),
+        },
+      });
+    });
+
+    await page.goto(`${BASE_URL}/vi/near-me`, { waitUntil: 'domcontentloaded' });
+    await waitForMapContainer(page);
+    await page.locator('[data-testid="near-me-geo-btn"]').click();
+
+    await expect(page.locator('[data-geo-state="timeout"]')).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('[data-testid="near-me-geo-notice"]')).toBeVisible();
+    await expect(page.locator('[data-testid="near-me-geo-notice"]')).toContainText('quá thời gian');
+    await page.locator('[data-testid="near-me-dest-select"]').selectOption('da-nang');
+    await expect(
+      page.locator('[data-testid="near-me-venue-card"], [data-testid="near-me-empty-state"]').first()
+    ).toBeVisible({ timeout: 5000 });
+  });
+
+  test('D7d. Geolocation unavailable displays localized fallback notice and allows manual destination selection', async ({ page }) => {
+    await page.route('https://tiles.openfreemap.org/**', (route) => route.abort('failed'));
+    await page.route('https://tile.openstreetmap.org/**', (route) =>
+      route.fulfill({ status: 200, contentType: 'image/png', body: MOCK_TILE_PNG })
+    );
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'geolocation', {
+        configurable: true,
+        value: undefined,
+      });
+    });
+
+    await page.goto(`${BASE_URL}/vi/near-me`, { waitUntil: 'domcontentloaded' });
+    await waitForMapContainer(page);
+    await page.locator('[data-testid="near-me-geo-btn"]').click();
+
+    await expect(page.locator('[data-geo-state="unavailable"]')).toBeVisible({ timeout: 5000 });
+    await expect(page.locator('[data-testid="near-me-geo-notice"]')).toBeVisible();
+    await expect(page.locator('[data-testid="near-me-geo-notice"]')).toContainText('không hỗ trợ');
+    await page.locator('[data-testid="near-me-dest-select"]').selectOption('ha-noi');
+    await expect(
+      page.locator('[data-testid="near-me-venue-card"], [data-testid="near-me-empty-state"]').first()
+    ).toBeVisible({ timeout: 5000 });
   });
 
   test('D8. Multi-viewport resize check (320px, 390px, 768px, 1440px) keeps non-zero map height and no overflow', async ({ page }, testInfo) => {

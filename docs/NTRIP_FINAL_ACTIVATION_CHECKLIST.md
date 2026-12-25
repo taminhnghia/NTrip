@@ -1,25 +1,24 @@
-# NTrip V7.0.2 — Final Activation Checklist
+# NTrip V7.0.3 — Final Activation Checklist
 
-Use this single checklist when transitioning from **V7.0.2 Software Acceptance Candidate (`PUBLIC_DEMO`)** to **Staging / Commercial Pilot / Commercial Launch**.
+Use this single checklist when transitioning from **V7.0.3 Final Software Acceptance (`PUBLIC_DEMO`)** to **Staging / Commercial Pilot / Commercial Launch**.
 
 ---
 
 ## GATE 1 — Software Complete (Automated Internal Baseline)
 - [x] `npm install --package-lock-only --no-audit --no-fund && npm ci --dry-run` passes
 - [x] `npm run check:secrets` reports 0 hardcoded credentials
-- [x] `npm run check:version` reports exact sync (`v7.0.2`, `ntrip-static-v702`)
+- [x] `npm run check:version` reports exact sync (`v7.0.3`, `ntrip-static-v703`)
 - [x] `npm run check:i18n` passes 4-locale parity (`vi`, `en`, `zh`, `ja`)
 - [x] `npm run check:data` validates 50 destinations + 2,400 catalog listings = 2,450 total records
 - [x] `tsc --noEmit` and Vite production build succeed (MapLibre worker `.mjs` emitted)
-- [x] All **32** unit and integration test suites pass (including V6.3.0, V6.4.0, V6.5.0, V7.0.0, V7.0.1, V7.0.2)
+- [x] All **33** unit and integration test suites pass (including V6.3.0–V7.0.3)
 - [x] Zero live-checkout eligible synthetic demo records (`liveCheckoutCount === 0`)
 
 ## GATE 2 — Public Demo Ready
-- [x] Previous V7.0.1 Vercel deployment verified live (`build-meta.json`, `sw.js` `no-cache`, worker `.mjs` HTTP 200 JS MIME, OpenFreeMap & OSM HTTP 200)
-- [ ] Push V7.0.2 commit to GitHub remote
-- [ ] Confirm GitHub Actions CI passes `smoke`, `desktop`, `mobile`, and dedicated `browser_map` (`@map-deterministic`) suites
-- [ ] Review `@map-live` screenshots, worker network diagnostics, and live OpenFreeMap/OSM rendering in CI artifacts
-- [ ] Verify live Vercel deployment alias serves `version: "7.0.2"` and `footer` displays `NTrip v7.0.2`
+- [x] V7.0.2 live Vercel deployment verified (`build-meta.json`: `version: "7.0.2"`, `commit: "5fae4fb"`) and CI #23 passed `D2/D3/D4/D5/D6/D8`, `L1`, and `L2`
+- [ ] Push V7.0.3 commit to GitHub remote
+- [ ] Confirm GitHub Actions CI passes `smoke`, `desktop`, `mobile`, `browser_map` (`D1`, `D2–D6`, `D7a–D7d`, `D8`), and `browser_map_live` (`L1`, `L2`)
+- [ ] Verify live Vercel deployment alias serves `version: "7.0.3"` and `footer` displays `NTrip v7.0.3`
 - [ ] Confirm `NTRIP_ENV=PUBLIC_DEMO`, `ENABLE_REAL_PAYMENTS=false`, and demo disclosures remain active
 
 ## GATE 3 — Configuration Ready

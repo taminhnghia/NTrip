@@ -434,13 +434,18 @@ export function StaysPage({ forceMap = false }: { forceMap?: boolean }) {
                   <button
                     key={mode}
                     type="button"
+                    data-testid={`stays-view-${mode}-btn`}
+                    aria-pressed={search.viewMode === mode}
                     onClick={() => updateSearch({ viewMode: mode })}
                     aria-label={t(labelKey)}
-                    className={`p-1.5 rounded-lg transition-colors ${
+                    className={`inline-flex items-center gap-1 rounded-lg transition-colors text-xs font-semibold ${
+                      mode === 'map' ? 'px-2.5 py-1.5' : 'p-1.5'
+                    } ${
                       search.viewMode === mode ? 'bg-[#0066FF] text-white' : 'text-[#64748B] hover:text-[#172B4D]'
                     }`}
                   >
-                    <Icon className="h-4 w-4" />
+                    <Icon className="h-4 w-4 shrink-0" />
+                    {mode === 'map' && <span className="whitespace-nowrap">{t(labelKey)}</span>}
                   </button>
                 ))}
               </div>

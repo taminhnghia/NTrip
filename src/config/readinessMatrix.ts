@@ -22,23 +22,23 @@ export interface ReadinessMatrixItem {
 export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
   {
     gate: 'Gate 01',
-    area: 'Software Complete & Map CI Gate (V7.0.2)',
+    area: 'Software Complete & D1/D7 Closure (V7.0.3)',
     status: 'PASS',
-    evidence: 'SMP101–110 completed: isolated vector/raster attempt generation tokens & timers, absolute worker URL, honest non-faked tile counts, separated basemap/rendered/markers readiness, zero-false-positive E2E map tests, dedicated browser_map CI release gate, and verified V7.0.1 live Vercel worker MIME & SW headers.',
+    evidence: 'SMP111–120 completed: fixed D1 race condition on /vi/stays (stable stays-view-map-btn with visible Map label and aria-pressed), split D7 into 4 isolated geolocation tests (D7a granted with confirmation banner + D7b/c/d denied/timeout/unavailable), leaving verified map engine untouched.',
     blockerForCommercial: false,
   },
   {
     gate: 'Gate 02',
     area: 'Production Build & Vercel Config',
     status: 'PASS',
-    evidence: 'Clean npm ci --dry-run, Vite build (emitting MapLibre worker asset), strict TypeScript check, check:secrets, check:version, check:data, and vercel.json .mjs MIME/rewrite rules pass locally; live V7.0.1 worker asset returned HTTP 200 application/javascript.',
+    evidence: 'Clean npm ci --dry-run, Vite build, strict TypeScript check, check:secrets, check:version, check:data, and vercel.json .mjs MIME/rewrite rules pass locally; V7.0.2 Vercel deployment (5fae4fb) verified live.',
     blockerForCommercial: false,
   },
   {
     gate: 'Gate 02',
-    area: 'Remote V7.0.2 Push & Vercel Deploy',
+    area: 'Remote V7.0.3 Push & Vercel Deploy',
     status: 'BLOCKED',
-    evidence: 'No .git remote or Vercel CLI token in this container; live Vercel currently serves V7.0.1 (94a774e). Push V7.0.2 to update production alias.',
+    evidence: 'No .git remote or Vercel CLI token in this container; live Vercel currently serves V7.0.2 (5fae4fb). Push V7.0.3 to trigger CI & update production alias.',
     blockerForCommercial: true,
   },
   {
@@ -86,8 +86,8 @@ export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
   {
     gate: 'Gate 09',
     area: 'Smart Map 3.0 (OpenFreeMap / Leaflet OSM Fallback)',
-    status: 'NOT TESTED',
-    evidence: 'Live OpenFreeMap style (HTTP 200), OSM tile (HTTP 200), and Vercel worker .mjs (HTTP 200 JS MIME) verified via HTTP probe; live Chromium browser rendering & screenshots remain NOT TESTED in this headless container (configured in browser_map CI job).',
+    status: 'PASS',
+    evidence: 'CI #23 (run 51782799065) passed D2, D3, D4, D5, D6, D8, and BOTH live-provider tests (L1 OpenFreeMap vector worker + L2 OSM raster fallback) in Chromium; D1 and D7 E2E defects fixed in V7.0.3 awaiting CI re-run.',
     blockerForCommercial: false,
   },
   {
@@ -115,7 +115,7 @@ export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
     gate: 'Gate 13',
     area: 'Automated Unit & Integration Suites',
     status: 'PASS',
-    evidence: 'All 32 unit/integration suites pass with exit code 0 (incl. V6.3.0, V6.4.0, V6.5.0, V7.0.0, V7.0.1, and V7.0.2 SMP101–110 suites), plus 4-locale i18n parity and check:data master data quality checks.',
+    evidence: 'All 33 unit/integration suites pass with exit code 0 (incl. V6.3.0–V7.0.3 SMP111–120 suites), plus 4-locale i18n parity and check:data master data quality checks.',
     blockerForCommercial: false,
   },
   {

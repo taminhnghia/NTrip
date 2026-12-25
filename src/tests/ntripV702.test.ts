@@ -36,12 +36,14 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve(root, 'package.json'), 'utf8
 };
 const swSrc = fs.readFileSync(path.resolve(root, 'public/sw.js'), 'utf8');
 
-test('1. Release version and SW cache match 7.0.2 / ntrip-static-v702', () => {
+test('1. Release version and SW cache are 7.0.2+ / ntrip-static-v7xx+', () => {
   const meta = readReleaseMetadata(root);
-  assert.equal(pkg.version, '7.0.2');
-  assert.equal(meta.version, '7.0.2');
-  assert.equal(meta.swCacheName, 'ntrip-static-v702');
-  assert.ok(swSrc.includes("CACHE_NAME = 'ntrip-static-v702'"));
+  const verRe = /^(7\.0\.[2-9]\d*|7\.[1-9]\.\d+|8\.\d+\.\d+)$/;
+  const swRe = /^ntrip-static-v7\d{2,}$/;
+  assert.match(pkg.version, verRe);
+  assert.match(meta.version, verRe);
+  assert.match(meta.swCacheName, swRe);
+  assert.ok(/CACHE_NAME = 'ntrip-static-v7\d{2,}'/.test(swSrc));
 });
 
 test('2. Isolated vectorAttemptGen, rasterAttemptGen, and per-attempt timer lists exist', () => {

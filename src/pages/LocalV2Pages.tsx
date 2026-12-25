@@ -195,7 +195,12 @@ export function NearMeV2Page() {
               : 'Dùng vị trí thiết bị';
 
   return (
-    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-6" data-geo-state={geoState}>
+    <div
+      className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-6"
+      data-geo-state={geoState}
+      data-user-coords={geoState === 'granted' && userCoords ? `${userCoords.lat.toFixed(4)},${userCoords.lng.toFixed(4)}` : ''}
+      data-radius-km={radiusKm}
+    >
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-2xl font-bold text-[#172B4D]">Khám phá quanh tôi (Không cần GPS vẫn dùng được)</h1>
@@ -214,6 +219,15 @@ export function NearMeV2Page() {
           {geoLabel}
         </button>
       </div>
+
+      {geoState === 'granted' && userCoords && (
+        <div
+          data-testid="near-me-geo-granted"
+          className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-3.5 text-xs text-[#065F46] tabular-nums"
+        >
+          Đã bật định vị: {userCoords.lat.toFixed(4)}, {userCoords.lng.toFixed(4)} · Bán kính đường chim bay {radiusKm} km.
+        </div>
+      )}
 
       {(geoState === 'denied' || geoState === 'timeout' || geoState === 'unavailable') && (
         <div
