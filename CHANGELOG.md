@@ -1,5 +1,11 @@
 # CHANGELOG — NTrip
 
+## v5.6.0 — Super Mega Prompt 14: Commercial Pilot Candidate (`PILOT_CANDIDATE` / `COMMERCIAL_DISABLED`) (2026-12-24)
+### Fixed & Added
+- **P0 Audit Fixes (`api/v5/payments/payos/webhook.ts`, `api/v5/pro/sync.ts`, `api/v5/orders/checkout.ts`, `api/v5/quotes.ts`, `api/v5/holds.ts`, `server/lib/supabaseDb.ts`)**: Replaced webhook amount self-comparison with PostgreSQL `ntrip_payments` lookup + atomic `ntrip_record_payment_webhook_atomic` RPC; switched NTrip Pro HMAC verification to raw UTF-8 request bytes (`readRawAndJsonBody`); enforced real Bearer auth when `ENABLE_REAL_AUTH=true` and signed checkout vouchers against authoritative quote totals; added identifier allowlist in `supabaseDb.ts`.
+- **Supabase Migration `0004` & Account GDPR APIs (`supabase/migrations/0004_ntrip_v56_storage_and_workflows.sql`, `api/v5/account/*`, `src/services/supabaseAuthClient.ts`)**: Added storage buckets (`ntrip-avatars`, `ntrip-partner-media`, `ntrip-vouchers`), `ntrip_saved_destinations`, `ntrip_notification_preferences`, `ntrip_disputes`, `ntrip_promotions`, `ntrip_payment_fees`, RLS policies, atomic webhook RPC, and `/api/v5/account/export` + `/api/v5/account/delete`.
+- **Sentry, 10 Email Templates & Docs (`server/lib/monitoring.ts`, `server/lib/email.ts`, `src/config/serverEnv.ts`, `docs/NTRIP_*.md`)**: Added PII-scrubbed Sentry adapter, `service_voucher` + `customer_support` email templates (10 total × 4 locales), `SENTRY_DSN` + `GOOGLE_MAPS_SERVER_API_KEY` config flags, SW `ntrip-static-v560`, `src/tests/ntripV56.test.ts` (**21 suites / 417 tests PASS**), and all SMP14 setup/matrix/audit/test/release docs.
+
 ## v5.5.0 — Super Mega Prompt 13: Production Foundation & Commercial Readiness (`FOUNDATION_READY` / `COMMERCIAL_DISABLED`) (2026-12-24)
 ### Added & Verified
 - **Verified `V5.3.2` `STABLE` Baseline**: Commit `ca3f4cc` passed 6/6 jobs in GitHub Actions Run `51616666663` and deployed live to `https://ntrip-virid.vercel.app/` (`PUBLIC_DEMO`).

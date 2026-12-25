@@ -14,6 +14,8 @@ export type EmailTemplateKey =
   | 'booking_reminder'
   | 'booking_cancellation'
   | 'refund_status'
+  | 'service_voucher'
+  | 'customer_support'
   | 'partner_notification';
 
 export const EMAIL_TEMPLATES: readonly EmailTemplateKey[] = [
@@ -24,6 +26,8 @@ export const EMAIL_TEMPLATES: readonly EmailTemplateKey[] = [
   'booking_reminder',
   'booking_cancellation',
   'refund_status',
+  'service_voucher',
+  'customer_support',
   'partner_notification',
 ] as const;
 
@@ -99,6 +103,18 @@ export function renderEmailTemplate(input: EmailMessageInput): { subject: string
       en: `NTrip — Refund update ${ref}`,
       zh: `NTrip — 退款状态更新 ${ref}`,
       ja: `NTrip — 返金状況のご案内 ${ref}`,
+    },
+    service_voucher: {
+      vi: `NTrip — Phiếu dịch vụ & mã QR ${ref}`,
+      en: `NTrip — Your service voucher ${ref}`,
+      zh: `NTrip — 服务凭证与二维码 ${ref}`,
+      ja: `NTrip — サービスバウチャー ${ref}`,
+    },
+    customer_support: {
+      vi: `NTrip Hỗ trợ — Phản hồi yêu cầu ${ref}`,
+      en: `NTrip Support — Ticket update ${ref}`,
+      zh: `NTrip 客服 — 工单更新 ${ref}`,
+      ja: `NTrip サポート — お問い合わせ更新 ${ref}`,
     },
     partner_notification: {
       vi: `NTrip Đối tác — Thông báo đơn mới ${ref}`,

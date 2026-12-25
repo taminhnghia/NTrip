@@ -156,3 +156,33 @@ export function getGoogleOAuthAuthorizeUrl(redirectTo: string): SupabaseAuthResu
     message: 'OAuth redirect ready.',
   };
 }
+
+export async function requestAccountDataExport(): Promise<SupabaseAuthResult<Record<string, unknown>>> {
+  const cfg = getPublicSupabaseConfig();
+  if (!cfg.enabled || !inMemoryAccessToken) {
+    return { ok: false, status: 'DISABLED', message: 'Sign in with a real account to export server data.' };
+  }
+  const resp = await fetch('/api/v5/account/export', {
+    method: 'GET',
+    headers: { Authorization: `Bearer ${inMemoryAccessToken}` },
+  });
+  const json = (await resp.json()) as Record<string, unknown>;
+  return resp.ok
+    ? { ok: true, status: 'OK', data: json, message: 'Data export ready.' }
+    : { ok: false, status: 'ERROR', message: 'Data export failed.' };
+}
+
+export async function requestAccountDeletion(reason = ''): Promise<SupabaseAuthResult> {
+  const cfg = getPublicSupabaseConfig();
+  if (!cfg.enabled || !inMemoryAccessToken) {
+    return { ok: false, status: 'DISABLED', message: 'Sign in with a real account to request deletion.' };
+  }
+  const resp = await fetch('/api/v5/account/delete', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${inMemoryAccessToken}` },
+    body: JSON.stringify({ confirmPhrase: 'DELETE MY ACCOUNT', reason }),
+  });
+  return resp.ok
+    ? { ok: true, status: 'OK', message: 'Deletion scheduled (30-day retention window).' }
+    : { ok: false, status: 'ERROR', message: 'Deletion request failed.' };
+}

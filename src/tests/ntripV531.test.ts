@@ -354,14 +354,14 @@ test('V531-07. All 6 recovered UI localization keys exist and are non-empty acro
   }
 });
 
-test('V531-08. Release gate parity: v5.5.0, PUBLIC_DEMO, SW ntrip-static-v550, all 9 ENABLE_REAL_* === false', () => {
+test('V531-08. Release gate parity: v5.6.0, PUBLIC_DEMO, SW ntrip-static-v560, all 9 ENABLE_REAL_* === false', () => {
   const pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8')) as { version: string };
-  assert.equal(pkg.version, '5.5.0');
-  assert.equal(APP_CONFIG.version, '5.5.0');
+  assert.equal(pkg.version, '5.6.0');
+  assert.equal(APP_CONFIG.version, '5.6.0');
   assert.equal(APP_CONFIG.mode, 'PUBLIC_DEMO');
 
   const sw = fs.readFileSync(path.resolve('public/sw.js'), 'utf8');
-  assert.ok(sw.includes("CACHE_NAME = 'ntrip-static-v550'"), 'Expected SW cache ntrip-static-v550');
+  assert.ok(sw.includes("CACHE_NAME = 'ntrip-static-v560'"), 'Expected SW cache ntrip-static-v560');
 
   const realFlags = Object.entries(CAPABILITY_FLAGS).filter(([k]) => k.startsWith('ENABLE_REAL_'));
   assert.equal(realFlags.length, 9);

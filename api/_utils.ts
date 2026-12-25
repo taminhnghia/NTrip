@@ -51,16 +51,17 @@ export function sendJson(res: VercelLikeResponse, status: number, payload: unkno
   res.end(JSON.stringify(payload));
 }
 
-export async function readJsonBody(req: VercelLikeRequest): Promise<unknown> {
+export async function readRawAndJsonBody(req: VercelLikeRequest): Promise<{ raw: string; json: unknown }> {
   if (req.body !== undefined) {
     if (typeof req.body === 'string') {
       try {
-        return JSON.parse(req.body);
+        return { raw: req.body, json: JSON.parse(req.body) };
       } catch {
         throw new ApiError(400, 'VALIDATION_ERROR', 'Malformed JSON body.');
       }
     }
-    return req.body;
+    const raw = JSON.stringify(req.body);
+    return { raw, json: req.body };
   }
   const chunks: Buffer[] = [];
   let total = 0;
@@ -72,12 +73,18 @@ export async function readJsonBody(req: VercelLikeRequest): Promise<unknown> {
     }
     chunks.push(buf);
   }
-  if (chunks.length === 0) return {};
+  if (chunks.length === 0) return { raw: '{}', json: {} };
+  const raw = Buffer.concat(chunks).toString('utf8');
   try {
-    return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+    return { raw, json: JSON.parse(raw) };
   } catch {
     throw new ApiError(400, 'VALIDATION_ERROR', 'Malformed JSON body.');
   }
+}
+
+export async function readJsonBody(req: VercelLikeRequest): Promise<unknown> {
+  const { json } = await readRawAndJsonBody(req);
+  return json;
 }
 
 export function withApiHandler(

@@ -139,8 +139,8 @@ async function run() {
     assert.throws(() => calculateCommissionSplitVnd(100_000, 4000, 1500), /exceed 50%/);
   });
 
-  await test('V55-06. Transactional email adapter supports all 8 templates, escapes HTML, and falls back safely', async () => {
-    assert.equal(EMAIL_TEMPLATES.length, 8);
+  await test('V55-06. Transactional email adapter supports all 10 templates, escapes HTML, and falls back safely', async () => {
+    assert.equal(EMAIL_TEMPLATES.length, 10);
     assert.equal(escapeHtml('<script>alert(1)</script>'), '&lt;script&gt;alert(1)&lt;/script&gt;');
     const rendered = renderEmailTemplate({
       to: 'guest@example.com',
@@ -230,13 +230,13 @@ async function run() {
     }
   });
 
-  await test('V55-12. Release gate parity: v5.5.0, SW ntrip-static-v550, PUBLIC_DEMO, all 9 ENABLE_REAL_* === false', () => {
+  await test('V55-12. Release gate parity: v5.6.0, SW ntrip-static-v560, PUBLIC_DEMO, all 9 ENABLE_REAL_* === false', () => {
     const pkg = JSON.parse(fs.readFileSync(path.resolve('package.json'), 'utf8')) as { version: string };
-    assert.equal(pkg.version, '5.5.0');
-    assert.equal(APP_CONFIG.version, '5.5.0');
+    assert.equal(pkg.version, '5.6.0');
+    assert.equal(APP_CONFIG.version, '5.6.0');
     assert.equal(APP_CONFIG.mode, 'PUBLIC_DEMO');
     const sw = fs.readFileSync(path.resolve('public/sw.js'), 'utf8');
-    assert.ok(sw.includes("CACHE_NAME = 'ntrip-static-v550'"));
+    assert.ok(sw.includes("CACHE_NAME = 'ntrip-static-v560'"));
     const realFlags = Object.entries(CAPABILITY_FLAGS).filter(([k]) => k.startsWith('ENABLE_REAL_'));
     assert.equal(realFlags.length, 9);
     for (const [k, v] of realFlags) {

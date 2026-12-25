@@ -1,9 +1,15 @@
 import crypto from 'node:crypto';
+import { assertAuthorized, extractBearerToken, verifySupabaseBearerToken } from '../../server/lib/auth';
 import { ApiError } from '../../server/lib/errors';
 import { CreateHoldSchema } from '../../server/lib/pricingAndInventory';
 import { readJsonBody, sendJson, withApiHandler } from '../_utils';
 
 export default withApiHandler(['POST', 'DELETE'], async ({ req, res, config, correlationId }) => {
+  if (config.flags.enableRealAuth) {
+    const token = extractBearerToken(req.headers.authorization);
+    const principal = token ? await verifySupabaseBearerToken(token, config) : null;
+    assertAuthorized(principal, ['customer', 'partner_owner', 'admin', 'super_admin']);
+  }
   if (config.isProduction && !config.flags.enableRealDatabase) {
     throw new ApiError(503, 'SERVICE_NOT_CONFIGURED', 'Database required for production inventory holds.');
   }

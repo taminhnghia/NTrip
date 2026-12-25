@@ -46,6 +46,15 @@ export interface ServerConfig {
     sharedSecret: string;
     configured: boolean;
   };
+  sentry: {
+    enabled: boolean;
+    dsn: string;
+    environment: ServerEnvironment;
+  };
+  googleMaps: {
+    serverKeyConfigured: boolean;
+    serverKey: string;
+  };
   security: {
     voucherSigningSecret: string;
     rateLimitPerMinute: number;
@@ -57,6 +66,7 @@ export interface ServerConfig {
     enableRealDatabase: boolean;
     enableRealEmail: boolean;
     enableNtripProSync: boolean;
+    enableSentry: boolean;
   };
   validationErrors: string[];
 }
@@ -105,12 +115,16 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
   const ntripProSecret = (env.NTRIP_PRO_WEBHOOK_SECRET || '').trim();
   const ntripProConfigured = Boolean(ntripProBaseUrl && ntripProSecret);
 
+  const sentryDsn = (env.SENTRY_DSN || '').trim();
+  const googleMapsServerKey = (env.GOOGLE_MAPS_SERVER_API_KEY || '').trim();
+
   // Strict server-side flag enforcement: real integrations are ALWAYS false in PUBLIC_DEMO
   const enableRealDatabase = !isDemoLike && supabaseConfigured && parseBool(env.ENABLE_REAL_DATABASE, true);
   const enableRealAuth = !isDemoLike && Boolean(supabaseUrl && supabaseAnonKey) && parseBool(env.ENABLE_REAL_AUTH, true);
   const enableRealPayments = !isDemoLike && payosConfigured && parseBool(env.ENABLE_REAL_PAYMENTS, false);
   const enableRealEmail = !isDemoLike && emailConfigured && parseBool(env.ENABLE_REAL_EMAIL, false);
   const enableNtripProSync = !isDemoLike && ntripProConfigured && parseBool(env.ENABLE_NTRIP_PRO_SYNC, false);
+  const enableSentry = !isDemoLike && Boolean(sentryDsn);
 
   const validationErrors: string[] = [];
   if (isProduction) {
@@ -162,6 +176,15 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
       sharedSecret: ntripProSecret,
       configured: ntripProConfigured,
     },
+    sentry: {
+      enabled: enableSentry,
+      dsn: sentryDsn,
+      environment,
+    },
+    googleMaps: {
+      serverKeyConfigured: Boolean(googleMapsServerKey),
+      serverKey: googleMapsServerKey,
+    },
     security: {
       voucherSigningSecret: (env.VOUCHER_SIGNING_SECRET || '').trim(),
       rateLimitPerMinute,
@@ -173,6 +196,7 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
       enableRealDatabase,
       enableRealEmail,
       enableNtripProSync,
+      enableSentry,
     },
     validationErrors,
   };
@@ -192,6 +216,8 @@ export function getPublicHealthMetadata(config: ServerConfig, version: string) {
       payosPayments: config.flags.enableRealPayments,
       transactionalEmail: config.flags.enableRealEmail,
       ntripProSync: config.flags.enableNtripProSync,
+      sentryMonitoring: config.flags.enableSentry,
+      googleMapsServerKey: config.googleMaps.serverKeyConfigured,
     },
     validationErrorCodes: config.validationErrors,
     timestamp: new Date().toISOString(),

@@ -1,12 +1,20 @@
+import { assertAuthorized, extractBearerToken, verifySupabaseBearerToken } from '../../../server/lib/auth';
 import { ApiError } from '../../../server/lib/errors';
 import {
   CheckoutOrderSchema,
   generateBookingReference,
   signVoucherToken,
 } from '../../../server/lib/pricingAndInventory';
+import { createSupabaseAdminClient } from '../../../server/lib/supabaseDb';
 import { readJsonBody, sendJson, withApiHandler } from '../../_utils';
 
 export default withApiHandler(['POST'], async ({ req, res, config, correlationId }) => {
+  if (config.flags.enableRealAuth) {
+    const token = extractBearerToken(req.headers.authorization);
+    const principal = token ? await verifySupabaseBearerToken(token, config) : null;
+    assertAuthorized(principal, ['customer', 'partner_owner', 'admin', 'super_admin']);
+  }
+
   const raw = await readJsonBody(req);
   const parsed = CheckoutOrderSchema.safeParse(raw);
   if (!parsed.success) {
@@ -29,8 +37,22 @@ export default withApiHandler(['POST'], async ({ req, res, config, correlationId
     throw new ApiError(503, 'SERVICE_NOT_CONFIGURED', 'Database required for production checkout.');
   }
 
+  // Authoritative quote total lookup when PostgreSQL is configured
+  let authoritativeAmountVnd = 0;
+  if (config.flags.enableRealDatabase) {
+    const db = createSupabaseAdminClient(config);
+    const quote = await db.getQuoteById(parsed.data.quoteId);
+    if (!quote || quote.status !== 'ISSUED' || new Date(quote.expires_at).getTime() <= Date.now()) {
+      throw new ApiError(409, 'QUOTE_INVALID_OR_EXPIRED', 'Quote is missing, invalid, or expired.');
+    }
+    if (quote.session_id !== parsed.data.sessionId) {
+      throw new ApiError(403, 'FORBIDDEN', 'Quote session ownership mismatch.');
+    }
+    authoritativeAmountVnd = Number(quote.final_payable_vnd);
+  }
+
   const bookingRef = generateBookingReference();
-  const voucherSignature = signVoucherToken(bookingRef, 0, config.security.voucherSigningSecret);
+  const voucherSignature = signVoucherToken(bookingRef, authoritativeAmountVnd, config.security.voucherSigningSecret);
 
   sendJson(res, 201, {
     ok: true,
@@ -41,6 +63,7 @@ export default withApiHandler(['POST'], async ({ req, res, config, correlationId
       idempotencyKey: parsed.data.idempotencyKey,
       quoteId: parsed.data.quoteId,
       holdId: parsed.data.holdId,
+      totalPayableVnd: authoritativeAmountVnd,
       orderStatus: parsed.data.paymentMethod === 'payos' ? 'PENDING_PAYMENT' : 'CONFIRMED',
       paymentMethod: parsed.data.paymentMethod,
       voucherSignature,

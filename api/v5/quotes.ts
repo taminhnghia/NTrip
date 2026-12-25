@@ -1,9 +1,16 @@
 import crypto from 'node:crypto';
+import { assertAuthorized, extractBearerToken, verifySupabaseBearerToken } from '../../server/lib/auth';
 import { ApiError } from '../../server/lib/errors';
 import { IssueQuoteSchema, computeAuthoritativeTotalsVnd } from '../../server/lib/pricingAndInventory';
 import { readJsonBody, sendJson, withApiHandler } from '../_utils';
 
 export default withApiHandler(['POST'], async ({ req, res, config, correlationId }) => {
+  if (config.flags.enableRealAuth) {
+    const token = extractBearerToken(req.headers.authorization);
+    const principal = token ? await verifySupabaseBearerToken(token, config) : null;
+    assertAuthorized(principal, ['customer', 'partner_owner', 'admin', 'super_admin']);
+  }
+
   const raw = await readJsonBody(req);
   const parsed = IssueQuoteSchema.safeParse(raw);
   if (!parsed.success) {

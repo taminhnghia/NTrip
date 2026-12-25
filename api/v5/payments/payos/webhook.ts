@@ -1,5 +1,6 @@
 import { ApiError } from '../../../../server/lib/errors';
 import { processPayOSWebhook, type PayOSWebhookPayload } from '../../../../server/lib/payos';
+import { createSupabaseAdminClient } from '../../../../server/lib/supabaseDb';
 import { readJsonBody, sendJson, withApiHandler } from '../../../_utils';
 
 const processedWebhookKeys = new Set<string>();
@@ -14,8 +15,6 @@ export default withApiHandler(['POST'], async ({ req, res, config, correlationId
     throw new ApiError(400, 'VALIDATION_ERROR', 'Malformed PayOS webhook envelope.');
   }
 
-  // In production with Supabase enabled, expectedAmountVnd is loaded strictly from ntrip_payments by orderCode.
-  // Failing closed prevents trusting arbitrary webhook amounts when database lookup is absent.
   if (!config.flags.enableRealDatabase) {
     throw new ApiError(
       503,
@@ -24,16 +23,36 @@ export default withApiHandler(['POST'], async ({ req, res, config, correlationId
     );
   }
 
+  // P0 Fix: Load authoritative expected amount strictly from PostgreSQL (never trust webhook payload amount)
+  const db = createSupabaseAdminClient(config);
+  const paymentRow = await db.getPaymentByOrderCode(body.data.orderCode);
+  if (!paymentRow) {
+    throw new ApiError(404, 'NOT_FOUND', 'Payment orderCode not found.');
+  }
+
   const result = processPayOSWebhook({
     payload: body,
     checksumKey: config.payos.checksumKey,
-    expectedAmountVnd: body.data.amount,
+    expectedAmountVnd: Number(paymentRow.amount_vnd),
     processedKeys: processedWebhookKeys,
+  });
+
+  const persisted = await db.recordPaymentWebhook({
+    idempotencyKey: result.idempotencyKey,
+    orderCode: result.orderCode,
+    amountVnd: result.amountVnd,
+    reference: result.reference,
+    signatureValid: true,
+    payload: body.data as Record<string, unknown>,
   });
 
   sendJson(res, 200, {
     ok: true,
     correlationId,
-    webhook: result,
+    webhook: {
+      ...result,
+      duplicate: result.duplicate || Boolean(persisted?.duplicate),
+      paymentStatus: persisted?.payment_status ?? (result.accepted ? 'PAID' : 'FAILED'),
+    },
   });
 });
