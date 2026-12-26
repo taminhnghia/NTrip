@@ -3,8 +3,8 @@ import {
   buildAuditEvent,
   extractBearerToken,
   verifySupabaseBearerToken,
-} from '../../../server/lib/auth';
-import { sendJson, withApiHandler } from '../../_utils';
+} from '../../../server/lib/auth.js';
+import { sendJson, withApiHandler } from '../../_utils.js';
 
 export default withApiHandler(['GET'], async ({ req, res, config, correlationId, ip }) => {
   const token = extractBearerToken(req.headers.authorization);

@@ -67,18 +67,18 @@ export function HomePage() {
   ];
 
   const twelveServices = [
-    { label: 'Lưu trú', to: '/stays', icon: Bed },
-    { label: 'Theo giờ', to: '/stays/hourly', icon: Home },
-    { label: 'Thuê xe', to: '/rentals', icon: Car },
-    { label: 'Đưa đón', to: '/transfers', icon: Compass },
-    { label: 'Cà phê', to: '/coffee', icon: Coffee },
-    { label: 'Nhà hàng', to: '/restaurants', icon: Utensils },
-    { label: 'Spa & Thư giãn', to: '/wellness', icon: Sparkles },
-    { label: 'Workshop', to: '/workshops', icon: Trees },
-    { label: 'Tour', to: '/tours', icon: Mountain },
-    { label: 'Vé vui chơi', to: '/tickets', icon: Palmtree },
-    { label: 'Combo', to: '/combo-builder', icon: Building2 },
-    { label: 'Video', to: '/reels', icon: Play },
+    { label: t('homeServices.stays'), to: '/stays', icon: Bed },
+    { label: t('homeServices.hourly'), to: '/stays/hourly', icon: Home },
+    { label: t('homeServices.rentals'), to: '/rentals', icon: Car },
+    { label: t('homeServices.transfers'), to: '/transfers', icon: Compass },
+    { label: t('homeServices.coffee'), to: '/coffee', icon: Coffee },
+    { label: t('homeServices.restaurants'), to: '/restaurants', icon: Utensils },
+    { label: t('homeServices.wellness'), to: '/wellness', icon: Sparkles },
+    { label: t('homeServices.workshops'), to: '/workshops', icon: Trees },
+    { label: t('homeServices.tours'), to: '/tours', icon: Mountain },
+    { label: t('homeServices.tickets'), to: '/tickets', icon: Palmtree },
+    { label: t('homeServices.combo'), to: '/combo-builder', icon: Building2 },
+    { label: t('homeServices.video'), to: '/reels', icon: Play },
   ];
 
   const handleGlobalSearch = (e: React.FormEvent) => {
@@ -299,7 +299,7 @@ export function HomePage() {
               </div>
             </div>
             </section>
-            <section className="max-w-[1440px] mx-auto px-4 sm:px-6 pt-5" aria-label="Danh mục dịch vụ nhanh">
+            <section className="max-w-[1440px] mx-auto px-4 sm:px-6 pt-5" aria-label={t('homeServices.ariaLabel')}>
               <div className="grid grid-cols-4 sm:grid-cols-6 lg:grid-cols-12 gap-2.5">
                 {twelveServices.map(({ label, to, icon: Icon }, idx) => (
                   <Link

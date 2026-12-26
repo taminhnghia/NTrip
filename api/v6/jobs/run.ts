@@ -1,9 +1,9 @@
 import crypto from 'node:crypto';
 import { z } from 'zod';
-import { assertAuthorized, extractBearerToken, verifySupabaseBearerToken } from '../../../server/lib/auth';
-import { ApiError } from '../../../server/lib/errors';
-import { createSupabaseAdminClient } from '../../../server/lib/supabaseDb';
-import { readJsonBody, sendJson, withApiHandler } from '../../_utils';
+import { assertAuthorized, extractBearerToken, verifySupabaseBearerToken } from '../../../server/lib/auth.js';
+import { ApiError } from '../../../server/lib/errors.js';
+import { createSupabaseAdminClient } from '../../../server/lib/supabaseDb.js';
+import { readJsonBody, sendJson, withApiHandler } from '../../_utils.js';
 
 const SUPPORTED_JOBS = [
   'expire_stale_holds',

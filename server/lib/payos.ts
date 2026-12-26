@@ -9,8 +9,8 @@
  */
 
 import crypto from 'node:crypto';
-import { ApiError } from './errors';
-import type { ServerConfig } from '../../src/config/serverEnv';
+import { ApiError } from './errors.js';
+import type { ServerConfig } from '../../src/config/serverEnv.js';
 
 export interface PayOSCreateLinkRequest {
   orderCode: number;

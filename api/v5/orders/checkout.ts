@@ -3,16 +3,16 @@ import {
   extractBearerToken,
   verifySupabaseBearerToken,
   type AuthenticatedPrincipal,
-} from '../../../server/lib/auth';
-import { ApiError } from '../../../server/lib/errors';
+} from '../../../server/lib/auth.js';
+import { ApiError } from '../../../server/lib/errors.js';
 import {
   CheckoutOrderSchema,
   generateBookingReference,
   signVoucherToken,
-} from '../../../server/lib/pricingAndInventory';
-import { loadPilotConfig } from '../../../src/config/pilotConfig';
-import { createSupabaseAdminClient } from '../../../server/lib/supabaseDb';
-import { readJsonBody, sendJson, withApiHandler } from '../../_utils';
+} from '../../../server/lib/pricingAndInventory.js';
+import { loadPilotConfig } from '../../../src/config/pilotConfig.js';
+import { createSupabaseAdminClient } from '../../../server/lib/supabaseDb.js';
+import { readJsonBody, sendJson, withApiHandler } from '../../_utils.js';
 
 export default withApiHandler(['POST'], async ({ req, res, config, correlationId }) => {
   let principal: AuthenticatedPrincipal | null = null;

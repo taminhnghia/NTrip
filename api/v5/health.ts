@@ -1,6 +1,6 @@
-import { getReleaseVersion } from '../../server/lib/releaseInfo';
-import { getPublicHealthMetadata } from '../../src/config/serverEnv';
-import { sendJson, withApiHandler } from '../_utils';
+import { getReleaseVersion } from '../../server/lib/releaseInfo.js';
+import { getPublicHealthMetadata } from '../../src/config/serverEnv.js';
+import { sendJson, withApiHandler } from '../_utils.js';
 
 export default withApiHandler(['GET'], async ({ res, config }) => {
   const payload = getPublicHealthMetadata(config, getReleaseVersion());

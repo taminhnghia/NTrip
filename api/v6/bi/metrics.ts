@@ -1,7 +1,7 @@
-import { assertAuthorized, extractBearerToken, verifySupabaseBearerToken } from '../../../server/lib/auth';
-import { createSupabaseAdminClient } from '../../../server/lib/supabaseDb';
-import { BI_METRIC_DEFINITIONS } from '../../../server/lib/v6Commercial';
-import { sendJson, withApiHandler } from '../../_utils';
+import { assertAuthorized, extractBearerToken, verifySupabaseBearerToken } from '../../../server/lib/auth.js';
+import { createSupabaseAdminClient } from '../../../server/lib/supabaseDb.js';
+import { BI_METRIC_DEFINITIONS } from '../../../server/lib/v6Commercial.js';
+import { sendJson, withApiHandler } from '../../_utils.js';
 
 export default withApiHandler(['GET'], async ({ req, res, config, correlationId }) => {
   if (config.flags.enableRealAuth || config.flags.enableRealDatabase || config.isProduction) {

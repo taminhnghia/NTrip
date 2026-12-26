@@ -42,36 +42,34 @@ import { searchCanonicalCatalog } from '@/services/canonicalCatalogService';
 const TOMORROW = format(addDays(new Date(), 1), 'yyyy-MM-dd');
 
 export function LocalMarketplaceHubPage() {
-  const { locale, lp } = useI18n();
+  const { locale, lp, t } = useI18n();
   const { format: fmt } = useCurrency();
 
   const shortcuts = [
-    { to: '/coffee', title: 'Cà phê đặc sản', desc: 'Đặt trước Cà phê sữa đá, Bạc xỉu, Cold Brew, Cà phê muối.' },
-    { to: '/restaurants', title: 'Nhà hàng & Đặt bàn', desc: 'Kiểm tra chống trùng bàn và đặt món trước.' },
-    { to: '/wellness', title: 'Spa & Trị liệu', desc: 'Chọn chuyên viên + phòng, chống trùng lịch kèm giờ dọn.' },
-    { to: '/workshops', title: 'Workshop thủ công', desc: 'Pha cà phê, nấu ăn, gốm, nến thơm có hàng chờ.' },
-    { to: '/coworking', title: 'Coworking & Cafe làm việc', desc: 'Không gian Wi-Fi mạnh và bàn làm việc.' },
-    { to: '/laundry', title: 'Giặt ủi du lịch', desc: 'Lấy trả tại khách sạn (dịch vụ Demo).' },
-    { to: '/luggage-storage', title: 'Gửi hành lý', desc: 'Lưu trữ ngắn hạn theo giờ (Demo).' },
-    { to: '/events', title: 'Sự kiện & Hoạt động', desc: 'Nhạc sống, phiên chợ địa phương cuối tuần.' },
+    { to: '/coffee', title: t('localHub.coffeeTitle'), desc: t('localHub.coffeeDesc') },
+    { to: '/restaurants', title: t('localHub.restaurantsTitle'), desc: t('localHub.restaurantsDesc') },
+    { to: '/wellness', title: t('localHub.wellnessTitle'), desc: t('localHub.wellnessDesc') },
+    { to: '/workshops', title: t('localHub.workshopsTitle'), desc: t('localHub.workshopsDesc') },
+    { to: '/coworking', title: t('localHub.coworkingTitle'), desc: t('localHub.coworkingDesc') },
+    { to: '/laundry', title: t('localHub.laundryTitle'), desc: t('localHub.laundryDesc') },
+    { to: '/luggage-storage', title: t('localHub.luggageTitle'), desc: t('localHub.luggageDesc') },
+    { to: '/events', title: t('localHub.eventsTitle'), desc: t('localHub.eventsDesc') },
   ];
 
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-8">
       <div className="rounded-2xl border border-[#E2E8F0] bg-[#10233F] text-white p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div className="space-y-2 max-w-2xl">
-          <div className="text-xs font-semibold text-[#00E0CE] uppercase">NTrip Local V2 · Demo Marketplace</div>
-          <h1 className="text-2xl sm:text-3xl font-bold">Khám phá địa phương & Đặt dịch vụ đa năng</h1>
-          <p className="text-sm text-white/80">
-            Cà phê Việt Nam tùy chỉnh vị, đặt bàn chống trùng, lịch Spa theo nhân viên/phòng và workshop thủ công — chạy trực tiếp trên trình duyệt.
-          </p>
+          <div className="text-xs font-semibold text-[#00E0CE] uppercase">{t('localHub.badge')}</div>
+          <h1 className="text-2xl sm:text-3xl font-bold">{t('localHub.heroTitle')}</h1>
+          <p className="text-sm text-white/80">{t('localHub.heroDesc')}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link to={lp('/coffee/mist-roasters-da-lat-demo/menu')} className="rounded-xl bg-[#0066FF] hover:bg-[#0052CC] px-4 py-2.5 text-xs font-semibold text-white">
-            Thử đặt Cà phê ngay
+            {t('localHub.ctaCoffee')}
           </Link>
           <Link to={lp('/near-me')} className="rounded-xl bg-white/10 hover:bg-white/20 px-4 py-2.5 text-xs font-semibold text-white">
-            Quanh đây (Demo)
+            {t('localHub.ctaNearMe')}
           </Link>
         </div>
       </div>
@@ -87,8 +85,8 @@ export function LocalMarketplaceHubPage() {
 
       <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-[#172B4D]">Workshop nổi bật (Demo)</h2>
-          <Link to={lp('/workshops')} className="text-xs font-semibold text-[#0066FF] hover:underline">Xem tất cả</Link>
+          <h2 className="text-lg font-bold text-[#172B4D]">{t('localHub.featuredWorkshops')}</h2>
+          <Link to={lp('/workshops')} className="text-xs font-semibold text-[#0066FF] hover:underline">{t('localHub.viewAll')}</Link>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {DEMO_WORKSHOPS.map((w) => (
@@ -99,7 +97,7 @@ export function LocalMarketplaceHubPage() {
               <div className="p-4 space-y-1.5">
                 <div className="text-[11px] font-semibold text-[#0F766E] uppercase">{w.category} · {w.durationMinutes}m</div>
                 <h3 className="text-sm font-bold text-[#172B4D] line-clamp-2">{w.title[locale]}</h3>
-                <div className="text-sm font-bold text-[#10233F] tabular-nums">{fmt(w.pricePerPersonVnd)}/người</div>
+                <div className="text-sm font-bold text-[#10233F] tabular-nums">{fmt(w.pricePerPersonVnd)}{t('localHub.perPerson')}</div>
               </div>
             </Link>
           ))}
@@ -110,7 +108,7 @@ export function LocalMarketplaceHubPage() {
 }
 
 export function NearMeV2Page() {
-  const { locale, lp } = useI18n();
+  const { locale, lp, t } = useI18n();
   const { format: fmt } = useCurrency();
   const [geoState, setGeoState] = useState<'idle' | 'locating' | 'granted' | 'denied' | 'unavailable' | 'timeout'>('idle');
   const [userCoords, setUserCoords] = useState<{ lat: number; lng: number } | null>(null);
@@ -183,16 +181,16 @@ export function NearMeV2Page() {
 
   const geoLabel =
     geoState === 'locating'
-      ? 'Đang xác định vị trí...'
+      ? t('nearMeV2.geoLocating')
       : geoState === 'granted'
-        ? 'Đã bật định vị'
+        ? t('nearMeV2.geoGranted')
         : geoState === 'denied'
-          ? 'Đã từ chối GPS (dùng chọn khu vực)'
+          ? t('nearMeV2.geoDenied')
           : geoState === 'timeout'
-            ? 'Hết thời gian định vị (dùng chọn khu vực)'
+            ? t('nearMeV2.geoTimeout')
             : geoState === 'unavailable'
-              ? 'Thiết bị không hỗ trợ GPS'
-              : 'Dùng vị trí thiết bị';
+              ? t('nearMeV2.geoUnavailable')
+              : t('nearMeV2.geoIdle');
 
   return (
     <div
@@ -203,10 +201,8 @@ export function NearMeV2Page() {
     >
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-1">
-          <h1 className="text-2xl font-bold text-[#172B4D]">Khám phá quanh tôi (Không cần GPS vẫn dùng được)</h1>
-          <p className="text-xs text-[#64748B]">
-            Chọn khu vực thủ công hoặc cấp quyền vị trí trình duyệt. Khoảng cách hiển thị là đường chim bay (minh họa), không phải lộ trình lái xe.
-          </p>
+          <h1 className="text-2xl font-bold text-[#172B4D]">{t('nearMeV2.pageTitle')}</h1>
+          <p className="text-xs text-[#64748B]">{t('nearMeV2.pageSubtitle')}</p>
         </div>
         <button
           type="button"
@@ -225,7 +221,10 @@ export function NearMeV2Page() {
           data-testid="near-me-geo-granted"
           className="rounded-xl border border-[#A7F3D0] bg-[#ECFDF5] p-3.5 text-xs text-[#065F46] tabular-nums"
         >
-          Đã bật định vị: {userCoords.lat.toFixed(4)}, {userCoords.lng.toFixed(4)} · Bán kính đường chim bay {radiusKm} km.
+          {t('nearMeV2.geoGrantedBanner', {
+            coords: `${userCoords.lat.toFixed(4)}, ${userCoords.lng.toFixed(4)}`,
+            radius: radiusKm,
+          })}
         </div>
       )}
 
@@ -235,16 +234,16 @@ export function NearMeV2Page() {
           className="rounded-xl border border-[#FDE68A] bg-[#FFFBEB] p-3.5 text-xs text-[#92400E]"
         >
           {geoState === 'denied'
-            ? 'Bạn đã từ chối quyền truy cập vị trí. NTrip đang dùng khu vực bạn chọn thủ công.'
+            ? t('nearMeV2.geoDeniedNotice')
             : geoState === 'timeout'
-              ? 'Yêu cầu GPS quá thời gian (8 giây). NTrip đang dùng khu vực bạn chọn thủ công.'
-              : 'Trình duyệt không hỗ trợ định vị GPS. NTrip đang dùng khu vực bạn chọn thủ công.'}
+              ? t('nearMeV2.geoTimeoutNotice')
+              : t('nearMeV2.geoUnavailableNotice')}
         </div>
       )}
 
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 flex flex-wrap items-center gap-3 text-xs">
         <label className="flex items-center gap-2">
-          <span className="text-[#64748B] font-medium">Khu vực:</span>
+          <span className="text-[#64748B] font-medium">{t('nearMeV2.areaLabel')}</span>
           <select
             data-testid="near-me-dest-select"
             value={selectedDest}
@@ -261,7 +260,7 @@ export function NearMeV2Page() {
         </label>
 
         <div className="flex items-center gap-1.5 flex-wrap">
-          <span className="text-[#64748B] font-medium">Bán kính:</span>
+          <span className="text-[#64748B] font-medium">{t('nearMeV2.radiusLabel')}</span>
           {[2, 5, 10, 20, 50].map((r) => (
             <button
               key={r}
@@ -279,7 +278,7 @@ export function NearMeV2Page() {
         </div>
 
         <span className="ml-auto text-[#64748B] tabular-nums">
-          {curatedNearby.length + catalogNearby.length} địa điểm
+          {t('nearMeV2.placesCount', { count: curatedNearby.length + catalogNearby.length })}
         </span>
       </div>
 
@@ -292,7 +291,7 @@ export function NearMeV2Page() {
         radiusKm={radiusKm}
         userCenter={geoState === 'granted' ? userCoords : null}
         heightClassName="h-[340px]"
-        ariaLabel="Bản đồ khám phá địa điểm quanh đây"
+        ariaLabel={t('nearMeV2.mapAriaLabel')}
         onUserLocation={(coords) => {
           setUserCoords(coords);
           setGeoState('granted');
@@ -302,7 +301,7 @@ export function NearMeV2Page() {
 
       {curatedNearby.length > 0 && (
         <section className="space-y-3">
-          <h2 className="text-base font-bold text-[#172B4D]">Địa điểm có menu &amp; đặt chỗ tương tác (Demo)</h2>
+          <h2 className="text-base font-bold text-[#172B4D]">{t('nearMeV2.interactiveVenuesHeading')}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
             {curatedNearby.map((v) => (
               <Link
@@ -326,20 +325,24 @@ export function NearMeV2Page() {
       )}
 
       <section className="space-y-3">
-        <h2 className="text-base font-bold text-[#172B4D]">Danh mục địa phương quanh {anchorDest.name[locale]}</h2>
+        <h2 className="text-base font-bold text-[#172B4D]">
+          {t('nearMeV2.catalogAroundHeading', { destination: anchorDest.name[locale] })}
+        </h2>
         {catalogNearby.length === 0 ? (
           <div
             data-testid="near-me-empty-state"
             className="rounded-2xl border border-[#E2E8F0] bg-white p-10 text-center space-y-3"
           >
-            <p className="text-sm font-semibold text-[#172B4D]">Không tìm thấy địa điểm trong bán kính {radiusKm} km</p>
-            <p className="text-xs text-[#64748B]">Thử mở rộng bán kính hoặc chọn một điểm đến khác.</p>
+            <p className="text-sm font-semibold text-[#172B4D]">
+              {t('nearMeV2.emptyTitle', { radius: radiusKm })}
+            </p>
+            <p className="text-xs text-[#64748B]">{t('nearMeV2.emptyHint')}</p>
             <button
               type="button"
               onClick={() => setRadiusKm(50)}
               className="inline-flex items-center justify-center rounded-xl bg-[#0066FF] hover:bg-[#0052CC] px-4 py-2 text-xs font-semibold text-white"
             >
-              Mở rộng lên 50 km
+              {t('nearMeV2.expandRadiusBtn')}
             </button>
           </div>
         ) : (
@@ -359,12 +362,20 @@ export function NearMeV2Page() {
                 <div className="p-4 space-y-1">
                   <div className="flex items-center justify-between text-[11px] font-semibold">
                     <span className="text-[#0066FF] uppercase">{item.industry.replace('_', ' ')}</span>
-                    <span className="text-[#64748B] tabular-nums">{distanceKm.toFixed(1)} km (đường chim bay)</span>
+                    <span className="text-[#64748B] tabular-nums">
+                      {t('nearMeV2.distanceStraightLine', { km: distanceKm.toFixed(1) })}
+                    </span>
                   </div>
                   <h3 className="text-sm font-bold text-[#172B4D] line-clamp-1">{item.title[locale]}</h3>
                   <div className="flex items-center justify-between text-xs text-[#64748B]">
-                    <span>{item.coordinatePrecision === 'destination_center' ? 'Tọa độ trung tâm khu vực' : 'Tọa độ minh họa'}</span>
-                    <span className="font-bold text-[#10233F] tabular-nums">{item.priceVnd > 0 ? fmt(item.priceVnd) : 'Liên hệ'}</span>
+                    <span>
+                      {item.coordinatePrecision === 'destination_center'
+                        ? t('nearMeV2.coordCenter')
+                        : t('nearMeV2.coordDemo')}
+                    </span>
+                    <span className="font-bold text-[#10233F] tabular-nums">
+                      {item.priceVnd > 0 ? fmt(item.priceVnd) : t('nearMeV2.contactPrice')}
+                    </span>
                   </div>
                 </div>
               </Link>

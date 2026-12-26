@@ -5,12 +5,12 @@ import {
   buildAuditEvent,
   extractBearerToken,
   verifySupabaseBearerToken,
-} from '../../../../server/lib/auth';
-import { sendTransactionalEmail } from '../../../../server/lib/email';
-import { ApiError, maskEmail } from '../../../../server/lib/errors';
-import { calculateCancellationRefundVnd } from '../../../../server/lib/pricingAndInventory';
-import { createSupabaseAdminClient } from '../../../../server/lib/supabaseDb';
-import { readJsonBody, sendJson, withApiHandler } from '../../../_utils';
+} from '../../../../server/lib/auth.js';
+import { sendTransactionalEmail } from '../../../../server/lib/email.js';
+import { ApiError, maskEmail } from '../../../../server/lib/errors.js';
+import { calculateCancellationRefundVnd } from '../../../../server/lib/pricingAndInventory.js';
+import { createSupabaseAdminClient } from '../../../../server/lib/supabaseDb.js';
+import { readJsonBody, sendJson, withApiHandler } from '../../../_utils.js';
 
 const CancelBookingSchema = z.object({
   reason: z.string().trim().min(3).max(300),

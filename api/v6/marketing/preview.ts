@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { assertAuthorized, extractBearerToken, verifySupabaseBearerToken } from '../../../server/lib/auth';
-import { ApiError } from '../../../server/lib/errors';
-import { evaluateMarketingDispatch, MARKETING_TRIGGERS } from '../../../server/lib/v6Commercial';
-import { readJsonBody, sendJson, withApiHandler } from '../../_utils';
+import { assertAuthorized, extractBearerToken, verifySupabaseBearerToken } from '../../../server/lib/auth.js';
+import { ApiError } from '../../../server/lib/errors.js';
+import { evaluateMarketingDispatch, MARKETING_TRIGGERS } from '../../../server/lib/v6Commercial.js';
+import { readJsonBody, sendJson, withApiHandler } from '../../_utils.js';
 
 const PreviewMarketingSchema = z.object({
   campaignId: z.string().trim().min(2).max(80),

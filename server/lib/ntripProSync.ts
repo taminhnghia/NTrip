@@ -4,8 +4,8 @@
  */
 
 import crypto from 'node:crypto';
-import type { ServerConfig } from '../../src/config/serverEnv';
-import { ApiError } from './errors';
+import type { ServerConfig } from '../../src/config/serverEnv.js';
+import { ApiError } from './errors.js';
 
 export const NTRIP_PRO_SYNC_API_VERSION = 'v5.5' as const;
 

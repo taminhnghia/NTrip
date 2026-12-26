@@ -4,7 +4,7 @@
  * Server-authoritative pure logic with zero hardcoded credentials.
  */
 
-import type { ServerConfig } from '../../src/config/serverEnv';
+import type { ServerConfig } from '../../src/config/serverEnv.js';
 
 export type IntegrationLifecycleState = 'verified' | 'configured' | 'implemented' | 'unavailable';
 export type ServiceConfigStatus =

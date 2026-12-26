@@ -1,11 +1,11 @@
-import { ApiError } from '../../../../server/lib/errors';
+import { ApiError } from '../../../../server/lib/errors.js';
 import {
   markWebhookProcessed,
   processPayOSWebhook,
   type PayOSWebhookPayload,
-} from '../../../../server/lib/payos';
-import { createSupabaseAdminClient } from '../../../../server/lib/supabaseDb';
-import { readJsonBody, sendJson, withApiHandler } from '../../../_utils';
+} from '../../../../server/lib/payos.js';
+import { createSupabaseAdminClient } from '../../../../server/lib/supabaseDb.js';
+import { readJsonBody, sendJson, withApiHandler } from '../../../_utils.js';
 
 // Fast-path in-process replay cache; durable cross-instance idempotency is enforced
 // by the PostgreSQL ntrip_record_payment_webhook_atomic RPC on idempotency_key.

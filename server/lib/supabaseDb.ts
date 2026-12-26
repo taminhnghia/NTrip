@@ -4,8 +4,8 @@
  * Parameterized query strings via URLSearchParams prevent filter injection.
  */
 
-import type { ServerConfig } from '../../src/config/serverEnv';
-import { ApiError } from './errors';
+import type { ServerConfig } from '../../src/config/serverEnv.js';
+import { ApiError } from './errors.js';
 
 export interface SupabasePaymentRow {
   id: string;

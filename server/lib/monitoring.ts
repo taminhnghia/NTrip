@@ -4,7 +4,7 @@
  * Strips PII (email, phone, token, secret, authorization) prior to dispatch.
  */
 
-import type { ServerConfig } from '../../src/config/serverEnv';
+import type { ServerConfig } from '../../src/config/serverEnv.js';
 
 export interface MonitoringEvent {
   level: 'info' | 'warning' | 'error';

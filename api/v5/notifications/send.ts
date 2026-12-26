@@ -1,9 +1,9 @@
 import { z } from 'zod';
-import { assertAuthorized, extractBearerToken, verifySupabaseBearerToken, type AuthenticatedPrincipal } from '../../../server/lib/auth';
-import { ApiError } from '../../../server/lib/errors';
-import { EMAIL_TEMPLATES, sendTransactionalEmail } from '../../../server/lib/email';
-import { createSupabaseAdminClient } from '../../../server/lib/supabaseDb';
-import { readJsonBody, sendJson, withApiHandler } from '../../_utils';
+import { assertAuthorized, extractBearerToken, verifySupabaseBearerToken, type AuthenticatedPrincipal } from '../../../server/lib/auth.js';
+import { ApiError } from '../../../server/lib/errors.js';
+import { EMAIL_TEMPLATES, sendTransactionalEmail } from '../../../server/lib/email.js';
+import { createSupabaseAdminClient } from '../../../server/lib/supabaseDb.js';
+import { readJsonBody, sendJson, withApiHandler } from '../../_utils.js';
 
 const SendNotificationSchema = z.object({
   to: z.string().email().max(180),

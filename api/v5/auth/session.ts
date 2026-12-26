@@ -1,6 +1,6 @@
-import { extractBearerToken, verifySupabaseBearerToken } from '../../../server/lib/auth';
-import { ApiError } from '../../../server/lib/errors';
-import { sendJson, withApiHandler } from '../../_utils';
+import { extractBearerToken, verifySupabaseBearerToken } from '../../../server/lib/auth.js';
+import { ApiError } from '../../../server/lib/errors.js';
+import { sendJson, withApiHandler } from '../../_utils.js';
 
 export default withApiHandler(['GET', 'POST'], async ({ req, res, config, correlationId }) => {
   const token = extractBearerToken(req.headers.authorization);

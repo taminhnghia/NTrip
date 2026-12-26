@@ -4,8 +4,8 @@
  * Never trusts client-supplied role or userId claims without server verification.
  */
 
-import { ApiError, maskEmail, maskIp } from './errors';
-import type { ServerConfig } from '../../src/config/serverEnv';
+import { ApiError, maskEmail, maskIp } from './errors.js';
+import type { ServerConfig } from '../../src/config/serverEnv.js';
 
 export type ServerRole =
   | 'customer'

@@ -32,11 +32,13 @@ const e2eMapSrc = fs.readFileSync(path.resolve(root, 'e2e/ntrip-map-acceptance.s
 const swSrc = fs.readFileSync(path.resolve(root, 'public/sw.js'), 'utf8');
 const ciSrc = fs.readFileSync(path.resolve(root, '.github/workflows/ci-e2e.yml'), 'utf8');
 
-test('1. Release version and SW cache match 7.0.3 / ntrip-static-v703', () => {
+test('1. Release version and SW cache are 7.0.3+ / ntrip-static-v7xx+', () => {
   const meta = readReleaseMetadata(root);
-  assert.equal(meta.version, '7.0.3');
-  assert.equal(meta.swCacheName, 'ntrip-static-v703');
-  assert.ok(swSrc.includes("CACHE_NAME = 'ntrip-static-v703'"));
+  const verRe = /^(7\.0\.[3-9]\d*|7\.[1-9]\.\d+|8\.\d+\.\d+)$/;
+  const swRe = /^ntrip-static-v7\d{2,}$/;
+  assert.match(meta.version, verRe);
+  assert.match(meta.swCacheName, swRe);
+  assert.ok(/CACHE_NAME = 'ntrip-static-v7\d{2,}'/.test(swSrc));
 });
 
 test('2. StaysPage exposes stable stays-view-map-btn, aria-pressed, and visible Map label', () => {

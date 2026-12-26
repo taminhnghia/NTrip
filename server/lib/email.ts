@@ -3,8 +3,8 @@
  * Supports all 8 lifecycle templates with safe HTML escaping and graceful fallback when unconfigured.
  */
 
-import type { ServerConfig } from '../../src/config/serverEnv';
-import { maskEmail } from './errors';
+import type { ServerConfig } from '../../src/config/serverEnv.js';
+import { maskEmail } from './errors.js';
 
 export type EmailTemplateKey =
   | 'registration_confirmation'

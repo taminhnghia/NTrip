@@ -19,19 +19,19 @@ import { useNTripStore } from '@/stores/useNTripStore';
 import { useNTripV2Store } from '@/stores/useNTripV2Store';
 import { SmartImage } from '@/components/common/SmartImage';
 
-const TABS: Array<{ id: UniversalSearchCategory; label: string }> = [
-  { id: 'all', label: 'Tất cả' },
-  { id: 'stay', label: 'Lưu trú' },
-  { id: 'mobility', label: 'Di chuyển' },
-  { id: 'restaurant', label: 'Ăn uống' },
-  { id: 'coffee', label: 'Cà phê' },
-  { id: 'spa', label: 'Spa' },
-  { id: 'workshop', label: 'Workshop' },
-  { id: 'tour', label: 'Tour' },
-  { id: 'ticket', label: 'Vé' },
-  { id: 'combo', label: 'Combo' },
-  { id: 'partner', label: 'Đối tác' },
-  { id: 'video', label: 'Video' },
+const TABS: Array<{ id: UniversalSearchCategory; labelKey: string }> = [
+  { id: 'all', labelKey: 'searchUi.tabAll' },
+  { id: 'stay', labelKey: 'searchUi.tabStay' },
+  { id: 'mobility', labelKey: 'searchUi.tabMobility' },
+  { id: 'restaurant', labelKey: 'searchUi.tabRestaurant' },
+  { id: 'coffee', labelKey: 'searchUi.tabCoffee' },
+  { id: 'spa', labelKey: 'searchUi.tabSpa' },
+  { id: 'workshop', labelKey: 'searchUi.tabWorkshop' },
+  { id: 'tour', labelKey: 'searchUi.tabTour' },
+  { id: 'ticket', labelKey: 'searchUi.tabTicket' },
+  { id: 'combo', labelKey: 'searchUi.tabCombo' },
+  { id: 'partner', labelKey: 'searchUi.tabPartner' },
+  { id: 'video', labelKey: 'searchUi.tabVideo' },
 ];
 
 const SUGGESTED_KEYWORDS = [
@@ -46,7 +46,7 @@ const SUGGESTED_KEYWORDS = [
 ];
 
 export function UniversalSearchPage() {
-  const { locale, lp } = useI18n();
+  const { locale, lp, t } = useI18n();
   const { format: fmt } = useCurrency();
   const [params, setParams] = useSearchParams();
   const wishlistIds = useNTripStore((s) => s.wishlistIds);
@@ -148,17 +148,17 @@ export function UniversalSearchPage() {
               type="search"
               value={draftQuery}
               onChange={(e) => setDraftQuery(e.target.value)}
-              placeholder="Tìm địa điểm, món cà phê, spa, thuê xe, workshop..."
+              placeholder={t('searchUi.placeholder')}
               className="w-full h-11 rounded-xl border border-[#CBD5E1] pl-10 pr-4 text-sm focus:border-[#0066FF] focus:outline-none"
             />
           </div>
           <select
             value={cityParam}
             onChange={(e) => updateParams({ city: e.target.value || undefined })}
-            aria-label="Chọn điểm đến"
+            aria-label={t('searchUi.destAria')}
             className="h-11 rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
           >
-            <option value="">Mọi điểm đến</option>
+            <option value="">{t('searchUi.allDestinations')}</option>
             {DESTINATIONS.map((d) => (
               <option key={d.slug} value={d.slug}>
                 {d.name[locale]}
@@ -168,23 +168,23 @@ export function UniversalSearchPage() {
           <select
             value={sortParam}
             onChange={(e) => updateParams({ sort: e.target.value })}
-            aria-label="Sắp xếp kết quả"
+            aria-label={t('searchUi.sortAria')}
             className="h-11 rounded-xl border border-[#CBD5E1] bg-white px-3 text-sm"
           >
-            <option value="recommended">Đề xuất phù hợp</option>
-            <option value="price_asc">Giá tăng dần</option>
-            <option value="rating_desc">Đánh giá cao nhất</option>
+            <option value="recommended">{t('searchUi.sortRecommended')}</option>
+            <option value="price_asc">{t('searchUi.sortPriceAsc')}</option>
+            <option value="rating_desc">{t('searchUi.sortRatingDesc')}</option>
           </select>
           <button
             type="submit"
             className="h-11 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] px-6 text-sm font-semibold text-white whitespace-nowrap"
           >
-            Tìm kiếm
+            {t('searchUi.submitBtn')}
           </button>
         </form>
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-[#64748B] font-medium">Gợi ý:</span>
+          <span className="text-[#64748B] font-medium">{t('searchUi.suggestedLabel')}</span>
           {SUGGESTED_KEYWORDS.map((kw) => (
             <button
               key={kw}
@@ -216,7 +216,7 @@ export function UniversalSearchPage() {
       </div>
 
       {/* Category Tabs */}
-      <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Nhóm kết quả tìm kiếm">
+      <div className="flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label={t('searchUi.tabsAria')}>
         {TABS.map((tab) => {
           const active = catParam === tab.id;
           return (
@@ -232,7 +232,7 @@ export function UniversalSearchPage() {
                   : 'border-[#E2E8F0] bg-white text-[#475569] hover:border-[#0066FF]'
               }`}
             >
-              {tab.label} ({result.countsByCategory[tab.id]})
+              {t(tab.labelKey)} ({result.countsByCategory[tab.id]})
             </button>
           );
         })}
@@ -273,7 +273,7 @@ export function UniversalSearchPage() {
               <div className="p-4 flex-1 flex flex-col justify-between gap-2">
                 <div className="space-y-1">
                   <div className="flex items-center justify-between text-[11px] text-[#64748B]">
-                    <span className="font-semibold text-[#0066FF]">{TABS.find((t) => t.id === item.category)?.label}</span>
+                    <span className="font-semibold text-[#0066FF]">{t(TABS.find((tab) => tab.id === item.category)?.labelKey ?? 'searchUi.tabAll')}</span>
                     <span className="inline-flex items-center gap-0.5 tabular-nums font-semibold text-[#172B4D]">
                       <Star className="h-3 w-3 fill-[#F59E0B] text-[#F59E0B]" />
                       {item.rating.toFixed(1)}

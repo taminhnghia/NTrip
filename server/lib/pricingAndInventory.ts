@@ -5,7 +5,7 @@
 
 import crypto from 'node:crypto';
 import { z } from 'zod';
-import { ApiError } from './errors';
+import { ApiError } from './errors.js';
 
 export const QuoteItemSchema = z.object({
   serviceId: z.string().min(1).max(120),

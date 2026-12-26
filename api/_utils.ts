@@ -4,9 +4,9 @@
 
 import crypto from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { loadServerConfig, type ServerConfig } from '../src/config/serverEnv';
-import { ApiError, buildErrorEnvelope } from '../server/lib/errors';
-import { defaultRateLimiter } from '../server/lib/rateLimit';
+import { loadServerConfig, type ServerConfig } from '../src/config/serverEnv.js';
+import { ApiError, buildErrorEnvelope } from '../server/lib/errors.js';
+import { defaultRateLimiter } from '../server/lib/rateLimit.js';
 
 export interface VercelLikeRequest extends IncomingMessage {
   body?: unknown;

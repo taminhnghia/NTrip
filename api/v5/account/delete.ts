@@ -4,9 +4,9 @@ import {
   buildAuditEvent,
   extractBearerToken,
   verifySupabaseBearerToken,
-} from '../../../server/lib/auth';
-import { ApiError } from '../../../server/lib/errors';
-import { readJsonBody, sendJson, withApiHandler } from '../../_utils';
+} from '../../../server/lib/auth.js';
+import { ApiError } from '../../../server/lib/errors.js';
+import { readJsonBody, sendJson, withApiHandler } from '../../_utils.js';
 
 const DeleteAccountSchema = z.object({
   confirmPhrase: z.literal('DELETE MY ACCOUNT'),

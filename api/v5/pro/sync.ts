@@ -1,6 +1,6 @@
-import { ApiError } from '../../../server/lib/errors';
-import { verifyProSyncSignature } from '../../../server/lib/ntripProSync';
-import { readRawAndJsonBody, sendJson, withApiHandler } from '../../_utils';
+import { ApiError } from '../../../server/lib/errors.js';
+import { verifyProSyncSignature } from '../../../server/lib/ntripProSync.js';
+import { readRawAndJsonBody, sendJson, withApiHandler } from '../../_utils.js';
 
 export default withApiHandler(['POST'], async ({ req, res, config, correlationId }) => {
   if (!config.flags.enableNtripProSync || !config.ntripPro.sharedSecret) {

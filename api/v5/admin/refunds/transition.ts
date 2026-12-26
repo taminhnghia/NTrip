@@ -4,10 +4,10 @@ import {
   buildAuditEvent,
   extractBearerToken,
   verifySupabaseBearerToken,
-} from '../../../../server/lib/auth';
-import { ApiError } from '../../../../server/lib/errors';
-import { createSupabaseAdminClient } from '../../../../server/lib/supabaseDb';
-import { readJsonBody, sendJson, withApiHandler } from '../../../_utils';
+} from '../../../../server/lib/auth.js';
+import { ApiError } from '../../../../server/lib/errors.js';
+import { createSupabaseAdminClient } from '../../../../server/lib/supabaseDb.js';
+import { readJsonBody, sendJson, withApiHandler } from '../../../_utils.js';
 
 const TransitionRefundSchema = z.object({
   refundId: z.string().uuid(),

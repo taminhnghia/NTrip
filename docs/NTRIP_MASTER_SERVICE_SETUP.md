@@ -1,29 +1,33 @@
-# NTrip V7.0.0 — Master External Service Setup Package (One-Time Configuration)
+# NTrip V7.0.4 — Master External Service Setup Package (One-Time Configuration)
 
-This single consolidated guide covers every external service used by NTrip using **exact environment variable names extracted from current source code** (`src/`, `api/`, `server/`, `.env.example`).
+This single consolidated guide covers every external service used by NTrip using **exact environment variable names extracted from current source code** (`src/`, `api/`, `server/`, `.env.example`). Prior verified live baseline: **V7.0.3** (`ff42bd9edcb22c28657e0f1c3deff01828b74cc6`, CI `51789645447`).
 
 > **Zero secrets are included here.** Never paste server secrets into variables prefixed with `VITE_`. Configure all `SERVER` variables only in Vercel Project Settings (or your host secret manager) separated across Preview, Staging, and Production.
+>
+> **Important live finding & V7.0.4 fix:** Live V7.0.3 probes returned HTTP `500 FUNCTION_INVOCATION_FAILED` on `/api/v5/health`, `/api/v6/control-center`, `/api/v6/jobs/run`, and `/api/v5/payments/payos/webhook` (`sin1::ts6xp-1798272475194-aa1dc40150fd`). All **99** extensionless relative imports across **31** `api/` & `server/` files have now been updated to explicit `.js` ESM specifiers for Node ESM compatibility (`"type": "module"`). Re-probe `GET /api/v5/health` after deploying **V7.0.4** before activating any live backend integration.
 
 ---
 
 ## Quick Classification Table
 
-| # | Service | Classification | Default in `PUBLIC_DEMO` | Official Dashboard |
-| --- | --- | --- | --- | --- |
-| 1 | **Vercel** | Required (Hosting & API) | Active | https://vercel.com/dashboard |
-| 2 | **Supabase PostgreSQL** | Required (Staging/Prod) | `NOT_CONFIGURED` | https://supabase.com/dashboard |
-| 3 | **Supabase Auth** | Required (Staging/Prod) | `NOT_CONFIGURED` | https://supabase.com/dashboard |
-| 4 | **Supabase Storage** | Optional (uploads) | `NOT_CONFIGURED` | https://supabase.com/dashboard |
-| 5 | **PayOS** | Required for live payments | `NOT_CONFIGURED` | https://my.payos.vn |
-| 6 | **Resend (Email)** | Required for live email | `NOT_CONFIGURED` | https://resend.com |
-| 7 | **Sentry** | Recommended (Monitoring) | `NOT_CONFIGURED` | https://sentry.io |
-| 8 | **Background Job Scheduler (Cron)** | Required (Staging/Prod) | `NOT_CONFIGURED` | Vercel Cron / external scheduler |
-| 9 | **Gemini AI** | Optional | `OPTIONAL_DISABLED` | https://aistudio.google.com/apikey |
-| 10 | **NTrip Pro Interoperability** | Optional (disabled by default) | `OPTIONAL_DISABLED` | Internal NTrip Pro deployment |
-| 11 | **Domain & DNS** | Required for Prod launch | Vercel default domain | Registrar / Cloudflare / Vercel DNS |
-| 12 | **Map Providers** | Optional (OpenFreeMap/OSM free) | Active (no key required) | https://openfreemap.org / Google Cloud |
-| 13 | **Analytics & Search Indexing** | Optional | Disabled (`false`) | Consent-aware analytics provider |
-| 14 | **Backup & Recovery** | Required (Prod launch) | N/A (DB not provisioned) | Supabase PITR / `pg_dump` |
+Status taxonomy: `NOT_CONFIGURED` | `CONFIGURED_UNVERIFIED` | `VERIFIED` | `FAILED` | `OPTIONAL_DISABLED`.
+
+| # | Service | Classification | Current Status | Free Tier / Plan Note | Official Dashboard |
+| --- | --- | --- | --- | --- | --- |
+| 1 | **Vercel** | Required (Hosting & API) | `CONFIGURED_UNVERIFIED` (SPA `VERIFIED`, `/api/*` ESM fix awaiting V7.0.4 deploy) | Hobby free for non-commercial demo; Pro required for commercial SLA / frequent Cron | https://vercel.com/dashboard |
+| 2 | **Supabase PostgreSQL** | Required (Staging/Prod) | `NOT_CONFIGURED` | Free tier: 500 MB DB, pauses after inactivity, no PITR; Pro needed for Prod backups | https://supabase.com/dashboard |
+| 3 | **Supabase Auth** | Required (Staging/Prod) | `NOT_CONFIGURED` | Free tier: 50k MAU (shared with Supabase project) | https://supabase.com/dashboard |
+| 4 | **Supabase Storage** | Optional (uploads) | `NOT_CONFIGURED` | Free tier: 1 GB storage, limited egress | https://supabase.com/dashboard |
+| 5 | **PayOS** | Required for live payments | `NOT_CONFIGURED` | Sandbox & merchant account signup; verify bank settlement/fees directly | https://my.payos.vn |
+| 6 | **Resend (Email)** | Required for live email | `NOT_CONFIGURED` | Free tier: 3,000 emails/mo (100/day, 1 domain) | https://resend.com |
+| 7 | **Sentry** | Recommended (Monitoring) | `NOT_CONFIGURED` | Developer free tier: 5k errors/mo (single user) | https://sentry.io |
+| 8 | **Background Job Scheduler (Cron)** | Required (Staging/Prod) | `NOT_CONFIGURED` | Vercel Hobby allows daily crons; Pro or external cron needed for hourly/minutely | https://vercel.com/docs/cron-jobs |
+| 9 | **Gemini AI** | Optional | `OPTIONAL_DISABLED` | Free API tier rate-limited; deterministic local NAVI AI works without a key | https://aistudio.google.com/apikey |
+| 10 | **NTrip Pro Interoperability** | Optional (disabled by default) | `OPTIONAL_DISABLED` | Self-hosted internal link; zero extra SaaS cost | Internal NTrip Pro deployment |
+| 11 | **Domain & DNS** | Required for Prod launch | `NOT_CONFIGURED` | Annual domain registration (~$10–$15/yr); DNS/SSL free via Cloudflare/Vercel | Registrar / Cloudflare / Vercel DNS |
+| 12 | **Map Providers** | Free default (no key) | `VERIFIED` | OpenFreeMap vector + Leaflet OSM raster fallback (`$0`, add self-host/CDN before high commercial load) | https://openfreemap.org |
+| 13 | **Analytics & Search Console** | Optional | `OPTIONAL_DISABLED` | Google Search Console free; consent-aware analytics only after approval | https://search.google.com/search-console |
+| 14 | **Backup & Recovery** | Required (Prod launch) | `NOT_CONFIGURED` | `pg_dump` manual free; automated PITR requires Supabase Pro + add-on | https://supabase.com/pricing |
 
 ---
 
@@ -81,7 +85,7 @@ This single consolidated guide covers every external service used by NTrip using
   - `PAYOS_API_KEY` (**SECRET**)
   - `PAYOS_CHECKSUM_KEY` (**SECRET** — HMAC-SHA256 verification)
   - `PAYOS_API_ENDPOINT` (default `https://api-merchant.payos.vn`)
-- **Webhook URL:** `https://<YOUR_DOMAIN>/api/payos/webhook` (verify against deployed `api/` route path before enabling).
+- **Webhook URL:** `https://<YOUR_DOMAIN>/api/v5/payments/payos/webhook` (verified against `api/v5/payments/payos/webhook.ts`).
 - **Verification (Sandbox first):** Valid webhook settles once; duplicate replay is idempotent; mismatched amount is rejected; invalid HMAC signature is rejected.
 - **Pilot Safety Controls (all `SERVER`):**
   - `ENABLE_PILOT_MODE` (`false` in `PUBLIC_DEMO`)
@@ -152,3 +156,16 @@ This single consolidated guide covers every external service used by NTrip using
 - Enable Supabase automated daily backups / Point-in-Time Recovery before accepting real customer orders.
 - Run and record at least one restore drill on Staging before clearing Gate 4.
 - Keep `ENABLE_REAL_PAYMENTS=false` and `ENABLE_PILOT_MODE=false` as instant emergency kill-switches.
+
+---
+
+## 15. Dependency-Aware One-Time Activation Order
+
+1. **Phase 0 — Deploy V7.0.4 & Confirm `/api/v5/health` Returns `200`:** Push V7.0.4 (which adds explicit `.js` ESM extensions to all 99 relative imports in `api/` & `server/`), verify `build-meta.json` reports `7.0.4`, and confirm `GET /api/v5/health` returns `200` (if still `500`, inspect Vercel Function Logs).
+2. **Phase 1 — Domain, Core Flags & Signing Secrets:** Configure custom domain, `VITE_SITE_URL`, `APP_URL`, `ALLOWED_ORIGINS`, `VOUCHER_SIGNING_SECRET`, `CRON_SECRET` (`ALLOW_DEMO_DATA=false`, `ENABLE_REAL_PAYMENTS=false`).
+3. **Phase 2 — Supabase Database & Storage:** Provision a **dedicated NTrip** Supabase project (independent of NTrip Pro). Run migrations `0001`, `0002`, `0004`, `0005`, `0006`, `0007` (skip `0003`). Set `SUPABASE_*` and `ENABLE_REAL_DATABASE=true`.
+4. **Phase 3 — Supabase Auth & RBAC:** Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `ENABLE_REAL_AUTH=true`. Add `/auth/callback` URLs and verify `401`/`403` enforcement.
+5. **Phase 4 — Monitoring & Scheduled Jobs:** Set `SENTRY_DSN` and schedule `/api/v6/jobs/run` (`expire_stale_holds`, `reconcile_unapplied_payments`, `escalate_stale_support_tickets`) with `Authorization: Bearer <CRON_SECRET>`.
+6. **Phase 5 — Transactional Email (Resend):** Verify DNS SPF/DKIM/DMARC, set `RESEND_API_KEY`, `EMAIL_FROM`, `ENABLE_REAL_EMAIL=true`, verify persisted `messageId`.
+7. **Phase 6 — PayOS Sandbox → Closed Pilot:** Register `https://<YOUR_DOMAIN>/api/v5/payments/payos/webhook`, run HMAC/replay/amount-mismatch/refund checks in sandbox, enable `ENABLE_PILOT_MODE=true` with allowlists & caps before any live traffic.
+8. **Phase 7 — Optional Services (Last):** Only if approved: `GEMINI_API_KEY`, Google Search Console (`VITE_ENABLE_INDEXING=true`), consent-aware analytics, self-hosted map tiles, or NTrip Pro HMAC sync (`ENABLE_NTRIP_PRO_SYNC=false` by default).

@@ -1,7 +1,7 @@
-import { assertAuthorized, buildAuditEvent, extractBearerToken, verifySupabaseBearerToken } from '../../../server/lib/auth';
-import { ApiError } from '../../../server/lib/errors';
-import { createSupabaseAdminClient } from '../../../server/lib/supabaseDb';
-import { sendJson, withApiHandler } from '../../_utils';
+import { assertAuthorized, buildAuditEvent, extractBearerToken, verifySupabaseBearerToken } from '../../../server/lib/auth.js';
+import { ApiError } from '../../../server/lib/errors.js';
+import { createSupabaseAdminClient } from '../../../server/lib/supabaseDb.js';
+import { sendJson, withApiHandler } from '../../_utils.js';
 
 export default withApiHandler(['GET'], async ({ req, res, config, correlationId, ip }) => {
   const token = extractBearerToken(req.headers.authorization);

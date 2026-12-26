@@ -1,5 +1,5 @@
-import { NTRIP_CONNECT_CONTRACT } from '../../../server/lib/v6Commercial';
-import { sendJson, withApiHandler } from '../../_utils';
+import { NTRIP_CONNECT_CONTRACT } from '../../../server/lib/v6Commercial.js';
+import { sendJson, withApiHandler } from '../../_utils.js';
 
 export default withApiHandler(['GET'], async ({ res, config, correlationId }) => {
   sendJson(res, 200, {

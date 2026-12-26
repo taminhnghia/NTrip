@@ -6,7 +6,7 @@
  */
 
 import crypto from 'node:crypto';
-import { ApiError } from './errors';
+import { ApiError } from './errors.js';
 
 export type LedgerEntryType =
   | 'CHARGE'

@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
-import { assertAuthorized, extractBearerToken, verifySupabaseBearerToken } from '../../server/lib/auth';
-import { ApiError } from '../../server/lib/errors';
-import { IssueQuoteSchema, computeAuthoritativeTotalsVnd } from '../../server/lib/pricingAndInventory';
-import { readJsonBody, sendJson, withApiHandler } from '../_utils';
+import { assertAuthorized, extractBearerToken, verifySupabaseBearerToken } from '../../server/lib/auth.js';
+import { ApiError } from '../../server/lib/errors.js';
+import { IssueQuoteSchema, computeAuthoritativeTotalsVnd } from '../../server/lib/pricingAndInventory.js';
+import { readJsonBody, sendJson, withApiHandler } from '../_utils.js';
 
 export default withApiHandler(['POST'], async ({ req, res, config, correlationId }) => {
   if (config.flags.enableRealAuth) {

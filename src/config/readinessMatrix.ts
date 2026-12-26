@@ -22,23 +22,23 @@ export interface ReadinessMatrixItem {
 export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
   {
     gate: 'Gate 01',
-    area: 'Software Complete & D1/D7 Closure (V7.0.3)',
+    area: 'Software Freeze Candidate (V7.0.4)',
     status: 'PASS',
-    evidence: 'SMP111–120 completed: fixed D1 race condition on /vi/stays (stable stays-view-map-btn with visible Map label and aria-pressed), split D7 into 4 isolated geolocation tests (D7a granted with confirmation banner + D7b/c/d denied/timeout/unavailable), leaving verified map engine untouched.',
+    evidence: 'V7.0.4 finalizes 99 explicit .js ESM relative imports across 31 api/ & server/ files for Vercel Node ESM compatibility, localizes NearMeV2, Home quick-services, LocalHub, and UniversalSearch across vi/en/zh/ja, and leaves verified Smart Map 3.0 untouched.',
     blockerForCommercial: false,
   },
   {
     gate: 'Gate 02',
-    area: 'Production Build & Vercel Config',
+    area: 'Production Build & Vercel SPA Deploy',
     status: 'PASS',
-    evidence: 'Clean npm ci --dry-run, Vite build, strict TypeScript check, check:secrets, check:version, check:data, and vercel.json .mjs MIME/rewrite rules pass locally; V7.0.2 Vercel deployment (5fae4fb) verified live.',
+    evidence: 'V7.0.3 (ff42bd9) verified live on Vercel (build-meta.json matches 7.0.3, sw.js serves ntrip-static-v703, 20/20 SPA routes HTTP 200 with security headers). V7.0.4 ready to push.',
     blockerForCommercial: false,
   },
   {
     gate: 'Gate 02',
-    area: 'Remote V7.0.3 Push & Vercel Deploy',
-    status: 'BLOCKED',
-    evidence: 'No .git remote or Vercel CLI token in this container; live Vercel currently serves V7.0.2 (5fae4fb). Push V7.0.3 to trigger CI & update production alias.',
+    area: 'Vercel Serverless API Runtime (/api/*)',
+    status: 'NOT TESTED',
+    evidence: 'V7.0.3 returned HTTP 500 FUNCTION_INVOCATION_FAILED (sin1::ts6xp-1798272475194-aa1dc40150fd). Root cause fixed in V7.0.4 (99 extensionless ESM imports updated to .js under "type": "module"); awaits live Vercel deploy probe of /api/v5/health.',
     blockerForCommercial: true,
   },
   {
@@ -115,7 +115,7 @@ export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
     gate: 'Gate 13',
     area: 'Automated Unit & Integration Suites',
     status: 'PASS',
-    evidence: 'All 33 unit/integration suites pass with exit code 0 (incl. V6.3.0–V7.0.3 SMP111–120 suites), plus 4-locale i18n parity and check:data master data quality checks.',
+    evidence: 'All 34 unit/integration suites pass with exit code 0 (incl. V6.3.0–V7.0.4 freeze suites), plus 4-locale i18n parity and check:data master data quality checks.',
     blockerForCommercial: false,
   },
   {

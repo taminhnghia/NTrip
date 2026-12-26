@@ -1,8 +1,8 @@
 import { z } from 'zod';
-import { ApiError } from '../../../server/lib/errors';
-import { createSupabaseAdminClient } from '../../../server/lib/supabaseDb';
-import { validatePromotionApplication, type PromotionRuleInput } from '../../../server/lib/v6Commercial';
-import { readJsonBody, sendJson, withApiHandler } from '../../_utils';
+import { ApiError } from '../../../server/lib/errors.js';
+import { createSupabaseAdminClient } from '../../../server/lib/supabaseDb.js';
+import { validatePromotionApplication, type PromotionRuleInput } from '../../../server/lib/v6Commercial.js';
+import { readJsonBody, sendJson, withApiHandler } from '../../_utils.js';
 
 const ValidatePromoRequestSchema = z.object({
   code: z.string().trim().min(2).max(40),

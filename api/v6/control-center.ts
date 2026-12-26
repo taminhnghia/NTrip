@@ -1,7 +1,7 @@
-import { assertAuthorized, extractBearerToken, verifySupabaseBearerToken } from '../../server/lib/auth';
-import { getReleaseVersion } from '../../server/lib/releaseInfo';
-import { buildControlCenterSnapshot } from '../../server/lib/v6Commercial';
-import { sendJson, withApiHandler } from '../_utils';
+import { assertAuthorized, extractBearerToken, verifySupabaseBearerToken } from '../../server/lib/auth.js';
+import { getReleaseVersion } from '../../server/lib/releaseInfo.js';
+import { buildControlCenterSnapshot } from '../../server/lib/v6Commercial.js';
+import { sendJson, withApiHandler } from '../_utils.js';
 
 export default withApiHandler(['GET'], async ({ req, res, config, correlationId }) => {
   // Enforce admin RBAC whenever real auth is enabled; PUBLIC_DEMO serves non-sensitive status only

@@ -5,10 +5,10 @@ import {
   extractBearerToken,
   verifySupabaseBearerToken,
   type AuthenticatedPrincipal,
-} from '../../../server/lib/auth';
-import { ApiError } from '../../../server/lib/errors';
-import { createSupabaseAdminClient, type SupabaseSupportTicketRow } from '../../../server/lib/supabaseDb';
-import { readJsonBody, sendJson, withApiHandler } from '../../_utils';
+} from '../../../server/lib/auth.js';
+import { ApiError } from '../../../server/lib/errors.js';
+import { createSupabaseAdminClient, type SupabaseSupportTicketRow } from '../../../server/lib/supabaseDb.js';
+import { readJsonBody, sendJson, withApiHandler } from '../../_utils.js';
 
 const CreateTicketSchema = z.object({
   category: z.enum(['booking', 'payment_dispute', 'refund_inquiry', 'provider_complaint', 'account', 'general']),
