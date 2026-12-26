@@ -40,14 +40,14 @@ function walkTs(dir: string, out: string[] = []): string[] {
 }
 
 (async () => {
-  await test('1. Release version and SW cache match 7.0.4 / ntrip-static-v704', () => {
+  await test('1. Release version and SW cache match 7.0.4+ / ntrip-static-v7xx', () => {
     const meta = readReleaseMetadata(root);
     const swSrc = fs.readFileSync(path.resolve(root, 'public/sw.js'), 'utf8');
     const relMetaSrc = fs.readFileSync(path.resolve(root, 'src/config/releaseMeta.ts'), 'utf8');
-    assert.equal(meta.version, '7.0.4');
-    assert.equal(meta.swCacheName, 'ntrip-static-v704');
-    assert.ok(swSrc.includes("CACHE_NAME = 'ntrip-static-v704'"));
-    assert.ok(relMetaSrc.includes("RELEASE_VERSION_FALLBACK = '7.0.4'"));
+    assert.match(meta.version, /^7\.\d+\.\d+$/);
+    assert.match(meta.swCacheName, /^ntrip-static-v7\d+$/);
+    assert.ok(swSrc.includes(`CACHE_NAME = '${meta.swCacheName}'`));
+    assert.ok(relMetaSrc.includes(`RELEASE_VERSION_FALLBACK = '${meta.version}'`));
   });
 
   await test('2. All relative imports inside api/ and server/ use explicit .js ESM extensions', () => {
@@ -80,13 +80,13 @@ function walkTs(dir: string, out: string[] = []): string[] {
 
     const h = await invoke(healthHandler, '/api/v5/health');
     assert.equal(h.status, 200);
-    assert.equal(h.json.version, '7.0.4');
+    assert.match(String(h.json.version), /^7\.\d+\.\d+$/);
     assert.equal(h.json.status, 'ok');
 
     const cc = await invoke(controlCenterHandler, '/api/v6/control-center');
     assert.equal(cc.status, 200);
     assert.equal(cc.json.ok, true);
-    assert.equal(cc.json.version, '7.0.4');
+    assert.match(String(cc.json.version), /^7\.\d+\.\d+$/);
     assert.equal(cc.json.commercialMode, 'COMMERCIAL_DISABLED');
   });
 

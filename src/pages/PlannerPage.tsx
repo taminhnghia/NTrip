@@ -18,16 +18,16 @@ import { useI18n } from '@/hooks/useI18n';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { getDefaultStayDates } from '@/utils/date';
 
-const CATEGORY_LABELS: Record<string, string> = {
-  accommodation: 'Lưu trú',
-  transportation: 'Di chuyển',
-  meals: 'Ăn uống',
-  coffee: 'Cà phê',
-  activities: 'Hoạt động & Spa',
-  tickets: 'Vé tham quan',
-  shopping: 'Mua sắm đặc sản',
-  additional: 'Chi phí khác',
-  contingency: 'Dự phòng',
+const CATEGORY_LABEL_KEYS: Record<string, string> = {
+  accommodation: 'plannerCat.accommodation',
+  transportation: 'plannerCat.transportation',
+  meals: 'plannerCat.meals',
+  coffee: 'plannerCat.coffee',
+  activities: 'plannerCat.activities',
+  tickets: 'plannerCat.tickets',
+  shopping: 'plannerCat.shopping',
+  additional: 'plannerCat.additional',
+  contingency: 'plannerCat.contingency',
 };
 
 export function PlannerPage() {
@@ -99,14 +99,14 @@ export function PlannerPage() {
     upsertItinerary(built);
     setSelectedId(built.id);
     setShowSmartBuilder(false);
-    showToast('Đã tạo lịch trình thông minh từ dữ liệu mẫu NTrip.');
+    showToast(t('plannerUi.smartGeneratedToast'));
   };
 
   const handleDuplicate = (trip: TripItinerary) => {
     const copy: TripItinerary = {
       ...trip,
       id: `trip-${Date.now()}`,
-      title: `${trip.title} (Bản sao)`,
+      title: `${trip.title} ${t('plannerUi.copySuffix')}`,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -130,7 +130,7 @@ export function PlannerPage() {
         },
       ],
     });
-    showToast(`Đã nhân bản Ngày ${dayNumber} thành Ngày ${newNum}.`);
+    showToast(t('plannerUi.dayDuplicatedToast', { src: dayNumber, dst: newNum }));
   };
 
   const handleExportSummary = () => {
@@ -149,7 +149,7 @@ export function PlannerPage() {
       2
     );
     navigator.clipboard?.writeText(payload).catch(() => {});
-    showToast('Đã sao chép bản tóm tắt JSON lịch trình (đã lọc dữ liệu nhạy cảm).');
+    showToast(t('plannerUi.exportCopiedToast'));
   };
 
   const addActivity = (dayNumber: number) => {
@@ -209,7 +209,7 @@ export function PlannerPage() {
         return d;
       }),
     });
-    showToast(`Đã chuyển "${act.title}" sang Ngày ${toDay}.`);
+    showToast(t('plannerUi.movedToDayToast', { title: act.title, day: toDay }));
   };
 
   return (
@@ -226,7 +226,7 @@ export function PlannerPage() {
             className="inline-flex min-h-[42px] items-center gap-2 rounded-xl bg-[#10233F] hover:bg-[#172B4D] text-white px-4 text-sm font-semibold whitespace-nowrap"
           >
             <Sparkles className="h-4 w-4 text-[#00E0CE]" />
-            Tự tạo lịch trình
+            {t('plannerUi.smartBuildBtn')}
           </button>
           <button
             type="button"
@@ -242,7 +242,7 @@ export function PlannerPage() {
       {/* Smart Builder Drawer */}
       {showSmartBuilder && (
         <div className="rounded-2xl border border-[#0066FF]/30 bg-[#F0F7FF] p-5 space-y-4 no-print">
-          <h2 className="text-sm font-bold text-[#10233F]">Tạo nhanh lịch trình từ dữ liệu NTrip</h2>
+          <h2 className="text-sm font-bold text-[#10233F]">{t('plannerUi.smartBuilderTitle')}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
             <select value={smartDest} onChange={(e) => setSmartDest(e.target.value)} className="h-10 rounded-xl border border-[#CBD5E1] bg-white px-3">
               {DESTINATIONS.slice(0, 12).map((d) => (
@@ -251,23 +251,23 @@ export function PlannerPage() {
             </select>
             <select value={smartDays} onChange={(e) => setSmartDays(Number(e.target.value))} className="h-10 rounded-xl border border-[#CBD5E1] bg-white px-3">
               {[1, 2, 3, 4, 5, 7].map((n) => (
-                <option key={n} value={n}>{n} ngày</option>
+                <option key={n} value={n}>{n} {t('plannerUi.daysUnit')}</option>
               ))}
             </select>
-            <input type="number" min={1} max={20} value={smartPax} onChange={(e) => setSmartPax(Math.max(1, Number(e.target.value) || 1))} className="h-10 rounded-xl border border-[#CBD5E1] bg-white px-3 tabular-nums" placeholder="Số khách" />
-            <input type="number" step={500000} value={smartBudget} onChange={(e) => setSmartBudget(Math.max(500000, Number(e.target.value) || 500000))} className="h-10 rounded-xl border border-[#CBD5E1] bg-white px-3 tabular-nums" placeholder="Ngân sách (VND)" />
+            <input type="number" min={1} max={20} value={smartPax} onChange={(e) => setSmartPax(Math.max(1, Number(e.target.value) || 1))} className="h-10 rounded-xl border border-[#CBD5E1] bg-white px-3 tabular-nums" placeholder={t('plannerUi.paxPlaceholder')} />
+            <input type="number" step={500000} value={smartBudget} onChange={(e) => setSmartBudget(Math.max(500000, Number(e.target.value) || 500000))} className="h-10 rounded-xl border border-[#CBD5E1] bg-white px-3 tabular-nums" placeholder={t('plannerUi.budgetPlaceholder')} />
             <select value={smartPace} onChange={(e) => setSmartPace(e.target.value as 'relaxed' | 'balanced' | 'active')} className="h-10 rounded-xl border border-[#CBD5E1] bg-white px-3">
-              <option value="relaxed">Nhịp thong thả</option>
-              <option value="balanced">Nhịp cân bằng</option>
-              <option value="active">Nhịp khám phá</option>
+              <option value="relaxed">{t('plannerUi.paceRelaxed')}</option>
+              <option value="balanced">{t('plannerUi.paceBalanced')}</option>
+              <option value="active">{t('plannerUi.paceActive')}</option>
             </select>
           </div>
           <div className="flex justify-end gap-2">
             <button type="button" onClick={() => setShowSmartBuilder(false)} className="min-h-[38px] rounded-xl border border-[#CBD5E1] bg-white px-4 text-xs font-semibold">
-              Hủy
+              {t('plannerUi.cancelBtn')}
             </button>
             <button type="button" onClick={handleSmartGenerate} className="min-h-[38px] rounded-xl bg-[#0066FF] px-5 text-xs font-semibold text-white">
-              Sinh lịch trình ngay
+              {t('plannerUi.generateNowBtn')}
             </button>
           </div>
         </div>
@@ -288,7 +288,7 @@ export function PlannerPage() {
             >
               <div className="font-bold text-sm text-[#10233F] line-clamp-1">{trip.title}</div>
               <div className="text-xs text-[#64748B] mt-1 tabular-nums">
-                {trip.startDate} · {trip.travellers} khách · {trip.days.length} ngày
+                {t('plannerUi.metaSummary', { date: trip.startDate, pax: trip.travellers, days: trip.days.length })}
               </div>
             </button>
           ))}
@@ -333,11 +333,11 @@ export function PlannerPage() {
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-4 border-t border-[#F1F5F9]">
                 <div>
-                  <div className="text-[11px] text-[#64748B]">Dự toán (gồm dự phòng {contingencyPct}%)</div>
+                  <div className="text-[11px] text-[#64748B]">{t('plannerUi.estimatedTotal', { pct: contingencyPct })}</div>
                   <div className="text-lg font-bold text-[#10233F] tabular-nums">{fmtPrice(budget.estimatedTotalVnd)}</div>
                 </div>
                 <div>
-                  <div className="text-[11px] text-[#64748B]">Chi phí / người</div>
+                  <div className="text-[11px] text-[#64748B]">{t('plannerUi.perPerson')}</div>
                   <div className="text-lg font-bold text-[#0066FF] tabular-nums">{fmtPrice(budget.perPersonEstimateVnd)}</div>
                 </div>
                 <div>
@@ -350,13 +350,13 @@ export function PlannerPage() {
                   <button type="button" onClick={() => handleDuplicate(activeTrip)} className="rounded-lg border border-[#E2E8F0] p-2 hover:bg-[#F6F8FC]" title={t('planner.duplicate')}>
                     <Copy className="h-3.5 w-3.5" />
                   </button>
-                  <button type="button" onClick={handleExportSummary} className="rounded-lg border border-[#E2E8F0] p-2 hover:bg-[#F6F8FC]" title="Xuất JSON">
+                  <button type="button" onClick={handleExportSummary} className="rounded-lg border border-[#E2E8F0] p-2 hover:bg-[#F6F8FC]" title={t('plannerUi.exportJsonTitle')}>
                     <Download className="h-3.5 w-3.5" />
                   </button>
                   <button type="button" onClick={() => window.print()} className="rounded-lg border border-[#E2E8F0] p-2 hover:bg-[#F6F8FC]" title={t('planner.print')}>
                     <Printer className="h-3.5 w-3.5" />
                   </button>
-                  <button type="button" onClick={() => showToast('Đã sao chép liên kết tóm tắt lịch trình.')} className="rounded-lg border border-[#E2E8F0] p-2 hover:bg-[#F6F8FC]" title={t('planner.shareLink')}>
+                  <button type="button" onClick={() => showToast(t('plannerUi.shareCopiedToast'))} className="rounded-lg border border-[#E2E8F0] p-2 hover:bg-[#F6F8FC]" title={t('planner.shareLink')}>
                     <Share2 className="h-3.5 w-3.5" />
                   </button>
                   {itineraries.length > 1 && (
@@ -370,9 +370,9 @@ export function PlannerPage() {
               {/* View Tabs */}
               <div className="flex flex-wrap gap-2 border-t border-[#F1F5F9] pt-4 no-print">
                 {[
-                  { id: 'list' as const, label: 'Danh sách theo ngày' },
-                  { id: 'timeline' as const, label: 'Dòng thời gian' },
-                  { id: 'budget' as const, label: 'Phân bổ ngân sách' },
+                  { id: 'list' as const, label: t('plannerUi.tabList') },
+                  { id: 'timeline' as const, label: t('plannerUi.tabTimeline') },
+                  { id: 'budget' as const, label: t('plannerUi.tabBudget') },
                 ].map((tab) => (
                   <button
                     key={tab.id}
@@ -391,9 +391,9 @@ export function PlannerPage() {
             {viewMode === 'budget' ? (
               <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="text-base font-bold text-[#10233F]">Phân tích ngân sách tập trung</h2>
+                  <h2 className="text-base font-bold text-[#10233F]">{t('plannerUi.budgetAnalysisTitle')}</h2>
                   <label className="text-xs text-[#475569] inline-flex items-center gap-2">
-                    Dự phòng:
+                    {t('plannerUi.contingencyLabel')}
                     <input
                       type="range"
                       min={0}
@@ -414,7 +414,7 @@ export function PlannerPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                   {Object.entries(budget.byCategory).map(([cat, amount]) => (
                     <div key={cat} className="rounded-xl border border-[#E2E8F0] p-3.5 flex items-center justify-between text-xs">
-                      <span className="text-[#475569]">{CATEGORY_LABELS[cat] ?? cat}</span>
+                      <span className="text-[#475569]">{CATEGORY_LABEL_KEYS[cat] ? t(CATEGORY_LABEL_KEYS[cat]) : cat}</span>
                       <span className="font-bold text-[#10233F] tabular-nums">{fmtPrice(amount)}</span>
                     </div>
                   ))}
@@ -425,14 +425,14 @@ export function PlannerPage() {
                 <div key={day.dayNumber} className="bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-4">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-base font-bold text-[#10233F]">
-                      Ngày {day.dayNumber} · <span className="text-[#64748B] font-normal tabular-nums">{day.date}</span>
+                      {t('plannerUi.dayLabel', { num: day.dayNumber })} · <span className="text-[#64748B] font-normal tabular-nums">{day.date}</span>
                     </h2>
                     <button
                       type="button"
                       onClick={() => handleDuplicateDay(day.dayNumber)}
                       className="text-xs font-semibold text-[#0066FF] hover:underline no-print"
                     >
-                      Nhân bản ngày
+                      {t('plannerUi.duplicateDay')}
                     </button>
                   </div>
 
@@ -452,20 +452,20 @@ export function PlannerPage() {
                           </span>
                           {activeTrip.days.length > 1 && (
                             <select
-                              aria-label="Chuyển sang ngày khác"
+                              aria-label={t('plannerUi.moveDayAria')}
                               value={day.dayNumber}
                               onChange={(e) => moveActivityToDay(day.dayNumber, act, Number(e.target.value))}
                               className="h-7 rounded-lg border border-[#CBD5E1] bg-white px-1.5 text-[11px] no-print"
                             >
                               {activeTrip.days.map((optDay) => (
-                                <option key={optDay.dayNumber} value={optDay.dayNumber}>N{optDay.dayNumber}</option>
+                                <option key={optDay.dayNumber} value={optDay.dayNumber}>D{optDay.dayNumber}</option>
                               ))}
                             </select>
                           )}
-                          <button type="button" onClick={() => moveActivity(day.dayNumber, idx, -1)} className="p-1 text-[#64748B] hover:text-[#172B4D] no-print" aria-label="Di chuyển lên">
+                          <button type="button" onClick={() => moveActivity(day.dayNumber, idx, -1)} className="p-1 text-[#64748B] hover:text-[#172B4D] no-print" aria-label={t('plannerUi.moveUpAria')}>
                             <ArrowUp className="h-3.5 w-3.5" />
                           </button>
-                          <button type="button" onClick={() => moveActivity(day.dayNumber, idx, 1)} className="p-1 text-[#64748B] hover:text-[#172B4D] no-print" aria-label="Di chuyển xuống">
+                          <button type="button" onClick={() => moveActivity(day.dayNumber, idx, 1)} className="p-1 text-[#64748B] hover:text-[#172B4D] no-print" aria-label={t('plannerUi.moveDownAria')}>
                             <ArrowDown className="h-3.5 w-3.5" />
                           </button>
                           <button type="button" onClick={() => removeActivity(day.dayNumber, act.id)} className="p-1 text-[#DC2626] no-print" aria-label={t('planner.delete')}>

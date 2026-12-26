@@ -1,10 +1,10 @@
-# NTrip V7.0.4 — Master External Service Setup Package (One-Time Configuration)
+# NTrip V7.1.0 — Master External Service Setup Package (One-Time Configuration)
 
-This single consolidated guide covers every external service used by NTrip using **exact environment variable names extracted from current source code** (`src/`, `api/`, `server/`, `.env.example`). Prior verified live baseline: **V7.0.3** (`ff42bd9edcb22c28657e0f1c3deff01828b74cc6`, CI `51789645447`).
+This single consolidated guide covers every external service used by NTrip using **exact environment variable names extracted from current source code** (`src/`, `api/`, `server/`, `.env.example`). Verified live baseline on Vercel: **V7.0.4** (`c8e57c8`, `build-meta.json`: `"version":"7.0.4"`, `sw.js`: `ntrip-static-v704`).
 
 > **Zero secrets are included here.** Never paste server secrets into variables prefixed with `VITE_`. Configure all `SERVER` variables only in Vercel Project Settings (or your host secret manager) separated across Preview, Staging, and Production.
 >
-> **Important live finding & V7.0.4 fix:** Live V7.0.3 probes returned HTTP `500 FUNCTION_INVOCATION_FAILED` on `/api/v5/health`, `/api/v6/control-center`, `/api/v6/jobs/run`, and `/api/v5/payments/payos/webhook` (`sin1::ts6xp-1798272475194-aa1dc40150fd`). All **99** extensionless relative imports across **31** `api/` & `server/` files have now been updated to explicit `.js` ESM specifiers for Node ESM compatibility (`"type": "module"`). Re-probe `GET /api/v5/health` after deploying **V7.0.4** before activating any live backend integration.
+> **Live Serverless API Verification (V7.0.4 `c8e57c8`):** All **99** explicit `.js` ESM relative imports across **31** `api/` & `server/` files eliminated the prior V7.0.3 `500 FUNCTION_INVOCATION_FAILED` error. Live probes confirmed `GET /api/v5/health` → **HTTP 200**, `GET /api/v6/control-center` → **HTTP 200**, and security-closed responses (`400`/`401`/`405`/`503`) across protected/disabled routes. See `docs/NTRIP_V710_RUNTIME_EVIDENCE.md`.
 
 ---
 
@@ -14,7 +14,7 @@ Status taxonomy: `NOT_CONFIGURED` | `CONFIGURED_UNVERIFIED` | `VERIFIED` | `FAIL
 
 | # | Service | Classification | Current Status | Free Tier / Plan Note | Official Dashboard |
 | --- | --- | --- | --- | --- | --- |
-| 1 | **Vercel** | Required (Hosting & API) | `CONFIGURED_UNVERIFIED` (SPA `VERIFIED`, `/api/*` ESM fix awaiting V7.0.4 deploy) | Hobby free for non-commercial demo; Pro required for commercial SLA / frequent Cron | https://vercel.com/dashboard |
+| 1 | **Vercel** | Required (Hosting & API) | `VERIFIED` (V7.0.4 `c8e57c8` SPA & `/api/*` HTTP 200 live; V7.1.0 awaits push) | Hobby free for non-commercial demo; Pro required for commercial SLA / frequent Cron | https://vercel.com/dashboard |
 | 2 | **Supabase PostgreSQL** | Required (Staging/Prod) | `NOT_CONFIGURED` | Free tier: 500 MB DB, pauses after inactivity, no PITR; Pro needed for Prod backups | https://supabase.com/dashboard |
 | 3 | **Supabase Auth** | Required (Staging/Prod) | `NOT_CONFIGURED` | Free tier: 50k MAU (shared with Supabase project) | https://supabase.com/dashboard |
 | 4 | **Supabase Storage** | Optional (uploads) | `NOT_CONFIGURED` | Free tier: 1 GB storage, limited egress | https://supabase.com/dashboard |
@@ -161,7 +161,7 @@ Status taxonomy: `NOT_CONFIGURED` | `CONFIGURED_UNVERIFIED` | `VERIFIED` | `FAIL
 
 ## 15. Dependency-Aware One-Time Activation Order
 
-1. **Phase 0 — Deploy V7.0.4 & Confirm `/api/v5/health` Returns `200`:** Push V7.0.4 (which adds explicit `.js` ESM extensions to all 99 relative imports in `api/` & `server/`), verify `build-meta.json` reports `7.0.4`, and confirm `GET /api/v5/health` returns `200` (if still `500`, inspect Vercel Function Logs).
+1. **Phase 0 — Push V7.1.0 & Confirm Live Preview/Prod Sync:** V7.0.4 (`c8e57c8`) already verified `GET /api/v5/health` HTTP `200` on live Vercel. Push V7.1.0, confirm CI green (including `e2e/ntrip-v710-industries.spec.ts`), and confirm `build-meta.json` reports `7.1.0` and `/sw.js` reports `ntrip-static-v710`.
 2. **Phase 1 — Domain, Core Flags & Signing Secrets:** Configure custom domain, `VITE_SITE_URL`, `APP_URL`, `ALLOWED_ORIGINS`, `VOUCHER_SIGNING_SECRET`, `CRON_SECRET` (`ALLOW_DEMO_DATA=false`, `ENABLE_REAL_PAYMENTS=false`).
 3. **Phase 2 — Supabase Database & Storage:** Provision a **dedicated NTrip** Supabase project (independent of NTrip Pro). Run migrations `0001`, `0002`, `0004`, `0005`, `0006`, `0007` (skip `0003`). Set `SUPABASE_*` and `ENABLE_REAL_DATABASE=true`.
 4. **Phase 3 — Supabase Auth & RBAC:** Set `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `ENABLE_REAL_AUTH=true`. Add `/auth/callback` URLs and verify `401`/`403` enforcement.

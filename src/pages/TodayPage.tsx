@@ -16,7 +16,7 @@ import { getDefaultStayDates } from '@/utils/date';
 import type { DayPlanActivityV3 } from '@/types/v3';
 
 export function TodayPage() {
-  const { locale, lp } = useI18n();
+  const { locale, lp, t } = useI18n();
   const { format: fmt } = useCurrency();
   const navigate = useNavigate();
   const addToCart = useMarketplaceStore((s) => s.addToCart);
@@ -73,8 +73,8 @@ export function TodayPage() {
       serviceType: 'PACKAGE',
       serviceId: `today-plan-${Date.now()}`,
       serviceSlug: 'ntrip-today-1-day-plan',
-      title: `Lịch trình 1 ngày NTrip Today (${plan.length} điểm)`,
-      subtitle: `${selectedDest || 'Đà Lạt & nổi bật'} · ước tính chi phí (Demo)`,
+      title: t('todayUi.planTitle', { count: plan.length }),
+      subtitle: t('todayUi.planSubtitle', { destination: selectedDest || t('todayUi.allDestinations') }),
       image: DEMO_VENUES[0]?.images[0] ?? '/images/dalat-mist.jpg',
       destinationSlug: selectedDest || 'da-lat',
       supplierId: 'sup-ntrip-today',
@@ -93,7 +93,7 @@ export function TodayPage() {
       cancellationPolicy: 'free_24h',
       metadata: { source: 'ntrip_today_v3' },
     });
-    showToast('Đã thêm lịch trình 1 ngày vào giỏ thông minh.');
+    showToast(t('todayUi.addedToast'));
     navigate(lp('/cart'));
   };
 
@@ -106,16 +106,16 @@ export function TodayPage() {
             NTrip Today · {String(currentHour).padStart(2, '0')}:00
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-[#10233F] tracking-tight">
-            Hôm nay đi đâu, ăn gì, chơi gì?
+            {t('todayUi.heroTitle')}
           </h1>
           <p className="text-sm text-[#64748B] max-w-2xl">
-            Khám phá theo khung giờ mở cửa thực tế của dữ liệu mẫu — không tạo đếm ngược hay khan hiếm giả.
+            {t('todayUi.heroDesc')}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {[
-            { slug: '', label: 'Tất cả điểm đến' },
+            { slug: '', label: t('todayUi.allDestinations') },
             { slug: 'da-lat', label: 'Đà Lạt' },
             { slug: 'hoi-an', label: 'Hội An' },
             { slug: 'phu-quoc', label: 'Phú Quốc' },
@@ -138,7 +138,7 @@ export function TodayPage() {
 
       {/* 14 Local Collections */}
       <section className="space-y-4">
-        <h2 className="text-lg font-bold text-[#10233F]">14 Bộ sưu tập địa phương</h2>
+        <h2 className="text-lg font-bold text-[#10233F]">{t('todayUi.collectionsHeading')}</h2>
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-2.5">
           {TODAY_COLLECTIONS.map((col) => {
             const active = activeCollectionSlug === col.slug;
@@ -167,9 +167,9 @@ export function TodayPage() {
       <section className="space-y-4">
         <div className="flex items-center justify-between gap-2">
           <h2 className="text-lg font-bold text-[#10233F]">
-            Địa điểm gợi ý {activeCollection ? `· ${activeCollection.title[locale]}` : ''}
+            {t('todayUi.suggestedHeading')} {activeCollection ? `· ${activeCollection.title[locale]}` : ''}
           </h2>
-          <span className="text-xs text-[#64748B] tabular-nums">{openNowVenues.length} địa điểm mẫu</span>
+          <span className="text-xs text-[#64748B] tabular-nums">{t('todayUi.sampleCount', { count: openNowVenues.length })}</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {openNowVenues.map(({ venue, openNow }) => {
@@ -196,7 +196,7 @@ export function TodayPage() {
                       openNow ? 'bg-[#16A34A] text-white' : 'bg-[#10233F]/85 text-white'
                     }`}
                   >
-                    {openNow ? 'Đang mở cửa' : 'Ngoài giờ'}
+                    {openNow ? t('todayUi.openNow') : t('todayUi.closedNow')}
                   </span>
                 </div>
                 <div className="p-4 flex-1 flex flex-col gap-1">
@@ -221,9 +221,9 @@ export function TodayPage() {
           <div>
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#00B8A9] mb-1">
               <Sparkles className="h-4 w-4" />
-              Gợi ý thông minh 1 ngày (dữ liệu mẫu)
+              {t('todayUi.smartDayBadge')}
             </div>
-            <h2 className="text-xl font-bold text-[#10233F]">Lịch trình từ sáng đến tối</h2>
+            <h2 className="text-xl font-bold text-[#10233F]">{t('todayUi.smartDayHeading')}</h2>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -231,7 +231,7 @@ export function TodayPage() {
               onClick={() => regeneratePlan(selectedDest)}
               className="rounded-xl border border-[#E2E8F0] hover:border-[#0066FF] px-4 py-2 text-xs font-semibold text-[#172B4D]"
             >
-              Tạo lại gợi ý
+              {t('todayUi.regenerateBtn')}
             </button>
             <button
               type="button"
@@ -240,7 +240,7 @@ export function TodayPage() {
               className="inline-flex items-center gap-2 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] disabled:bg-[#CBD5E1] px-4 py-2 text-xs font-semibold text-white"
             >
               <ShoppingBag className="h-4 w-4" />
-              Thêm cả ngày vào giỏ ({fmt(totalPlanCost)})
+              {t('todayUi.addAllToCartBtn', { price: fmt(totalPlanCost) })}
             </button>
           </div>
         </div>
@@ -260,7 +260,11 @@ export function TodayPage() {
                     {item.title}
                   </Link>
                   <p className="text-xs text-[#64748B] tabular-nums">
-                    Giờ mở cửa: {item.openingHours} · Di chuyển dự kiến: {item.travelBufferMinutes}p · Ước tính {fmt(item.estimatedCostVnd)}
+                    {t('todayUi.stepMeta', {
+                      hours: item.openingHours,
+                      minutes: item.travelBufferMinutes,
+                      price: fmt(item.estimatedCostVnd),
+                    })}
                   </p>
                 </div>
               </div>
@@ -269,7 +273,7 @@ export function TodayPage() {
                   type="button"
                   disabled={idx === 0}
                   onClick={() => moveStep(idx, -1)}
-                  aria-label="Lên"
+                  aria-label={t('todayUi.moveUp')}
                   className="h-8 w-8 rounded-lg bg-white border border-[#E2E8F0] flex items-center justify-center disabled:opacity-40"
                 >
                   <ArrowUp className="h-3.5 w-3.5" />
@@ -278,7 +282,7 @@ export function TodayPage() {
                   type="button"
                   disabled={idx === plan.length - 1}
                   onClick={() => moveStep(idx, 1)}
-                  aria-label="Xuống"
+                  aria-label={t('todayUi.moveDown')}
                   className="h-8 w-8 rounded-lg bg-white border border-[#E2E8F0] flex items-center justify-center disabled:opacity-40"
                 >
                   <ArrowDown className="h-3.5 w-3.5" />
@@ -286,7 +290,7 @@ export function TodayPage() {
                 <button
                   type="button"
                   onClick={() => removeStep(item.id)}
-                  aria-label="Xóa hoạt động"
+                  aria-label={t('todayUi.removeStep')}
                   className="h-8 w-8 rounded-lg bg-white border border-[#E2E8F0] hover:border-[#DC2626] text-[#991B1B] flex items-center justify-center"
                 >
                   <Trash2 className="h-3.5 w-3.5" />

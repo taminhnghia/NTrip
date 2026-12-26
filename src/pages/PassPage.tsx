@@ -30,7 +30,7 @@ export function PassPage() {
     if (!def) return;
     const p = purchaseDemoPass(def);
     setPurchases((prev) => [p, ...prev]);
-    showToast(`Đã kích hoạt mô phỏng ${def.title[locale]} (${def.totalUses} lượt).`);
+    showToast(t('passUi.activatedToast', { title: def.title[locale], uses: def.totalUses }));
   };
 
   const handleRedeem = (purchase: NTripPassPurchase, forceDuplicate = false) => {
@@ -52,12 +52,12 @@ export function PassPage() {
     if (!res.ok || !res.updated) {
       const msg =
         res.reason === 'duplicate_redemption'
-          ? 'Đã chặn đổi trùng lượt (idempotency guard).'
+          ? t('passUi.dupBlocked')
           : res.reason === 'no_uses_left'
-            ? 'Thẻ đã hết lượt sử dụng.'
+            ? t('passUi.noUsesLeft')
             : res.reason === 'expired'
-              ? 'Thẻ đã hết hạn.'
-              : 'Không thể đổi lượt tại cơ sở này.';
+              ? t('passUi.expired')
+              : t('passUi.ineligible');
       showToast(msg);
       return;
     }
@@ -66,7 +66,7 @@ export function PassPage() {
       prev.map((item) => (item.purchaseId === purchase.purchaseId ? res.updated! : item))
     );
     setLastKeyByPurchase((prev) => ({ ...prev, [purchase.purchaseId]: key }));
-    showToast(`Đã đổi 1 lượt thành công. Còn ${res.updated.remainingUses}/${res.updated.totalUses} lượt.`);
+    showToast(t('passUi.redeemedToast', { remaining: res.updated.remainingUses, total: res.updated.totalUses }));
   };
 
   return (
@@ -74,20 +74,20 @@ export function PassPage() {
       <div className="space-y-2">
         <div className="inline-flex items-center gap-2 text-xs font-semibold text-[#0066FF]">
           <Ticket className="h-4 w-4" />
-          NTrip Pass · PUBLIC_DEMO (Mô phỏng)
+          {t('passUi.badge')}
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold text-[#10233F] tracking-tight">
-          Gói thẻ trải nghiệm NTrip Pass
+          {t('passUi.heroTitle')}
         </h1>
         <p className="text-sm text-[#64748B] max-w-2xl">
-          Tất cả thẻ đều là mô phỏng trải nghiệm — không phát sinh thanh toán thật, bảo vệ chống đổi trùng lượt bằng mã giao dịch riêng.
+          {t('passUi.heroDesc')}
         </p>
       </div>
 
       {/* Owned demo passes */}
       {purchases.length > 0 && (
         <section className="space-y-4">
-          <h2 className="text-lg font-bold text-[#10233F]">Thẻ Pass đang sở hữu (Demo)</h2>
+          <h2 className="text-lg font-bold text-[#10233F]">{t('passUi.ownedHeading')}</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {purchases.map((p) => (
               <div key={p.purchaseId} className="rounded-2xl border border-[#0066FF]/40 bg-white p-5 space-y-3">
@@ -95,7 +95,7 @@ export function PassPage() {
                   <div>
                     <h3 className="text-base font-bold text-[#10233F]">{p.passTitle}</h3>
                     <p className="text-xs text-[#64748B] tabular-nums">
-                      Còn lại: <strong className="text-[#0066FF]">{p.remainingUses}/{p.totalUses}</strong> lượt · Hết hạn: {p.expiresAtIso.slice(0, 10)}
+                      {t('passUi.remainingLabel')} <strong className="text-[#0066FF]">{p.remainingUses}/{p.totalUses}</strong> {t('passUi.usesUnit')} · {t('passUi.expiresLabel')} {p.expiresAtIso.slice(0, 10)}
                     </p>
                   </div>
                   <span
@@ -114,7 +114,7 @@ export function PassPage() {
                     className="inline-flex items-center gap-1.5 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] disabled:bg-[#CBD5E1] text-white px-4 py-2 text-xs font-semibold"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
-                    Sử dụng 1 lượt (Demo)
+                    {t('passUi.redeemOneBtn')}
                   </button>
                   {lastKeyByPurchase[p.purchaseId] && (
                     <button
@@ -123,7 +123,7 @@ export function PassPage() {
                       className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] hover:border-[#F59E0B] text-[#475569] px-3 py-2 text-xs font-semibold"
                     >
                       <AlertCircle className="h-3.5 w-3.5 text-[#F59E0B]" />
-                      Thử đổi trùng mã (Test)
+                      {t('passUi.testDupBtn')}
                     </button>
                   )}
                 </div>
@@ -142,7 +142,7 @@ export function PassPage() {
               <div className="flex items-start justify-between gap-2">
                 <h3 className="text-lg font-bold text-[#10233F]">{pass.title[locale]}</h3>
                 <span className="text-[11px] font-semibold text-[#0F766E] bg-[#CCFBF1] px-2 py-0.5 rounded-md tabular-nums shrink-0">
-                  {pass.totalUses} lượt · {pass.validityDays} ngày
+                  {t('passUi.validityBadge', { uses: pass.totalUses, days: pass.validityDays })}
                 </span>
               </div>
               <p className="text-xs text-[#64748B]">{pass.subtitle[locale]}</p>
@@ -159,14 +159,14 @@ export function PassPage() {
                 <div>
                   <div className="text-xs text-[#94A3B8] line-through tabular-nums">{fmt(pass.retailValueVnd)}</div>
                   <div className="text-lg font-bold text-[#10233F] tabular-nums">{fmt(pass.priceVnd)}</div>
-                  <div className="text-[11px] font-medium text-[#16A34A] tabular-nums">Tiết kiệm {fmt(saving)} (Demo)</div>
+                  <div className="text-[11px] font-medium text-[#16A34A] tabular-nums">{t('passUi.savingsLabel', { amount: fmt(saving) })}</div>
                 </div>
                 <button
                   type="button"
                   onClick={() => handleBuyDemo(pass.id)}
                   className="rounded-xl bg-[#10233F] hover:bg-[#0066FF] text-white px-4 py-2.5 text-xs font-semibold transition-colors whitespace-nowrap"
                 >
-                  Kích hoạt Demo
+                  {t('passUi.activateBtn')}
                 </button>
               </div>
             </article>

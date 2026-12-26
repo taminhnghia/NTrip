@@ -22,24 +22,24 @@ export interface ReadinessMatrixItem {
 export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
   {
     gate: 'Gate 01',
-    area: 'Software Freeze Candidate (V7.0.4)',
+    area: 'Software Completion Candidate (V7.1.0)',
     status: 'PASS',
-    evidence: 'V7.0.4 finalizes 99 explicit .js ESM relative imports across 31 api/ & server/ files for Vercel Node ESM compatibility, localizes NearMeV2, Home quick-services, LocalHub, and UniversalSearch across vi/en/zh/ja, and leaves verified Smart Map 3.0 untouched.',
+    evidence: 'V7.1.0 builds on verified V7.0.4 (c8e57c8), completes targeted 4-locale UI coverage across LocalServices, Today, Pass, and Planner, adds 10-industry + 4-locale Playwright E2E spec, and passes 35 unit/integration suites while keeping Smart Map 3.0 untouched.',
     blockerForCommercial: false,
   },
   {
     gate: 'Gate 02',
     area: 'Production Build & Vercel SPA Deploy',
     status: 'PASS',
-    evidence: 'V7.0.3 (ff42bd9) verified live on Vercel (build-meta.json matches 7.0.3, sw.js serves ntrip-static-v703, 20/20 SPA routes HTTP 200 with security headers). V7.0.4 ready to push.',
+    evidence: 'V7.0.4 (c8e57c8) verified live on Vercel (build-meta.json matches 7.0.4, sw.js serves ntrip-static-v704, environment PUBLIC_DEMO). V7.1.0 awaits GitHub push & Preview deploy.',
     blockerForCommercial: false,
   },
   {
     gate: 'Gate 02',
     area: 'Vercel Serverless API Runtime (/api/*)',
-    status: 'NOT TESTED',
-    evidence: 'V7.0.3 returned HTTP 500 FUNCTION_INVOCATION_FAILED (sin1::ts6xp-1798272475194-aa1dc40150fd). Root cause fixed in V7.0.4 (99 extensionless ESM imports updated to .js under "type": "module"); awaits live Vercel deploy probe of /api/v5/health.',
-    blockerForCommercial: true,
+    status: 'PASS',
+    evidence: 'Verified live on Vercel V7.0.4 (c8e57c8): GET /api/v5/health HTTP 200, GET /api/v6/control-center HTTP 200, /api/v6/jobs/run 401, /api/v5/payments/payos/webhook 503, /api/v5/admin/reconcile POST 405, /api/v5/admin/refunds/transition 401, /api/v5/account/export 401, /api/v5/orders/checkout 400, /api/v5/auth/session 401.',
+    blockerForCommercial: false,
   },
   {
     gate: 'Gate 03',
@@ -115,7 +115,7 @@ export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
     gate: 'Gate 13',
     area: 'Automated Unit & Integration Suites',
     status: 'PASS',
-    evidence: 'All 34 unit/integration suites pass with exit code 0 (incl. V6.3.0–V7.0.4 freeze suites), plus 4-locale i18n parity and check:data master data quality checks.',
+    evidence: 'All 35 unit/integration suites pass with exit code 0 (incl. V6.3.0–V7.1.0 suites), plus 4-locale i18n parity and check:data master data quality checks.',
     blockerForCommercial: false,
   },
   {

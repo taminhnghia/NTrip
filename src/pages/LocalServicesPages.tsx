@@ -149,10 +149,10 @@ export function VenuesListPage({ kind }: { kind: LocalVenueKind }) {
                   : `/restaurants/${v.slug}/menu`;
             const subActionLabel =
               v.kind === 'coffee'
-                ? (locale === 'vi' ? `Xem menu (${DEMO_CAFE_MENU.length} món)` : `View menu (${DEMO_CAFE_MENU.length})`)
+                ? t('localServicesUi.viewMenuCount', { count: DEMO_CAFE_MENU.length })
                 : v.kind === 'wellness'
-                  ? (locale === 'vi' ? `Xem liệu trình (${DEMO_SPA_TREATMENTS.length} dịch vụ)` : `Treatments (${DEMO_SPA_TREATMENTS.length})`)
-                  : (locale === 'vi' ? 'Đặt bàn & Thực đơn' : 'Table & Menu');
+                  ? t('localServicesUi.viewTreatmentsCount', { count: DEMO_SPA_TREATMENTS.length })
+                  : t('localServicesUi.tableAndMenu');
             return (
               <div key={v.id} className="flex flex-col gap-2">
                 <ServiceCard
@@ -366,15 +366,13 @@ export function VenueDetailPage({ backTo }: { backTo: string }) {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="inline-flex items-center gap-1.5 text-sm font-bold text-[#B45309]">
                   <Coffee className="h-4 w-4" />
-                  {locale === 'vi'
-                    ? `Menu đồ uống (${DEMO_CAFE_MENU.length} món)`
-                    : `Coffee Menu (${DEMO_CAFE_MENU.length} drinks)`}
+                  {t('localServicesUi.coffeeMenuHeading', { count: DEMO_CAFE_MENU.length })}
                 </div>
                 <Link
                   to={lp(`/coffee/${venue.slug}/menu`)}
                   className="inline-flex items-center rounded-lg bg-[#0066FF] hover:bg-[#0052CC] px-3 py-1.5 text-xs font-semibold text-white transition-colors"
                 >
-                  {locale === 'vi' ? 'Mở menu đầy đủ & đặt món' : 'Full digital menu & order'}
+                  {t('localServicesUi.openFullMenuBtn')}
                 </Link>
               </div>
 
@@ -407,7 +405,7 @@ export function VenueDetailPage({ backTo }: { backTo: string }) {
 
               <div className="pt-2 border-t border-[#F1F5F9] space-y-2">
                 <div className="text-[11px] font-semibold text-[#64748B]">
-                  {locale === 'vi' ? 'Tùy chỉnh nhanh giá ly mẫu (không phụ thu pickup):' : 'Quick cup customizer (0% pickup markup):'}
+                  {t('localServicesUi.quickCupLabel')}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                   <select
@@ -427,7 +425,7 @@ export function VenueDetailPage({ backTo }: { backTo: string }) {
                     {(coffeeItem.sizes ?? []).map((s) => <option key={s.id} value={s.id}>{s.label[locale]} (+{fmt(s.priceDeltaVnd)})</option>)}
                   </select>
                   <select value={coffeeMilkId} onChange={(e) => setCoffeeMilkId(e.target.value)} className="h-9 rounded-lg border border-[#E2E8F0] px-2 bg-white">
-                    <option value="">No extra milk</option>
+                    <option value="">{t('localServicesUi.noExtraMilk')}</option>
                     {(coffeeItem.milkOptions ?? []).map((mk) => <option key={mk.id} value={mk.id}>{mk.label[locale]} (+{fmt(mk.priceDeltaVnd)})</option>)}
                   </select>
                 </div>
@@ -463,15 +461,13 @@ export function VenueDetailPage({ backTo }: { backTo: string }) {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="inline-flex items-center gap-1.5 text-sm font-bold text-[#0F766E]">
                   <Sparkles className="h-4 w-4" />
-                  {locale === 'vi'
-                    ? `Dịch vụ & liệu trình Spa (${DEMO_SPA_TREATMENTS.length} dịch vụ)`
-                    : `Spa Treatments & Services (${DEMO_SPA_TREATMENTS.length})`}
+                  {t('localServicesUi.spaHeading', { count: DEMO_SPA_TREATMENTS.length })}
                 </div>
                 <Link
                   to={lp(`/wellness/${venue.slug}/treatments`)}
                   className="inline-flex items-center rounded-lg bg-[#0066FF] hover:bg-[#0052CC] px-3 py-1.5 text-xs font-semibold text-white transition-colors"
                 >
-                  {locale === 'vi' ? 'Đặt lịch & chọn KTV' : 'Full spa scheduler'}
+                  {t('localServicesUi.openSpaSchedulerBtn')}
                 </Link>
               </div>
 
@@ -499,9 +495,7 @@ export function VenueDetailPage({ backTo }: { backTo: string }) {
 
               <div className="pt-2 border-t border-[#F1F5F9] space-y-2">
                 <div className="text-[11px] font-semibold text-[#64748B]">
-                  {locale === 'vi'
-                    ? 'Kiểm tra lịch trống KTV + Phòng + Thiết bị:'
-                    : 'Staff + Room + Equipment Availability Guard:'}
+                  {t('localServicesUi.spaGuardLabel')}
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
                   <select value={spaTreatmentId} onChange={(e) => setSpaTreatmentId(e.target.value)} className="h-9 rounded-lg border border-[#E2E8F0] px-2 bg-white">
@@ -1018,9 +1012,9 @@ export function PartnerDetailPage() {
         <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
           <span className="text-[#B45309]">{t('mkt.demoSupplierNotice')}</span>
           <span className="text-[#CBD5E1]" aria-hidden="true">·</span>
-          <span className="text-[#0F766E]">Đối tác liên kết</span>
+          <span className="text-[#0F766E]">{t('localServicesUi.affiliatedPartner')}</span>
           <span className="text-[#CBD5E1]" aria-hidden="true">·</span>
-          <span className="text-[#0066FF]">Mở cho mọi khách (không cần đặt phòng)</span>
+          <span className="text-[#0066FF]">{t('localServicesUi.openForAllGuests')}</span>
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold text-[#172B4D]">{partner.name}</h1>
         <p className="text-sm text-[#64748B] max-w-2xl">{partner.description[locale]}</p>
@@ -1028,7 +1022,7 @@ export function PartnerDetailPage() {
           {partner.rating.toFixed(1)} ({partner.reviewCount}) · {partner.responseTimeLabel[locale]} · {partner.policies[locale]}
         </div>
         <p className="text-[11px] text-[#64748B]">
-          Dữ liệu đối tác chỉ hiển thị ở chế độ trải nghiệm (Public Demo). Cổng quản trị đối tác NTrip Pro hoạt động độc lập và chưa kết nối backend thương mại.
+          {t('localServicesUi.partnerDemoDisclaimer')}
         </p>
         {moduleGroups.length > 0 && (
           <div className="flex flex-wrap gap-2 pt-3">
