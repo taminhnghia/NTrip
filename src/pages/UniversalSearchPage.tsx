@@ -34,15 +34,15 @@ const TABS: Array<{ id: UniversalSearchCategory; labelKey: string }> = [
   { id: 'video', labelKey: 'searchUi.tabVideo' },
 ];
 
-const SUGGESTED_KEYWORDS = [
-  'Đà Lạt',
-  'cà phê',
-  'spa',
-  'thuê xe',
-  'workshop',
-  'Phú Quốc',
-  'TP.HCM',
-  'combo',
+const SUGGESTED_KEYWORDS: Array<{ kind: 'dest'; slug: string } | { kind: 'key'; key: string } | { kind: 'raw'; value: string }> = [
+  { kind: 'dest', slug: 'da-lat' },
+  { kind: 'key', key: 'searchV2Ui.kwCoffee' },
+  { kind: 'raw', value: 'spa' },
+  { kind: 'key', key: 'searchV2Ui.kwRental' },
+  { kind: 'raw', value: 'workshop' },
+  { kind: 'dest', slug: 'phu-quoc' },
+  { kind: 'dest', slug: 'ho-chi-minh-city' },
+  { kind: 'raw', value: 'combo' },
 ];
 
 export function UniversalSearchPage() {
@@ -133,9 +133,9 @@ export function UniversalSearchPage() {
   return (
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-8 space-y-6">
       <div className="space-y-2">
-        <h1 className="text-2xl sm:text-3xl font-bold text-[#10233F]">Tìm kiếm toàn bộ dịch vụ</h1>
+        <h1 className="text-2xl sm:text-3xl font-bold text-[#10233F]">{t('searchV2Ui.title')}</h1>
         <p className="text-sm text-[#64748B]">
-          Lưu trú, di chuyển, ăn uống, cà phê, spa, workshop, tour, vé và combo trên cùng một trang — liên kết giữ nguyên bộ lọc khi chia sẻ.
+          {t('searchV2Ui.subtitle')}
         </p>
       </div>
 
@@ -185,20 +185,28 @@ export function UniversalSearchPage() {
 
         <div className="flex flex-wrap items-center gap-2 text-xs">
           <span className="text-[#64748B] font-medium">{t('searchUi.suggestedLabel')}</span>
-          {SUGGESTED_KEYWORDS.map((kw) => (
-            <button
-              key={kw}
-              type="button"
-              onClick={() => {
-                setDraftQuery(kw);
-                addSearchHistory(kw);
-                updateParams({ q: kw });
-              }}
-              className="rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] px-2.5 py-1 font-medium text-[#334155]"
-            >
-              {kw}
-            </button>
-          ))}
+          {SUGGESTED_KEYWORDS.map((entry) => {
+            const kw =
+              entry.kind === 'dest'
+                ? (DESTINATIONS.find((d) => d.slug === entry.slug)?.name[locale] ?? entry.slug)
+                : entry.kind === 'key'
+                  ? t(entry.key)
+                  : entry.value;
+            return (
+              <button
+                key={`${entry.kind}-${kw}`}
+                type="button"
+                onClick={() => {
+                  setDraftQuery(kw);
+                  addSearchHistory(kw);
+                  updateParams({ q: kw });
+                }}
+                className="rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] px-2.5 py-1 font-medium text-[#334155]"
+              >
+                {kw}
+              </button>
+            );
+          })}
           {searchHistory.slice(0, 4).map((kw) => (
             <button
               key={`hist-${kw}`}
@@ -242,9 +250,9 @@ export function UniversalSearchPage() {
       {result.items.length === 0 ? (
         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-12 text-center space-y-3">
           <Compass className="h-8 w-8 text-[#0066FF] mx-auto" />
-          <h2 className="text-lg font-bold text-[#10233F]">Chưa tìm thấy kết quả phù hợp</h2>
+          <h2 className="text-lg font-bold text-[#10233F]">{t('searchV2Ui.emptyTitle')}</h2>
           <p className="text-sm text-[#64748B]">
-            Thử nới lỏng từ khóa, bỏ lọc điểm đến hoặc chuyển sang mục Tất cả dịch vụ.
+            {t('searchV2Ui.emptyDesc')}
           </p>
           <button
             type="button"
@@ -252,7 +260,7 @@ export function UniversalSearchPage() {
             className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#0066FF] px-5 text-sm font-semibold text-white"
           >
             <RotateCcw className="h-4 w-4" />
-            Xóa bộ lọc
+            {t('searchV2Ui.clearBtn')}
           </button>
         </div>
       ) : (
@@ -299,10 +307,10 @@ export function UniversalSearchPage() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base font-bold text-[#10233F]">
-              Ecosystem Catalog (Demo) — {ecoResults.total.toLocaleString()} / {ecoSummary.catalogListings.toLocaleString()} listings
+              {t('searchV2Ui.ecoTitle', { count: ecoResults.total.toLocaleString(), total: ecoSummary.catalogListings.toLocaleString() })}
             </h2>
             <p className="text-xs text-[#64748B]">
-              Canonical index: {ecoSummary.destinations} destinations + {ecoSummary.catalogListings.toLocaleString()} catalog listings = {ecoSummary.totalRecords.toLocaleString()} total illustrative demo records.
+              {t('searchV2Ui.ecoDesc', { dests: ecoSummary.destinations, listings: ecoSummary.catalogListings.toLocaleString(), records: ecoSummary.totalRecords.toLocaleString() })}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -312,15 +320,15 @@ export function UniversalSearchPage() {
                 setEcoStateFilter(e.target.value as ListingEligibilityState | '');
                 setEcoPage(1);
               }}
-              aria-label="Filter listing state"
+              aria-label={t('searchV2Ui.filterStateAria')}
               className="h-9 rounded-xl border border-[#E2E8F0] bg-white px-2.5 text-xs"
             >
-              <option value="">All listing states</option>
-              <option value="TRANSACTION_READY">Ready (Demo)</option>
-              <option value="DISCOVERY_ONLY">Discovery only</option>
-              <option value="PROFILE_INCOMPLETE">Incomplete profile</option>
-              <option value="TEMPORARILY_UNAVAILABLE">Temporarily unavailable</option>
-              <option value="SUSPENDED">Suspended</option>
+              <option value="">{t('searchV2Ui.stateAll')}</option>
+              <option value="TRANSACTION_READY">{t('searchV2Ui.stateReady')}</option>
+              <option value="DISCOVERY_ONLY">{t('searchV2Ui.stateDiscovery')}</option>
+              <option value="PROFILE_INCOMPLETE">{t('searchV2Ui.stateIncomplete')}</option>
+              <option value="TEMPORARILY_UNAVAILABLE">{t('searchV2Ui.stateUnavailable')}</option>
+              <option value="SUSPENDED">{t('searchV2Ui.stateSuspended')}</option>
             </select>
             <button
               type="button"
@@ -328,7 +336,7 @@ export function UniversalSearchPage() {
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] px-3 py-2 text-xs font-semibold text-[#10233F] hover:border-[#0066FF]"
             >
               <MapIcon className="h-3.5 w-3.5 text-[#0066FF]" />
-              {showEcoMap ? 'Hide Map' : 'Map View'}
+              {showEcoMap ? t('searchV2Ui.hideMap') : t('searchV2Ui.showMap')}
             </button>
           </div>
         </div>
@@ -345,7 +353,7 @@ export function UniversalSearchPage() {
                 category: it.industry,
               }))}
               heightClassName="h-[360px]"
-              ariaLabel="Canonical ecosystem catalog map"
+              ariaLabel={t('searchV2Ui.ecoMapAria')}
             />
           </div>
         )}
@@ -375,7 +383,7 @@ export function UniversalSearchPage() {
 
         <div className="flex items-center justify-between text-xs pt-2 border-t border-[#F1F5F9]">
           <span className="text-[#64748B] tabular-nums">
-            Page {ecoResults.page} / {ecoResults.totalPages}
+            {t('searchV2Ui.pageLabel', { page: ecoResults.page, total: ecoResults.totalPages })}
           </span>
           <div className="flex gap-2">
             <button
@@ -384,7 +392,7 @@ export function UniversalSearchPage() {
               onClick={() => setEcoPage((p) => Math.max(1, p - 1))}
               className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] disabled:opacity-40 font-semibold"
             >
-              Previous
+              {t('searchV2Ui.prevBtn')}
             </button>
             <button
               type="button"
@@ -392,7 +400,7 @@ export function UniversalSearchPage() {
               onClick={() => setEcoPage((p) => Math.min(ecoResults.totalPages, p + 1))}
               className="px-3 py-1.5 rounded-lg border border-[#E2E8F0] disabled:opacity-40 font-semibold"
             >
-              Next
+              {t('searchV2Ui.nextBtn')}
             </button>
           </div>
         </div>

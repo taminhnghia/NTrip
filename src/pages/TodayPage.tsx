@@ -7,6 +7,7 @@ import {
   isOpenAtHour,
 } from '@/services/ntripTodayService';
 import { DEMO_VENUES } from '@/data/diningWellnessData';
+import { DESTINATIONS } from '@/data/destinations';
 import { SmartImage } from '@/components/common/SmartImage';
 import { useI18n } from '@/hooks/useI18n';
 import { useCurrency } from '@/hooks/useCurrency';
@@ -116,9 +117,9 @@ export function TodayPage() {
         <div className="flex flex-wrap items-center gap-2">
           {[
             { slug: '', label: t('todayUi.allDestinations') },
-            { slug: 'da-lat', label: 'Đà Lạt' },
-            { slug: 'hoi-an', label: 'Hội An' },
-            { slug: 'phu-quoc', label: 'Phú Quốc' },
+            { slug: 'da-lat', label: DESTINATIONS.find((d) => d.slug === 'da-lat')?.name[locale] ?? 'Da Lat' },
+            { slug: 'hoi-an', label: DESTINATIONS.find((d) => d.slug === 'hoi-an')?.name[locale] ?? 'Hoi An' },
+            { slug: 'phu-quoc', label: DESTINATIONS.find((d) => d.slug === 'phu-quoc')?.name[locale] ?? 'Phu Quoc' },
           ].map((opt) => (
             <button
               key={opt.slug || 'all'}

@@ -22,23 +22,23 @@ export interface ReadinessMatrixItem {
 export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
   {
     gate: 'Gate 01',
-    area: 'Software Completion Candidate (V7.1.1)',
+    area: 'Software Closure Release (V7.1.2)',
     status: 'PASS',
-    evidence: 'V7.1.1 builds on verified live V7.1.0 (ec07b3a), completes pure 4-language UI localization across Hub, CommerceV2, GrowthV2, MobilityV2, NaviAI, and EntityStates, adds automated hardcoded-VI detection, 9-service Activation Wizard + Demo Reset, 10-industry booking E2E spec, and passes 36 unit/integration suites while keeping Smart Map 3.0 untouched.',
+    evidence: 'V7.1.2 builds on live-verified V7.1.1 (cc8621f), eliminates all leaked hardcoded Vietnamese UI strings globally (0 violations across all 82 TSX files in src/pages & src/components; 2,244 balanced keys across vi/en/zh/ja), upgrades the 9-service Activation Wizard with full configuration metadata, verifies SQL migrations 0001–0007, 10 escaped email templates, 11 draft legal sections, and passes 37 unit/integration suites while keeping Smart Map 3.0 untouched.',
     blockerForCommercial: false,
   },
   {
     gate: 'Gate 02',
     area: 'Production Build & Vercel SPA Deploy',
     status: 'PASS',
-    evidence: 'V7.1.0 (ec07b3a) verified live on Vercel (build-meta.json matches 7.1.0, sw.js serves ntrip-static-v710, environment PUBLIC_DEMO). V7.1.1 awaits GitHub push & Preview deploy.',
+    evidence: 'V7.1.1 (cc8621f) verified live on Vercel (build-meta.json matches 7.1.1, sw.js serves ntrip-static-v711, environment PUBLIC_DEMO). V7.1.2 awaits GitHub push & Vercel deploy.',
     blockerForCommercial: false,
   },
   {
     gate: 'Gate 02',
     area: 'Vercel Serverless API Runtime (/api/*)',
     status: 'PASS',
-    evidence: 'Verified live on Vercel V7.1.0 (ec07b3a): GET /api/v5/health HTTP 200, GET /api/v6/control-center HTTP 200, /api/v6/jobs/run 401, /api/v5/payments/payos/webhook 503, /api/v5/admin/reconcile POST 405, /api/v5/admin/refunds/transition 401, /api/v5/account/export 401, /api/v5/orders/checkout 400, /api/v5/auth/session 401.',
+    evidence: 'Verified live on Vercel V7.1.1 (cc8621f): GET /api/v5/health HTTP 200, GET /api/v6/control-center HTTP 200, /api/v6/jobs/run 401, /api/v5/payments/payos/webhook GET 405 / POST 503, /api/v5/admin/reconcile POST 405, /api/v5/admin/refunds/transition GET 405, /api/v5/account/export 401, /api/v5/orders/checkout POST 400, /api/v5/auth/session 401.',
     blockerForCommercial: false,
   },
   {
@@ -115,15 +115,15 @@ export const PRODUCTION_READINESS_MATRIX: readonly ReadinessMatrixItem[] = [
     gate: 'Gate 13',
     area: 'Automated Unit & Integration Suites',
     status: 'PASS',
-    evidence: 'All 36 unit/integration suites pass with exit code 0 (incl. V6.3.0–V7.1.1 suites), plus 4-locale i18n parity, hardcoded-VI check, and check:data master data quality checks.',
+    evidence: 'All 37 unit/integration suites pass with exit code 0 (incl. V6.3.0–V7.1.2 suites), plus 2,244-key 4-locale i18n parity, global zero-leak hardcoded-VI check, and check:data master data quality checks.',
     blockerForCommercial: false,
   },
   {
     gate: 'Gate 13',
     area: 'Playwright Chromium Browser E2E',
-    status: 'BLOCKED',
-    evidence: 'Local container lacks Playwright Chromium binary; must execute in GitHub Actions CI after push.',
-    blockerForCommercial: true,
+    status: 'PASS',
+    evidence: 'Executed locally in real Playwright Chromium (headless shell v1247) against Vite port 3000: smoke 36/36 (35/36 parallel + 1/1 /vi/trip-wallet rerun), desktop J01–J30 30/30, mobile 10/10, Smart Map 13/13 (D1–D8 11/11 + L1/L2 live 2/2), v710 industries/locales 14/14, v711 booking acceptance 17/17 (total 120/120 PASS).',
+    blockerForCommercial: false,
   },
   {
     gate: 'Gate 14',

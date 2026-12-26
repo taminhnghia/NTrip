@@ -388,10 +388,10 @@ export function NearMeV2Page() {
 }
 
 export function VenuesDirectoryPage() {
-  const { locale, lp } = useI18n();
+  const { locale, lp, t } = useI18n();
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-6">
-      <h1 className="text-2xl sm:text-3xl font-bold text-[#172B4D]">Danh bạ địa điểm đối tác (Demo)</h1>
+      <h1 className="text-2xl sm:text-3xl font-bold text-[#172B4D]">{t('localV2Ui.venuesTitle')}</h1>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {DEMO_VENUES.map((v) => (
           <Link key={v.id} to={lp(`/venues/${v.slug}`)} className="rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden hover:border-[#0066FF]">
@@ -412,18 +412,18 @@ export function VenuesDirectoryPage() {
 
 export function VenueDetailV2Page() {
   const { slug = '' } = useParams<{ slug: string }>();
-  const { locale, lp } = useI18n();
+  const { locale, lp, t } = useI18n();
   const venue = DEMO_VENUES.find((v) => v.slug === slug);
   if (!venue) {
     return (
       <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8">
         <EntityNotFound
-          title="Không tìm thấy địa điểm này"
-          description="Địa điểm bạn tìm không tồn tại hoặc đã ngừng hiển thị trong danh bạ."
+          title={t('localV2Ui.venueNotFoundTitle')}
+          description={t('localV2Ui.venueNotFoundDesc')}
           primaryTo={lp('/venues')}
-          primaryLabel="Xem danh bạ địa điểm"
+          primaryLabel={t('localV2Ui.venueBrowseAll')}
           secondaryTo={lp('/')}
-          secondaryLabel="Về trang chủ"
+          secondaryLabel={t('common.backHome')}
         />
       </div>
     );
@@ -440,7 +440,7 @@ export function VenueDetailV2Page() {
   return (
     <div className="max-w-[1000px] mx-auto px-4 sm:px-6 py-8 space-y-6">
       <Link to={lp('/venues')} className="inline-flex items-center gap-1.5 text-sm text-[#64748B] hover:text-[#0066FF]">
-        <ArrowLeft className="h-4 w-4" /> Danh bạ địa điểm
+        <ArrowLeft className="h-4 w-4" /> {t('localV2Ui.backVenues')}
       </Link>
       <div className="rounded-2xl border border-[#E2E8F0] bg-white overflow-hidden">
         <div className="aspect-[21/9] bg-[#F1F5F9]">
@@ -454,11 +454,11 @@ export function VenueDetailV2Page() {
           </div>
           <div className="flex flex-wrap gap-3 pt-2">
             <Link to={lp(actionPath)} className="h-10 px-5 rounded-xl bg-[#0066FF] text-white text-xs font-semibold flex items-center">
-              {venue.kind === 'coffee' ? 'Mở Menu đặt món trước' : venue.kind === 'wellness' ? 'Đặt lịch Spa & chọn KTV' : 'Đặt bàn & chống trùng'}
+              {venue.kind === 'coffee' ? t('localV2Ui.venueCtaCoffee') : venue.kind === 'wellness' ? t('localV2Ui.venueCtaWellness') : t('localV2Ui.venueCtaRestaurant')}
             </Link>
             {partner && (
               <Link to={lp(`/partners/${partner.slug}`)} className="h-10 px-5 rounded-xl border border-[#E2E8F0] text-xs font-semibold flex items-center hover:border-[#0066FF]">
-                Gian hàng đối tác: {partner.name}
+                {t('localV2Ui.venuePartnerLabel', { name: partner.name })}
               </Link>
             )}
           </div>
@@ -470,19 +470,19 @@ export function VenueDetailV2Page() {
 
 export function PartnerServiceDetailV2Page() {
   const { slug = '', serviceSlug = '' } = useParams<{ slug: string; serviceSlug: string }>();
-  const { lp } = useI18n();
+  const { lp, t } = useI18n();
   const partner = DEMO_PARTNERS.find((p) => p.slug === slug);
 
   return (
     <div className="max-w-[900px] mx-auto px-4 sm:px-6 py-8 space-y-4">
       <Link to={lp(`/partners/${slug}`)} className="inline-flex items-center gap-1.5 text-sm text-[#64748B] hover:text-[#0066FF]">
-        <ArrowLeft className="h-4 w-4" /> Quay lại gian hàng đối tác
+        <ArrowLeft className="h-4 w-4" /> {t('localV2Ui.backPartner')}
       </Link>
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-2">
         <div className="text-xs font-semibold text-[#B45309]">DEMO SERVICE ENDPOINT</div>
         <h1 className="text-2xl font-bold text-[#172B4D]">{partner?.name ?? slug} — {serviceSlug}</h1>
         <p className="text-sm text-[#64748B]">
-          Dịch vụ thuộc gian hàng đa dịch vụ NTrip V2. Dữ liệu đặt lịch và thanh toán hoạt động ở chế độ mô phỏng DEMO.
+          {t('localV2Ui.partnerServiceDemoDesc')}
         </p>
       </div>
     </div>
@@ -491,18 +491,18 @@ export function PartnerServiceDetailV2Page() {
 
 export function CoffeeMenuV2Page() {
   const { slug = '' } = useParams<{ slug: string }>();
-  const { lp } = useI18n();
+  const { lp, t } = useI18n();
   const venue = DEMO_VENUES.find((v) => v.slug === slug && v.kind === 'coffee');
   if (!venue) {
     return (
       <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8">
         <EntityNotFound
-          title="Không tìm thấy quán cà phê này"
-          description="Quán cà phê bạn chọn hiện không khả dụng hoặc đường dẫn chưa chính xác."
+          title={t('localV2Ui.coffeeNotFoundTitle')}
+          description={t('localV2Ui.coffeeNotFoundDesc')}
           primaryTo={lp('/coffee')}
-          primaryLabel="Xem các quán cà phê khác"
+          primaryLabel={t('localV2Ui.coffeeBrowseAll')}
           secondaryTo={lp('/')}
-          secondaryLabel="Về trang chủ"
+          secondaryLabel={t('common.backHome')}
         />
       </div>
     );
@@ -511,7 +511,7 @@ export function CoffeeMenuV2Page() {
 }
 
 function CoffeeMenuV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number] }) {
-  const { locale, lp } = useI18n();
+  const { locale, lp, t } = useI18n();
   const { format: fmt } = useCurrency();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -543,7 +543,12 @@ function CoffeeMenuV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number] })
   const [basket, setBasket] = useState<FoodOrderLine[]>([]);
 
   const item = DEMO_CAFE_MENU.find((m) => m.id === selectedId) ?? DEMO_CAFE_MENU[0];
-  const strengthLabel = coffeeStrength === 'light' ? 'Độ đậm: Nhẹ' : coffeeStrength === 'strong' ? 'Độ đậm: Đậm' : 'Độ đậm: Vừa';
+  const strengthLabel =
+    coffeeStrength === 'light'
+      ? t('localV2Ui.coffeeStrengthLight')
+      : coffeeStrength === 'strong'
+        ? t('localV2Ui.coffeeStrengthStrong')
+        : t('localV2Ui.coffeeStrengthMedium');
   const combinedNote = note.trim();
   const previewLine = useMemo(
     () =>
@@ -588,7 +593,7 @@ function CoffeeMenuV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number] })
       paymentStatus: 'PAY_AT_VENUE',
     });
     setBasket([]);
-    showToast(`Đã tạo đơn món ${ord.reference} (Demo).`);
+    showToast(t('localV2Ui.coffeeOrderCreatedToast', { ref: ord.reference }));
     navigate(lp('/my-food-orders'));
   };
 
@@ -599,12 +604,12 @@ function CoffeeMenuV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number] })
           <ArrowLeft className="h-4 w-4" /> {venue.title[locale]}
         </Link>
         <Link to={lp('/coffee')} className="text-xs font-semibold text-[#0066FF] hover:underline">
-          Tất cả quán cà phê
+          {t('localV2Ui.allCoffees')}
         </Link>
       </div>
       <div className="space-y-1">
         <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#B45309]">
-          <Coffee className="h-4 w-4" /> DIGITAL COFFEE MENU (DEMO · {DEMO_CAFE_MENU.length} món)
+          <Coffee className="h-4 w-4" /> {t('localV2Ui.coffeeBadge', { count: DEMO_CAFE_MENU.length })}
         </div>
         <h1 className="text-2xl sm:text-3xl font-bold text-[#172B4D]">{venue.title[locale]}</h1>
       </div>
@@ -636,10 +641,10 @@ function CoffeeMenuV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number] })
 
           {/* Customizer */}
           <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-4">
-            <h2 className="text-base font-bold text-[#172B4D]">Tùy chỉnh: {item.name[locale]}</h2>
+            <h2 className="text-base font-bold text-[#172B4D]">{t('localV2Ui.coffeeCustomizeTitle', { name: item.name[locale] })}</h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
               <div>
-                <label className="block text-[#64748B] mb-1">Kích cỡ</label>
+                <label className="block text-[#64748B] mb-1">{t('localV2Ui.labelSize')}</label>
                 <select value={sizeLabel} onChange={(e) => setSizeLabel(e.target.value)} className="w-full h-9 rounded-xl border border-[#E2E8F0] px-2 bg-white">
                   {(item.sizes ?? [{ id: 'm', label: { vi: 'M', en: 'M', zh: 'M', ja: 'M' }, priceDeltaVnd: 0 }]).map((s) => (
                     <option key={s.id} value={s.label.en}>{s.label[locale]} (+{fmt(s.priceDeltaVnd)})</option>
@@ -648,39 +653,39 @@ function CoffeeMenuV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number] })
               </div>
               {item.allowTempToggle && (
                 <div>
-                  <label className="block text-[#64748B] mb-1">Nhiệt độ</label>
+                  <label className="block text-[#64748B] mb-1">{t('localV2Ui.labelTemp')}</label>
                   <select value={temperature} onChange={(e) => setTemperature(e.target.value as 'hot' | 'iced')} className="w-full h-9 rounded-xl border border-[#E2E8F0] px-2 bg-white">
-                    <option value="iced">Đá (Iced)</option>
-                    <option value="hot">Nóng (Hot)</option>
+                    <option value="iced">{t('localV2Ui.tempIced')}</option>
+                    <option value="hot">{t('localV2Ui.tempHot')}</option>
                   </select>
                 </div>
               )}
               <div>
-                <label className="block text-[#64748B] mb-1">Độ ngọt</label>
+                <label className="block text-[#64748B] mb-1">{t('localV2Ui.labelSweetness')}</label>
                 <select value={sweetness} onChange={(e) => setSweetness(e.target.value as FoodOrderLine['sweetness'])} className="w-full h-9 rounded-xl border border-[#E2E8F0] px-2 bg-white">
                   {(['0%', '30%', '50%', '70%', '100%'] as const).map((sw) => <option key={sw} value={sw}>{sw}</option>)}
                 </select>
               </div>
               <div>
-                <label className="block text-[#64748B] mb-1">Độ đậm cà phê</label>
+                <label className="block text-[#64748B] mb-1">{t('localV2Ui.labelStrength')}</label>
                 <select value={coffeeStrength} onChange={(e) => setCoffeeStrength(e.target.value as 'light' | 'medium' | 'strong')} className="w-full h-9 rounded-xl border border-[#E2E8F0] px-2 bg-white">
-                  <option value="light">Nhẹ</option>
-                  <option value="medium">Vừa</option>
-                  <option value="strong">Đậm</option>
+                  <option value="light">{t('localV2Ui.optLight')}</option>
+                  <option value="medium">{t('localV2Ui.optMedium')}</option>
+                  <option value="strong">{t('localV2Ui.optStrong')}</option>
                 </select>
               </div>
               <div>
-                <label className="block text-[#64748B] mb-1">Mức đá</label>
+                <label className="block text-[#64748B] mb-1">{t('localV2Ui.labelIce')}</label>
                 <select value={iceLevel} onChange={(e) => setIceLevel(e.target.value as FoodOrderLine['iceLevel'])} className="w-full h-9 rounded-xl border border-[#E2E8F0] px-2 bg-white">
-                  <option value="none">Không đá</option>
-                  <option value="less">Ít đá</option>
-                  <option value="normal">Bình thường</option>
-                  <option value="extra">Nhiều đá</option>
+                  <option value="none">{t('localV2Ui.iceNone')}</option>
+                  <option value="less">{t('localV2Ui.iceLess')}</option>
+                  <option value="normal">{t('localV2Ui.iceNormal')}</option>
+                  <option value="extra">{t('localV2Ui.iceExtra')}</option>
                 </select>
               </div>
               {item.milkOptions && item.milkOptions.length > 0 && (
                 <div>
-                  <label className="block text-[#64748B] mb-1">Loại sữa</label>
+                  <label className="block text-[#64748B] mb-1">{t('localV2Ui.labelMilk')}</label>
                   <select value={milkOption} onChange={(e) => setMilkOption(e.target.value)} className="w-full h-9 rounded-xl border border-[#E2E8F0] px-2 bg-white">
                     {item.milkOptions.map((mk) => (
                       <option key={mk.id} value={mk.label.en}>{mk.label[locale]} (+{fmt(mk.priceDeltaVnd)})</option>
@@ -701,7 +706,7 @@ function CoffeeMenuV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number] })
               </div>
             )}
 
-            <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ghi chú dị ứng / pha chế..." className="w-full h-9 rounded-xl border border-[#E2E8F0] px-3 text-xs" />
+            <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('localV2Ui.coffeeNotePh')} className="w-full h-9 rounded-xl border border-[#E2E8F0] px-3 text-xs" />
 
             <div className="flex items-center justify-between gap-3 pt-2">
               <div className="inline-flex items-center gap-2 border border-[#E2E8F0] rounded-xl px-2 h-10">
@@ -713,18 +718,18 @@ function CoffeeMenuV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number] })
                 type="button"
                 onClick={() => {
                   setBasket((b) => [...b, previewLine]);
-                  showToast(`Đã thêm ${previewLine.name}.`);
+                  showToast(t('localV2Ui.coffeeAddedToast', { name: previewLine.name }));
                 }}
                 className="flex-1 h-10 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white text-xs font-semibold"
               >
-                Thêm món · {fmt(previewLine.lineTotalVnd)}
+                {t('localV2Ui.coffeeAddBtn', { price: fmt(previewLine.lineTotalVnd) })}
               </button>
             </div>
           </div>
         </div>
 
         <aside className="lg:col-span-5 rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-4">
-          <h2 className="text-base font-bold text-[#172B4D]">Đơn món của bạn</h2>
+          <h2 className="text-base font-bold text-[#172B4D]">{t('localV2Ui.coffeeBasketTitle')}</h2>
           <div className="flex gap-2 text-xs">
             {(['pickup', 'dine_in', 'delivery'] as const).map((f) => (
               <button
@@ -735,21 +740,21 @@ function CoffeeMenuV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number] })
                   fulfillment === f ? 'border-[#0066FF] bg-[#EFF6FF] text-[#0066FF]' : 'border-[#E2E8F0] text-[#64748B]'
                 }`}
               >
-                {f === 'pickup' ? 'Tự lấy' : f === 'dine_in' ? 'Tại quán' : 'Giao hàng'}
+                {f === 'pickup' ? t('localV2Ui.fulfillPickup') : f === 'dine_in' ? t('localV2Ui.fulfillDineIn') : t('localV2Ui.fulfillDelivery')}
               </button>
             ))}
           </div>
           <input type="time" value={pickupTime} onChange={(e) => setPickupTime(e.target.value)} className="w-full h-9 rounded-xl border border-[#E2E8F0] px-3 text-xs tabular-nums" />
 
           {basket.length === 0 ? (
-            <p className="text-xs text-[#64748B] py-4 text-center">Chưa có món nào trong đơn.</p>
+            <p className="text-xs text-[#64748B] py-4 text-center">{t('localV2Ui.coffeeEmptyBasket')}</p>
           ) : (
             <ul className="space-y-2 border-y border-[#F1F5F9] py-3">
               {basket.map((line, i) => (
                 <li key={i} className="text-xs flex justify-between gap-2">
                   <div>
                     <div className="font-semibold text-[#172B4D]">{line.quantity}× {line.name} ({line.sizeLabel})</div>
-                    <div className="text-[#64748B]">Ngọt {line.sweetness} · Đá {line.iceLevel} {line.milkOption ? `· ${line.milkOption}` : ''}</div>
+                    <div className="text-[#64748B]">{t('localV2Ui.coffeeLineMeta', { sweet: line.sweetness ?? '', ice: line.iceLevel ?? '' })} {line.milkOption ? `· ${line.milkOption}` : ''}</div>
                   </div>
                   <div className="font-bold tabular-nums">{fmt(line.lineTotalVnd)}</div>
                 </li>
@@ -758,10 +763,10 @@ function CoffeeMenuV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number] })
           )}
 
           <div className="space-y-1 text-xs">
-            <div className="flex justify-between"><span>Tạm tính</span><span className="tabular-nums">{fmt(subtotal)}</span></div>
-            {deliveryFee > 0 && <div className="flex justify-between"><span>Phí giao Demo</span><span className="tabular-nums">{fmt(deliveryFee)}</span></div>}
+            <div className="flex justify-between"><span>{t('localV2Ui.labelSubtotal')}</span><span className="tabular-nums">{fmt(subtotal)}</span></div>
+            {deliveryFee > 0 && <div className="flex justify-between"><span>{t('localV2Ui.labelDemoDeliveryFee')}</span><span className="tabular-nums">{fmt(deliveryFee)}</span></div>}
             <div className="flex justify-between text-base font-bold text-[#10233F] pt-2 border-t border-[#E2E8F0]">
-              <span>Tổng đơn</span><span className="tabular-nums">{fmt(total)}</span>
+              <span>{t('localV2Ui.labelOrderTotal')}</span><span className="tabular-nums">{fmt(total)}</span>
             </div>
           </div>
 
@@ -771,7 +776,7 @@ function CoffeeMenuV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number] })
             onClick={submitOrder}
             className="w-full h-11 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] disabled:opacity-40 text-white text-sm font-semibold"
           >
-            Xác nhận đặt món trước (Demo)
+            {t('localV2Ui.coffeeSubmitBtn')}
           </button>
         </aside>
       </div>
@@ -788,18 +793,18 @@ function CoffeeMenuV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number] })
 
 export function RestaurantMenuReservationPage() {
   const { slug = '' } = useParams<{ slug: string }>();
-  const { lp } = useI18n();
+  const { lp, t } = useI18n();
   const venue = DEMO_VENUES.find((v) => v.slug === slug && v.kind === 'restaurant');
   if (!venue) {
     return (
       <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8">
         <EntityNotFound
-          title="Không tìm thấy nhà hàng này"
-          description="Nhà hàng bạn chọn không tồn tại trong danh sách hoặc đường dẫn không hợp lệ."
+          title={t('localV2Ui.restNotFoundTitle')}
+          description={t('localV2Ui.restNotFoundDesc')}
           primaryTo={lp('/restaurants')}
-          primaryLabel="Xem nhà hàng khác"
+          primaryLabel={t('localV2Ui.restBrowseAll')}
           secondaryTo={lp('/')}
-          secondaryLabel="Về trang chủ"
+          secondaryLabel={t('common.backHome')}
         />
       </div>
     );
@@ -808,7 +813,7 @@ export function RestaurantMenuReservationPage() {
 }
 
 function RestaurantMenuReservationContent({ venue }: { venue: (typeof DEMO_VENUES)[number] }) {
-  const { locale, lp } = useI18n();
+  const { locale, lp, t } = useI18n();
   const navigate = useNavigate();
   const showToast = useNTripStore((s) => s.showToast);
   const reservations = useNTripV2Store((s) => s.tableReservations);
@@ -837,7 +842,7 @@ function RestaurantMenuReservationContent({ venue }: { venue: (typeof DEMO_VENUE
 
   const handleBook = () => {
     if (!tableMatch.available || !tableMatch.table) {
-      showToast('Không còn bàn phù hợp trong khung giờ này.');
+      showToast(t('localV2Ui.restNoTableToast'));
       return;
     }
     const rec = createTableReservation({
@@ -850,26 +855,26 @@ function RestaurantMenuReservationContent({ venue }: { venue: (typeof DEMO_VENUE
       startTime,
       durationMinutes: 90,
       partySize,
-      customerName: 'Khách Demo',
+      customerName: t('localV2Ui.restGuestDemo'),
       customerPhone: '0900000000',
       notes: note.trim(),
       status: 'CONFIRMED',
     });
-    showToast(`Đã giữ bàn ${tableMatch.table.label} (${rec.reference}).`);
+    showToast(t('localV2Ui.restBookedToast', { table: tableMatch.table.label, ref: rec.reference }));
     navigate(lp('/my-reservations'));
   };
 
   return (
     <div className="max-w-[920px] mx-auto px-4 sm:px-6 py-8 space-y-6">
       <Link to={lp('/restaurants')} className="inline-flex items-center gap-1.5 text-sm text-[#64748B] hover:text-[#0066FF]">
-        <ArrowLeft className="h-4 w-4" /> Nhà hàng
+        <ArrowLeft className="h-4 w-4" /> {t('localV2Ui.restBackLabel')}
       </Link>
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-5">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F766E]">
             <Utensils className="h-4 w-4" /> TABLE COLLISION CHECK (DEMO)
           </div>
-          <h1 className="text-2xl font-bold text-[#172B4D]">Đặt bàn tại {venue.title[locale]}</h1>
+          <h1 className="text-2xl font-bold text-[#172B4D]">{t('localV2Ui.restTitle', { name: venue.title[locale] })}</h1>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm tabular-nums" />
@@ -877,15 +882,15 @@ function RestaurantMenuReservationContent({ venue }: { venue: (typeof DEMO_VENUE
           <input type="number" min={1} max={10} value={partySize} onChange={(e) => setPartySize(Math.max(1, Number(e.target.value) || 1))} className="h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm tabular-nums" />
         </div>
         <div className="flex gap-2 text-xs">
-          <button type="button" onClick={() => setPreferredIndoor(true)} className={`px-3 py-2 rounded-xl border font-semibold ${preferredIndoor ? 'border-[#0066FF] bg-[#EFF6FF] text-[#0066FF]' : 'border-[#E2E8F0]'}`}>Trong nhà</button>
-          <button type="button" onClick={() => setPreferredIndoor(false)} className={`px-3 py-2 rounded-xl border font-semibold ${!preferredIndoor ? 'border-[#0066FF] bg-[#EFF6FF] text-[#0066FF]' : 'border-[#E2E8F0]'}`}>Ngoài trời / Sân vườn</button>
+          <button type="button" onClick={() => setPreferredIndoor(true)} className={`px-3 py-2 rounded-xl border font-semibold ${preferredIndoor ? 'border-[#0066FF] bg-[#EFF6FF] text-[#0066FF]' : 'border-[#E2E8F0]'}`}>{t('localV2Ui.restIndoor')}</button>
+          <button type="button" onClick={() => setPreferredIndoor(false)} className={`px-3 py-2 rounded-xl border font-semibold ${!preferredIndoor ? 'border-[#0066FF] bg-[#EFF6FF] text-[#0066FF]' : 'border-[#E2E8F0]'}`}>{t('localV2Ui.restOutdoor')}</button>
         </div>
-        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Yêu cầu ăn kiêng / sinh nhật..." className="w-full h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm" />
+        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('localV2Ui.restNotePh')} className="w-full h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm" />
 
         <div className={`rounded-xl p-4 text-xs font-medium ${tableMatch.available ? 'bg-[#ECFDF5] text-[#0F766E]' : 'bg-[#FEF2F2] text-[#DC2626]'}`}>
           {tableMatch.available && tableMatch.table
-            ? `Bàn khả dụng: ${tableMatch.table.label} · ${tableMatch.table.area} (tối đa ${tableMatch.table.seatingCapacity} khách)`
-            : `Không khả dụng: ${tableMatch.reason === 'table_collision' ? 'Trùng lịch đặt bàn khung giờ này' : 'Không đủ sức chứa bàn đơn'}.`}
+            ? t('localV2Ui.restAvailText', { table: tableMatch.table.label, area: tableMatch.table.area, cap: tableMatch.table.seatingCapacity })
+            : t('localV2Ui.restUnavailText', { reason: tableMatch.reason === 'table_collision' ? t('localV2Ui.restReasonCollision') : t('localV2Ui.restReasonCapacity') })}
         </div>
 
         <button
@@ -894,7 +899,7 @@ function RestaurantMenuReservationContent({ venue }: { venue: (typeof DEMO_VENUE
           onClick={handleBook}
           className="h-11 px-6 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] disabled:opacity-40 text-white text-sm font-semibold"
         >
-          Xác nhận giữ bàn (Demo)
+          {t('localV2Ui.restSubmitBtn')}
         </button>
       </div>
     </div>
@@ -903,18 +908,18 @@ function RestaurantMenuReservationContent({ venue }: { venue: (typeof DEMO_VENUE
 
 export function SpaTreatmentsV2Page() {
   const { slug = '' } = useParams<{ slug: string }>();
-  const { lp } = useI18n();
+  const { lp, t } = useI18n();
   const venue = DEMO_VENUES.find((v) => v.slug === slug && v.kind === 'wellness');
   if (!venue) {
     return (
       <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8">
         <EntityNotFound
-          title="Không tìm thấy cơ sở Spa & Wellness này"
-          description="Dịch vụ bạn đang xem không tồn tại hoặc đã thay đổi đường dẫn."
+          title={t('localV2Ui.spaNotFoundTitle')}
+          description={t('localV2Ui.spaNotFoundDesc')}
           primaryTo={lp('/wellness')}
-          primaryLabel="Xem Spa & Wellness khác"
+          primaryLabel={t('localV2Ui.spaBrowseAll')}
           secondaryTo={lp('/')}
-          secondaryLabel="Về trang chủ"
+          secondaryLabel={t('common.backHome')}
         />
       </div>
     );
@@ -923,7 +928,7 @@ export function SpaTreatmentsV2Page() {
 }
 
 function SpaTreatmentsV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number] }) {
-  const { locale, lp } = useI18n();
+  const { locale, lp, t } = useI18n();
   const { format: fmt } = useCurrency();
   const navigate = useNavigate();
   const showToast = useNTripStore((s) => s.showToast);
@@ -954,7 +959,7 @@ function SpaTreatmentsV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number]
 
   const handleBook = () => {
     if (!avail.available) {
-      showToast(`Trùng lịch: ${avail.reason}.`);
+      showToast(t('localV2Ui.spaConflictToast', { reason: avail.reason ?? '' }));
       return;
     }
     const rec = createSpaAppointment({
@@ -972,11 +977,11 @@ function SpaTreatmentsV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number]
       totalBlockMinutes: avail.totalBlockMinutes,
       priceVnd: treatment.basePriceVnd,
       status: 'CONFIRMED',
-      customerName: 'Khách Demo',
+      customerName: t('localV2Ui.restGuestDemo'),
       customerPhone: '0900000000',
       notes: '',
     });
-    showToast(`Đã đặt lịch Spa ${rec.reference} (Demo).`);
+    showToast(t('localV2Ui.spaBookedToast', { ref: rec.reference }));
     navigate(lp('/my-appointments'));
   };
 
@@ -987,16 +992,16 @@ function SpaTreatmentsV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number]
           <ArrowLeft className="h-4 w-4" /> {venue.title[locale]}
         </Link>
         <Link to={lp('/wellness')} className="text-xs font-semibold text-[#0066FF] hover:underline">
-          Tất cả Spa & Wellness
+          {t('localV2Ui.allWellness')}
         </Link>
       </div>
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-5">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#0F766E]">
-            <Sparkles className="h-4 w-4" /> DỊCH VỤ & LIỆU TRÌNH SPA (DEMO · {DEMO_SPA_TREATMENTS.length} dịch vụ)
+            <Sparkles className="h-4 w-4" /> {t('localV2Ui.spaBadge', { count: DEMO_SPA_TREATMENTS.length })}
           </div>
           <h1 className="text-2xl font-bold text-[#172B4D]">{venue.title[locale]}</h1>
-          <p className="text-xs text-[#64748B]">Tự động khóa thời gian chuẩn bị + trị liệu + dọn phòng để chống trùng cả KTV và phòng.</p>
+          <p className="text-xs text-[#64748B]">{t('localV2Ui.spaDesc')}</p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -1010,7 +1015,7 @@ function SpaTreatmentsV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number]
               <div className="text-sm font-bold text-[#172B4D]">{tr.name[locale]}</div>
               <p className="text-[11px] text-[#64748B] mt-1 line-clamp-2">{tr.description[locale]}</p>
               <div className="text-[11px] text-[#0F766E] font-medium mt-1.5">
-                {tr.durationMinutes}p + {tr.prepMinutes}p chuẩn bị + {tr.cleanupMinutes}p dọn
+                {t('localV2Ui.spaDurationMeta', { dur: tr.durationMinutes, prep: tr.prepMinutes, clean: tr.cleanupMinutes })}
               </div>
               <div className="text-sm font-bold text-[#10233F] tabular-nums mt-2">{fmt(tr.basePriceVnd)}</div>
             </button>
@@ -1022,9 +1027,9 @@ function SpaTreatmentsV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number]
             {DEMO_SPA_STAFF.map((s) => <option key={s.staffId} value={s.staffId}>{s.name} (★ {s.rating})</option>)}
           </select>
           <select value={roomId} onChange={(e) => setRoomId(e.target.value)} className="h-10 rounded-xl border border-[#E2E8F0] px-3 bg-white">
-            <option value="room-zen-1">Phòng Zen 1</option>
-            <option value="room-zen-2">Phòng Zen 2</option>
-            <option value="room-wash-1">Phòng Gội Thảo Mộc</option>
+            <option value="room-zen-1">{t('localV2Ui.spaRoomZen1')}</option>
+            <option value="room-zen-2">{t('localV2Ui.spaRoomZen2')}</option>
+            <option value="room-wash-1">{t('localV2Ui.spaRoomWash1')}</option>
           </select>
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="h-10 rounded-xl border border-[#E2E8F0] px-3 tabular-nums" />
           <input type="time" value={startTime} onChange={(e) => setStartTime(e.target.value)} className="h-10 rounded-xl border border-[#E2E8F0] px-3 tabular-nums" />
@@ -1032,8 +1037,8 @@ function SpaTreatmentsV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number]
 
         <div className={`rounded-xl p-4 text-xs font-medium ${avail.available ? 'bg-[#ECFDF5] text-[#0F766E]' : 'bg-[#FEF2F2] text-[#DC2626]'}`}>
           {avail.available
-            ? `Khả dụng! Liệu trình kết thúc ${avail.endTime} (tổng khóa phòng/KTV ${avail.totalBlockMinutes} phút).`
-            : `Xung đột lịch: ${avail.reason === 'staff_collision' ? 'Chuyên viên bận khung giờ này' : 'Phòng trị liệu đang được sử dụng/dọn dẹp'}.`}
+            ? t('localV2Ui.spaAvailText', { end: avail.endTime, mins: avail.totalBlockMinutes })
+            : t('localV2Ui.spaConflictText', { reason: avail.reason === 'staff_collision' ? t('localV2Ui.spaConflictStaff') : t('localV2Ui.spaConflictRoom') })}
         </div>
 
         <button
@@ -1042,7 +1047,7 @@ function SpaTreatmentsV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number]
           onClick={handleBook}
           className="h-11 px-6 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] disabled:opacity-40 text-white text-sm font-semibold"
         >
-          Đặt lịch Spa (Demo) · {fmt(treatment.basePriceVnd)}
+          {t('localV2Ui.spaSubmitBtn', { price: fmt(treatment.basePriceVnd) })}
         </button>
       </div>
 
@@ -1057,7 +1062,7 @@ function SpaTreatmentsV2Content({ venue }: { venue: (typeof DEMO_VENUES)[number]
 }
 
 export function WorkshopsListPage() {
-  const { locale, lp } = useI18n();
+  const { locale, lp, t } = useI18n();
   const { format: fmt } = useCurrency();
   const [params] = useSearchParams();
   const [dest, setDest] = useState(params.get('dest') || '');
@@ -1071,15 +1076,15 @@ export function WorkshopsListPage() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
         <div className="space-y-1">
           <div className="text-xs font-semibold text-[#0F766E] uppercase">DEMO WORKSHOPS</div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-[#172B4D]">Workshop & Trải nghiệm thủ công</h1>
+          <h1 className="text-2xl sm:text-3xl font-bold text-[#172B4D]">{t('localV2Ui.wsTitle')}</h1>
         </div>
         <select
           value={dest}
           onChange={(e) => setDest(e.target.value)}
-          aria-label="Filter destination"
+          aria-label={t('localV2Ui.wsFilterDestAria')}
           className="h-10 rounded-xl border border-[#E2E8F0] bg-white px-3 text-sm"
         >
-          <option value="">Tất cả điểm đến</option>
+          <option value="">{t('localV2Ui.allDestinations')}</option>
           {DESTINATIONS.map((d) => (
             <option key={d.slug} value={d.slug}>{d.name[locale]}</option>
           ))}
@@ -1095,7 +1100,7 @@ export function WorkshopsListPage() {
               <div className="text-[11px] font-semibold text-[#0066FF] uppercase">{w.category} · {w.destinationSlug}</div>
               <h2 className="text-sm font-bold text-[#172B4D]">{w.title[locale]}</h2>
               <p className="text-xs text-[#64748B] line-clamp-2">{w.subtitle[locale]}</p>
-              <div className="text-sm font-bold text-[#10233F] tabular-nums pt-1">{fmt(w.pricePerPersonVnd)}/người</div>
+              <div className="text-sm font-bold text-[#10233F] tabular-nums pt-1">{fmt(w.pricePerPersonVnd)}{t('localV2Ui.perPerson')}</div>
             </div>
           </Link>
         ))}
@@ -1106,7 +1111,7 @@ export function WorkshopsListPage() {
 
 export function WorkshopDetailPage() {
   const { slug = '' } = useParams<{ slug: string }>();
-  const { locale, lp } = useI18n();
+  const { locale, lp, t } = useI18n();
   const { format: fmt } = useCurrency();
   const navigate = useNavigate();
   const showToast = useNTripStore((s) => s.showToast);
@@ -1119,7 +1124,7 @@ export function WorkshopDetailPage() {
   const [participants, setParticipants] = useState(2);
 
   if (!ws) {
-    return <div className="max-w-3xl mx-auto px-4 py-16 text-center text-sm text-[#64748B]">Không tìm thấy workshop.</div>;
+    return <div className="max-w-3xl mx-auto px-4 py-16 text-center text-sm text-[#64748B]">{t('localV2Ui.wsNotFound')}</div>;
   }
 
   const check = checkWorkshopSession({ workshop: ws, date, startTime, participants, enrollments });
@@ -1127,7 +1132,7 @@ export function WorkshopDetailPage() {
   const handleEnroll = () => {
     const isWaitlist = !check.available && check.canWaitlist;
     if (!check.available && !check.canWaitlist) {
-      showToast('Suất học đã hết chỗ.');
+      showToast(t('localV2Ui.wsFullToast'));
       return;
     }
     const rec = createWorkshopEnrollment({
@@ -1139,9 +1144,9 @@ export function WorkshopDetailPage() {
       participants,
       totalPriceVnd: ws.pricePerPersonVnd * participants,
       status: isWaitlist ? 'WAITLISTED' : 'CONFIRMED',
-      customerName: 'Khách Demo',
+      customerName: t('localV2Ui.restGuestDemo'),
     });
-    showToast(isWaitlist ? `Đã vào danh sách chờ ${rec.reference}.` : `Đã đăng ký workshop ${rec.reference}.`);
+    showToast(isWaitlist ? t('localV2Ui.wsWaitlistToast', { ref: rec.reference }) : t('localV2Ui.wsEnrolledToast', { ref: rec.reference }));
     navigate(lp('/my-activities'));
   };
 
@@ -1159,14 +1164,14 @@ export function WorkshopDetailPage() {
           <p className="text-sm text-[#64748B]">{ws.subtitle[locale]}</p>
           <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4 text-xs space-y-1 text-[#64748B]">
             <div>Host: <strong className="text-[#172B4D]">{ws.hostName}</strong></div>
-            <div>Điểm hẹn: <strong className="text-[#172B4D]">{ws.meetingPoint[locale]}</strong></div>
-            <div>Độ tuổi: <strong className="text-[#172B4D]">{ws.ageRestriction}</strong> · Tối đa {ws.maxParticipants} người/suất</div>
-            <div>Bao gồm: <strong className="text-[#172B4D]">{ws.materialsIncluded.map((m) => m[locale]).join(', ')}</strong></div>
+            <div>{t('localV2Ui.wsMeetingPoint')} <strong className="text-[#172B4D]">{ws.meetingPoint[locale]}</strong></div>
+            <div>{t('localV2Ui.wsAgeCap', { age: ws.ageRestriction, max: ws.maxParticipants })}</div>
+            <div>{t('localV2Ui.wsMaterials')} <strong className="text-[#172B4D]">{ws.materialsIncluded.map((m) => m[locale]).join(', ')}</strong></div>
           </div>
         </div>
 
         <aside className="lg:col-span-5 rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-4 h-fit">
-          <div className="text-xl font-bold text-[#10233F] tabular-nums">{fmt(ws.pricePerPersonVnd)} <span className="text-xs font-normal text-[#64748B]">/ người</span></div>
+          <div className="text-xl font-bold text-[#10233F] tabular-nums">{fmt(ws.pricePerPersonVnd)} <span className="text-xs font-normal text-[#64748B]">{t('localV2Ui.perPerson')}</span></div>
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm tabular-nums" />
           <div className="flex flex-wrap gap-2">
             {ws.defaultTimes.map((tm) => (
@@ -1177,13 +1182,13 @@ export function WorkshopDetailPage() {
           </div>
           <input type="number" min={1} max={ws.maxParticipants} value={participants} onChange={(e) => setParticipants(Math.max(1, Number(e.target.value) || 1))} className="w-full h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm tabular-nums" />
           <div className="text-xs text-[#64748B]">
-            Còn trống: <strong className="text-[#172B4D] tabular-nums">{check.remainingSeats}/{ws.maxParticipants} chỗ</strong>
+            <strong className="text-[#172B4D] tabular-nums">{t('localV2Ui.wsRemainingSeats', { rem: check.remainingSeats, max: ws.maxParticipants })}</strong>
           </div>
           <div className="flex justify-between font-bold text-[#10233F] pt-2 border-t border-[#E2E8F0]">
-            <span>Tổng</span><span className="tabular-nums">{fmt(ws.pricePerPersonVnd * participants)}</span>
+            <span>{t('localV2Ui.labelTotal')}</span><span className="tabular-nums">{fmt(ws.pricePerPersonVnd * participants)}</span>
           </div>
           <button type="button" onClick={handleEnroll} className="w-full h-11 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white text-sm font-semibold">
-            {check.available ? 'Đăng ký suất học (Demo)' : check.canWaitlist ? 'Tham gia danh sách chờ (Waitlist)' : 'Hết chỗ'}
+            {check.available ? t('localV2Ui.wsEnrollBtn') : check.canWaitlist ? t('localV2Ui.wsWaitlistBtn') : t('localV2Ui.wsSoldOutBtn')}
           </button>
         </aside>
       </div>
@@ -1199,13 +1204,13 @@ export function WorkshopDetailPage() {
 }
 
 export function LocalCategorySimplePage({ kind }: { kind: 'activities' | 'coworking' | 'luggage' | 'laundry' | 'events' }) {
-  const { lp } = useI18n();
+  const { lp, t } = useI18n();
   const copy = {
-    activities: { title: 'Hoạt động địa phương & dã ngoại (Demo)', desc: 'Khám phá tour nửa ngày, trekking nhẹ và workshop sáng tạo.', link: '/workshops', cta: 'Xem Workshops' },
-    coworking: { title: 'Coworking & Cafe làm việc (Demo)', desc: 'Không gian Wi-Fi tốc độ cao, ổ cắm từng bàn, hỗ trợ gói ngày.', link: '/coffee/mist-roasters-da-lat-demo/menu', cta: 'Đặt nước & chỗ ngồi' },
-    luggage: { title: 'Gửi hành lý ngắn hạn (Demo)', desc: 'Gửi vali sau giờ trả phòng, tính theo khung giờ (mô phỏng).', link: '/local', cta: 'Về Local Hub' },
-    laundry: { title: 'Giặt ủi du lịch giao tận nơi (Demo)', desc: 'Dịch vụ giặt sấy nhanh 24h cho khách lưu trú (mô phỏng).', link: '/local', cta: 'Về Local Hub' },
-    events: { title: 'Sự kiện & Phiên chợ địa phương (Demo)', desc: 'Lịch biểu diễn acoustic, triển lãm và ẩm thực cuối tuần.', link: '/workshops', cta: 'Khám phá trải nghiệm' },
+    activities: { title: t('localV2Ui.catActivitiesTitle'), desc: t('localV2Ui.catActivitiesDesc'), link: '/workshops', cta: t('localV2Ui.catActivitiesCta') },
+    coworking: { title: t('localV2Ui.catCoworkingTitle'), desc: t('localV2Ui.catCoworkingDesc'), link: '/coffee/mist-roasters-da-lat-demo/menu', cta: t('localV2Ui.catCoworkingCta') },
+    luggage: { title: t('localV2Ui.catLuggageTitle'), desc: t('localV2Ui.catLuggageDesc'), link: '/local', cta: t('localV2Ui.catLocalBackCta') },
+    laundry: { title: t('localV2Ui.catLaundryTitle'), desc: t('localV2Ui.catLaundryDesc'), link: '/local', cta: t('localV2Ui.catLocalBackCta') },
+    events: { title: t('localV2Ui.catEventsTitle'), desc: t('localV2Ui.catEventsDesc'), link: '/workshops', cta: t('localV2Ui.catEventsCta') },
   }[kind];
 
   return (
@@ -1225,15 +1230,16 @@ export function LocalCategorySimplePage({ kind }: { kind: 'activities' | 'cowork
 }
 
 export function MyAppointmentsPage() {
+  const { t } = useI18n();
   const { format: fmt } = useCurrency();
   const appts = useNTripV2Store((s) => s.spaAppointments);
   const cancelSpaAppointment = useNTripV2Store((s) => s.cancelSpaAppointment);
 
   return (
     <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8 space-y-6">
-      <h1 className="text-2xl font-bold text-[#172B4D]">Lịch hẹn Spa của tôi (Demo)</h1>
+      <h1 className="text-2xl font-bold text-[#172B4D]">{t('localV2Ui.myApptsTitle')}</h1>
       {appts.length === 0 ? (
-        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center text-sm text-[#64748B]">Chưa có lịch hẹn Spa nào.</div>
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center text-sm text-[#64748B]">{t('localV2Ui.myApptsEmpty')}</div>
       ) : (
         <div className="space-y-3">
           {appts.map((a) => (
@@ -1247,7 +1253,7 @@ export function MyAppointmentsPage() {
                 <div className="text-sm font-bold tabular-nums">{fmt(a.priceVnd)}</div>
                 {a.status !== 'CANCELLED' && (
                   <button type="button" onClick={() => cancelSpaAppointment(a.id)} className="text-xs font-semibold text-[#DC2626] hover:underline">
-                    Hủy lịch
+                    {t('localV2Ui.cancelApptBtn')}
                   </button>
                 )}
               </div>
@@ -1260,26 +1266,27 @@ export function MyAppointmentsPage() {
 }
 
 export function MyTableReservationsPage() {
+  const { t } = useI18n();
   const reservations = useNTripV2Store((s) => s.tableReservations);
   const cancelTableReservation = useNTripV2Store((s) => s.cancelTableReservation);
 
   return (
     <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8 space-y-6">
-      <h1 className="text-2xl font-bold text-[#172B4D]">Lịch đặt bàn của tôi (Demo)</h1>
+      <h1 className="text-2xl font-bold text-[#172B4D]">{t('localV2Ui.myResTitle')}</h1>
       {reservations.length === 0 ? (
-        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center text-sm text-[#64748B]">Chưa có đặt bàn nào.</div>
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center text-sm text-[#64748B]">{t('localV2Ui.myResEmpty')}</div>
       ) : (
         <div className="space-y-3">
           {reservations.map((r) => (
             <div key={r.id} className="rounded-2xl border border-[#E2E8F0] bg-white p-5 flex items-center justify-between gap-3">
               <div>
                 <div className="text-xs font-semibold text-[#0066FF] tabular-nums">{r.reference} · {r.status}</div>
-                <div className="text-base font-bold text-[#172B4D]">{r.venueName} — Bàn {r.tableLabel}</div>
-                <div className="text-xs text-[#64748B]">{r.date} {r.startTime} · {r.partySize} khách</div>
+                <div className="text-base font-bold text-[#172B4D]">{r.venueName} — {t('localV2Ui.tableLabel', { table: r.tableLabel })}</div>
+                <div className="text-xs text-[#64748B]">{r.date} {r.startTime} · {t('localV2Ui.guestsCount', { count: r.partySize })}</div>
               </div>
               {r.status !== 'CANCELLED' && (
                 <button type="button" onClick={() => cancelTableReservation(r.id)} className="text-xs font-semibold text-[#DC2626] hover:underline">
-                  Hủy bàn
+                  {t('localV2Ui.cancelTableBtn')}
                 </button>
               )}
             </div>
@@ -1291,22 +1298,28 @@ export function MyTableReservationsPage() {
 }
 
 export function MyFoodOrdersPage() {
-  const { lp } = useI18n();
+  const { lp, t } = useI18n();
   const { format: fmt } = useCurrency();
   const showToast = useNTripStore((s) => s.showToast);
   const orders = useNTripV2Store((s) => s.foodOrders);
 
   const strengthText = (s?: 'light' | 'medium' | 'strong') =>
-    s === 'light' ? 'nhẹ' : s === 'strong' ? 'đậm' : s === 'medium' ? 'vừa' : '';
+    s === 'light'
+      ? t('localV2Ui.strengthWordLight')
+      : s === 'strong'
+        ? t('localV2Ui.strengthWordStrong')
+        : s === 'medium'
+          ? t('localV2Ui.strengthWordMedium')
+          : '';
 
   return (
     <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8 space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl font-bold text-[#172B4D]">Đơn đồ uống & ẩm thực (Demo)</h1>
-        <p className="text-xs text-[#64748B]">Chọn &ldquo;Đặt lại món&rdquo; sẽ mở lại thực đơn với tùy chọn đã lưu để bạn xác nhận lại giá và số lượng trước khi đặt.</p>
+        <h1 className="text-2xl font-bold text-[#172B4D]">{t('localV2Ui.myFoodTitle')}</h1>
+        <p className="text-xs text-[#64748B]">{t('localV2Ui.myFoodSub')}</p>
       </div>
       {orders.length === 0 ? (
-        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center text-sm text-[#64748B]">Chưa có đơn đặt món nào.</div>
+        <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center text-sm text-[#64748B]">{t('localV2Ui.myFoodEmpty')}</div>
       ) : (
         <div className="space-y-3">
           {orders.map((o) => {
@@ -1330,20 +1343,20 @@ export function MyFoodOrdersPage() {
                 <div className="text-xs text-[#64748B] space-y-1">
                   {o.lines.map((l, idx) => (
                     <div key={`${o.id}-${idx}`}>
-                      {l.quantity}× <strong className="text-[#172B4D]">{l.name}</strong> ({l.sizeLabel}, ngọt {l.sweetness}
-                      {l.strength ? `, độ đậm ${strengthText(l.strength)}` : ''}
+                      {l.quantity}× <strong className="text-[#172B4D]">{l.name}</strong> ({l.sizeLabel}, {t('localV2Ui.myFoodLineMeta', { sweet: l.sweetness ?? '' })}
+                      {l.strength ? `, ${t('localV2Ui.myFoodStrengthMeta', { strength: strengthText(l.strength) })}` : ''}
                       {l.branchName ? ` · ${l.branchName}` : ''})
                     </div>
                   ))}
                 </div>
                 <div className="pt-2 border-t border-[#F1F5F9] flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-[11px] text-[#64748B]">Ngày dự kiến: {o.scheduledDate} {o.scheduledTime}</span>
+                  <span className="text-[11px] text-[#64748B]">{t('localV2Ui.myFoodScheduled', { date: o.scheduledDate, time: o.scheduledTime })}</span>
                   <Link
                     to={lp(repeatHref)}
-                    onClick={() => showToast(`Đã tải tùy chọn từ ${o.reference} — vui lòng kiểm tra lại trước khi đặt.`)}
+                    onClick={() => showToast(t('localV2Ui.myFoodReorderToast', { ref: o.reference }))}
                     className="inline-flex items-center justify-center min-h-[34px] rounded-xl border border-[#0066FF] px-3 text-xs font-semibold text-[#0066FF] hover:bg-[#EFF6FF]"
                   >
-                    Đặt lại món
+                    {t('localV2Ui.myFoodReorderBtn')}
                   </Link>
                 </div>
               </div>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
+import { useI18n } from '@/hooks/useI18n';
 
 interface MobileBookingSheetProps {
   open: boolean;
@@ -13,6 +14,7 @@ const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function MobileBookingSheet({ open, title, subtitle, onClose, children }: MobileBookingSheetProps) {
+  const { t } = useI18n();
   const sheetRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
@@ -85,7 +87,7 @@ export function MobileBookingSheet({ open, title, subtitle, onClose, children }:
           <button
             type="button"
             onClick={onClose}
-            aria-label="Đóng"
+            aria-label={t('common.close')}
             className="h-11 w-11 min-h-[44px] min-w-[44px] rounded-xl bg-[#F1F5F9] hover:bg-[#E2E8F0] flex items-center justify-center text-[#475569] shrink-0 transition-colors"
           >
             <X className="h-4 w-4" />

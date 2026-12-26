@@ -1,10 +1,10 @@
-# NTrip V7.1.1 — Master External Service Setup Package (One-Time Configuration)
+# NTrip V7.1.2 — Master External Service Setup Package (One-Time Configuration)
 
-This single consolidated guide covers every external service used by NTrip using **exact environment variable names extracted from current source code** (`src/`, `api/`, `server/`, `.env.example`). Verified live baseline on Vercel: **V7.1.0** (`ec07b3a`, `build-meta.json`: `"version":"7.1.0"`, `sw.js`: `ntrip-static-v710`).
+This single consolidated guide covers every external service used by NTrip using **exact environment variable names extracted from current source code** (`src/`, `api/`, `server/`, `.env.example`). Verified live baseline on Vercel: **V7.1.1** (`cc8621f`, `build-meta.json`: `"version":"7.1.1"`, `sw.js`: `ntrip-static-v711`).
 
 > **Zero secrets are included here.** Never paste server secrets into variables prefixed with `VITE_`. Configure all `SERVER` variables only in Vercel Project Settings (or your host secret manager) separated across Preview, Staging, and Production.
 >
-> **Live Serverless API Verification (V7.1.0 `ec07b3a`):** All explicit `.js` ESM relative imports across `api/` & `server/` modules are verified live on Vercel: `GET /api/v5/health` → **HTTP 200**, `GET /api/v6/control-center` → **HTTP 200**, and security-closed responses (`400`/`401`/`405`/`503`) across protected/disabled routes. See `docs/NTRIP_V711_RUNTIME_EVIDENCE.md`.
+> **Live Serverless API Verification (V7.1.1 `cc8621f`):** All explicit `.js` ESM relative imports across `api/` & `server/` modules are verified live on Vercel: `GET /api/v5/health` → **HTTP 200**, `GET /api/v6/control-center` → **HTTP 200**, and security-closed responses (`400`/`401`/`405`/`503`) across protected/disabled routes. See `docs/NTRIP_V712_RUNTIME_EVIDENCE.md`.
 
 ---
 
@@ -14,7 +14,7 @@ Status taxonomy: `NOT_CONFIGURED` | `CONFIGURED_UNVERIFIED` | `VERIFIED` | `FAIL
 
 | # | Service | Classification | Current Status | Free Tier / Plan Note | Official Dashboard |
 | --- | --- | --- | --- | --- | --- |
-| 1 | **Vercel** | Required (Hosting & API) | `VERIFIED` (V7.1.0 `ec07b3a` SPA & `/api/*` HTTP 200 live; V7.1.1 awaits push) | Hobby free for non-commercial demo; Pro required for commercial SLA / frequent Cron | https://vercel.com/dashboard |
+| 1 | **Vercel** | Required (Hosting & API) | `VERIFIED` (V7.1.1 `cc8621f` SPA & `/api/*` HTTP 200 live; V7.1.2 awaits push) | Hobby free for non-commercial demo; Pro required for commercial SLA / frequent Cron | https://vercel.com/dashboard |
 | 2 | **Supabase PostgreSQL** | Required (Staging/Prod) | `NOT_CONFIGURED` | Free tier: 500 MB DB, pauses after inactivity, no PITR; Pro needed for Prod backups | https://supabase.com/dashboard |
 | 3 | **Supabase Auth** | Required (Staging/Prod) | `NOT_CONFIGURED` | Free tier: 50k MAU (shared with Supabase project) | https://supabase.com/dashboard |
 | 4 | **Supabase Storage** | Optional (uploads) | `NOT_CONFIGURED` | Free tier: 1 GB storage, limited egress | https://supabase.com/dashboard |

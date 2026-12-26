@@ -24,6 +24,10 @@ interface ServiceGuide {
   officialUrl: string;
   envGroups: string[];
   envNames: string[];
+  requiredValues: string;
+  whereToObtain: string;
+  whereToConfigure: string;
+  envSeparation: string;
   integrationKey?: string;
   steps: string[];
   recoveryHint: string;
@@ -38,6 +42,10 @@ const SERVICE_GUIDES: readonly ServiceGuide[] = [
     officialUrl: 'https://vercel.com/dashboard',
     envGroups: ['Core'],
     envNames: ['VITE_APP_MODE', 'VITE_DATA_MODE', 'VITE_SITE_URL', 'NTRIP_ENV', 'APP_URL', 'ALLOW_DEMO_DATA'],
+    requiredValues: 'PUBLIC_DEMO / demo / true for Preview; PRODUCTION / live / false for Production; canonical https:// URLs.',
+    whereToObtain: 'Vercel Project Overview & Domains tab after linking GitHub repo taminhnghia/NTrip.',
+    whereToConfigure: 'Vercel Dashboard → Project → Settings → Environment Variables.',
+    envSeparation: 'Scope Preview variables to Preview/STAGING and Production variables strictly to Production (no shared prod URLs).',
     steps: [
       'Connect GitHub repository taminhnghia/NTrip to Vercel project.',
       'Set Build Command to `npm run build` and Output Directory to `dist`.',
@@ -53,6 +61,10 @@ const SERVICE_GUIDES: readonly ServiceGuide[] = [
     officialUrl: 'https://supabase.com/dashboard',
     envGroups: ['Supabase'],
     envNames: ['ENABLE_REAL_DATABASE', 'SUPABASE_URL', 'SUPABASE_SERVICE_ROLE_KEY', 'VITE_SUPABASE_URL'],
+    requiredValues: 'Project HTTPS URL, service_role secret key, and boolean ENABLE_REAL_DATABASE (keep false until migrations pass).',
+    whereToObtain: 'Supabase Dashboard → dedicated NTrip project → Settings → API (Project URL & service_role key).',
+    whereToConfigure: 'Vercel Project Settings → Environment Variables (Server-only for SUPABASE_SERVICE_ROLE_KEY).',
+    envSeparation: 'Use separate NTrip Staging and NTrip Production Supabase projects — never share with NTrip Pro or Preview demo.',
     integrationKey: 'database',
     steps: [
       'Create a dedicated NTrip Supabase project (never share with NTrip Pro).',
@@ -69,6 +81,10 @@ const SERVICE_GUIDES: readonly ServiceGuide[] = [
     officialUrl: 'https://supabase.com/dashboard',
     envGroups: ['Supabase'],
     envNames: ['ENABLE_REAL_AUTH', 'SUPABASE_ANON_KEY', 'VITE_SUPABASE_ANON_KEY', 'VOUCHER_SIGNING_SECRET'],
+    requiredValues: 'Publishable anon key, boolean ENABLE_REAL_AUTH, and 64-hex-char VOUCHER_SIGNING_SECRET.',
+    whereToObtain: 'Supabase Dashboard → Settings → API (anon public key) + local `openssl rand -hex 32` for signing secret.',
+    whereToConfigure: 'Vercel Environment Variables + Supabase Dashboard → Authentication → URL Configuration.',
+    envSeparation: 'Register separate Preview/Staging and Production callback URLs (`/auth/callback`) and distinct signing secrets per env.',
     integrationKey: 'auth',
     steps: [
       'Enable Email/Magic Link auth and configure allowed Site URL + Redirect URLs.',
@@ -85,6 +101,10 @@ const SERVICE_GUIDES: readonly ServiceGuide[] = [
     officialUrl: 'https://my.payos.vn',
     envGroups: ['PayOS'],
     envNames: ['ENABLE_REAL_PAYMENTS', 'PAYOS_CLIENT_ID', 'PAYOS_API_KEY', 'PAYOS_CHECKSUM_KEY', 'PAYOS_API_ENDPOINT'],
+    requiredValues: 'Client ID, API Key, HMAC-SHA256 Checksum Key, endpoint URL, and ENABLE_REAL_PAYMENTS=false until sandbox passes.',
+    whereToObtain: 'PayOS Merchant Dashboard (my.payos.vn) → Payment Channels → API Keys & Webhook settings.',
+    whereToConfigure: 'Vercel Server-only Environment Variables (NEVER VITE_ prefixed) + PayOS webhook URL registration.',
+    envSeparation: 'Use Sandbox channel credentials on Preview/Staging and Live merchant credentials only on approved Production.',
     integrationKey: 'payments',
     steps: [
       'Create a PayOS merchant channel and keep ENABLE_REAL_PAYMENTS=false during initial smoke test.',
@@ -101,6 +121,10 @@ const SERVICE_GUIDES: readonly ServiceGuide[] = [
     officialUrl: 'https://resend.com/domains',
     envGroups: ['Email'],
     envNames: ['ENABLE_REAL_EMAIL', 'RESEND_API_KEY', 'EMAIL_FROM', 'EMAIL_API_KEY', 'EMAIL_WEBHOOK_URL'],
+    requiredValues: 'Verified sender address (EMAIL_FROM), Resend API Key, and ENABLE_REAL_EMAIL=false until DNS verifies.',
+    whereToObtain: 'Resend Dashboard → Domains (SPF/DKIM/DMARC records) & API Keys (Sending access).',
+    whereToConfigure: 'Vercel Server-only Environment Variables + domain registrar DNS records.',
+    envSeparation: 'Disable real customer sending in PUBLIC_DEMO; use sandbox/test inbox in Staging and verified domain in Production.',
     integrationKey: 'email',
     steps: [
       'Add sending domain (e.g. ntrip.vn) in Resend and add SPF + DKIM DNS records.',
@@ -117,6 +141,10 @@ const SERVICE_GUIDES: readonly ServiceGuide[] = [
     officialUrl: 'https://sentry.io',
     envGroups: ['Monitoring'],
     envNames: ['SENTRY_DSN'],
+    requiredValues: 'Sentry Server DSN URI (leave empty to keep monitoring safely disabled).',
+    whereToObtain: 'Sentry Dashboard → Projects → NTrip → Settings → Client Keys (DSN).',
+    whereToConfigure: 'Vercel Server-only Environment Variables (zero PII scrubbing active in code).',
+    envSeparation: 'Use separate Sentry projects or environment tags for Preview/Staging vs Production alerts.',
     integrationKey: 'monitoring',
     steps: [
       'Create a Node/Serverless Sentry project for NTrip.',
@@ -132,6 +160,10 @@ const SERVICE_GUIDES: readonly ServiceGuide[] = [
     officialUrl: 'https://vercel.com/docs/cron-jobs',
     envGroups: ['Jobs'],
     envNames: ['CRON_SECRET'],
+    requiredValues: 'High-entropy Bearer token (minimum 32 random bytes, hex encoded).',
+    whereToObtain: 'Generate locally with `openssl rand -hex 32` (never reuse secrets across apps).',
+    whereToConfigure: 'Vercel Server Environment Variables + scheduler Authorization header (`Bearer <CRON_SECRET>`).',
+    envSeparation: 'Generate distinct CRON_SECRET values for Preview/Staging and Production schedulers.',
     steps: [
       'Generate CRON_SECRET (`openssl rand -hex 32`) and save in Vercel Production/Preview.',
       'Configure authenticated GET/POST schedule targeting `/api/v6/jobs/run` with Bearer CRON_SECRET.',
@@ -146,6 +178,10 @@ const SERVICE_GUIDES: readonly ServiceGuide[] = [
     officialUrl: 'https://vercel.com/dashboard',
     envGroups: ['Security'],
     envNames: ['ALLOWED_ORIGINS', 'VITE_ENABLE_INDEXING', 'API_RATE_LIMIT_PER_MINUTE'],
+    requiredValues: 'Exact comma-separated https:// origins (no wildcard *), indexing flag, and numeric rate limit (default 60).',
+    whereToObtain: 'Domain registrar / Cloudflare / Vercel Domains after DNS CNAME/A propagation.',
+    whereToConfigure: 'DNS provider (A/CNAME records) + Vercel Domains & Environment Variables.',
+    envSeparation: 'Keep VITE_ENABLE_INDEXING=false on Preview/Staging; enable true only on canonical Production HTTPS domain.',
     steps: [
       'Attach canonical custom domain (e.g. ntrip.vn) in Vercel Domains and enforce HTTPS redirect.',
       'Add exact https:// origins to ALLOWED_ORIGINS (comma-separated, no wildcard *).',
@@ -160,6 +196,10 @@ const SERVICE_GUIDES: readonly ServiceGuide[] = [
     officialUrl: 'https://aistudio.google.com/apikey',
     envGroups: ['Optional'],
     envNames: ['GEMINI_API_KEY'],
+    requiredValues: 'Optional Google AI Studio API key (leave blank to run deterministic local planner).',
+    whereToObtain: 'Google AI Studio → API Keys (restrict quota and billing alerts before production use).',
+    whereToConfigure: 'Vercel Server-only Environment Variables (NEVER VITE_ prefixed).',
+    envSeparation: 'Optional in Staging and Production only; keep unset in PUBLIC_DEMO to prevent unexpected API cost.',
     steps: [
       'Optional only — NAVI AI itinerary planner works deterministically without any key.',
       'To enable live AI server proxy later, store GEMINI_API_KEY in Vercel Server env only.',
@@ -294,7 +334,7 @@ export function ServiceActivationWizard({
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[#F1F5F9] pb-4">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase text-[#0066FF]">
-            <ShieldCheck className="h-4 w-4" /> One-Time Service Activation Wizard (V7.1.1)
+            <ShieldCheck className="h-4 w-4" /> One-Time Service Activation Wizard (V7.1.2)
           </div>
           <h2 className="text-base font-bold text-[#10233F]">
             Guided External Service Configuration Center (Zero Secrets Displayed)
@@ -387,8 +427,15 @@ export function ServiceActivationWizard({
                   })}
                 </div>
                 {secretCount > 0 && (
-                  <p className="text-[10px] text-amber-700">* Server-only secret — never prefix with VITE_.</p>
+                  <p className="text-[10px] text-amber-700">* Server-only secret — never prefix with VITE_ or store in browser localStorage.</p>
                 )}
+
+                <dl className="grid grid-cols-1 gap-1.5 rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-2.5 text-[11px] text-[#475569]">
+                  <div><dt className="inline font-semibold text-[#10233F]">Required values: </dt><dd className="inline">{svc.requiredValues}</dd></div>
+                  <div><dt className="inline font-semibold text-[#10233F]">Where to obtain: </dt><dd className="inline">{svc.whereToObtain}</dd></div>
+                  <div><dt className="inline font-semibold text-[#10233F]">Where to configure: </dt><dd className="inline">{svc.whereToConfigure}</dd></div>
+                  <div><dt className="inline font-semibold text-[#10233F]">Preview vs Prod: </dt><dd className="inline">{svc.envSeparation}</dd></div>
+                </dl>
 
                 <ol className="list-decimal list-inside space-y-1 text-xs text-[#475569] leading-relaxed">
                   {svc.steps.map((s) => (

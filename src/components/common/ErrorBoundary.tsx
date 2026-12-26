@@ -90,6 +90,47 @@ export class ErrorBoundary extends Component<Props, State> {
     }
 
     const isRoute = this.props.scope === 'route';
+    const rawLocale =
+      typeof window !== 'undefined'
+        ? (window.location.pathname.split('/')[1] || document.documentElement.lang || 'vi').slice(0, 2)
+        : 'vi';
+    const locale: 'vi' | 'en' | 'zh' | 'ja' =
+      rawLocale === 'en' || rawLocale === 'zh' || rawLocale === 'ja' ? rawLocale : 'vi';
+
+    const copy = {
+      vi: {
+        chunkTitle: 'Phiên bản mới vừa được cập nhật',
+        errTitle: 'Đã xảy ra sự cố tạm thời',
+        chunkDesc: 'Một số thành phần trang vừa được làm mới. Vui lòng tải lại trang để tiếp tục trải nghiệm NTrip ổn định nhất.',
+        errDesc: 'Rất tiếc, nội dung này chưa thể hiển thị ngay lúc này. Dữ liệu của bạn vẫn được giữ an toàn.',
+        reload: 'Tải lại trang',
+        home: 'Về trang chủ',
+      },
+      en: {
+        chunkTitle: 'A new version is available',
+        errTitle: 'Something went wrong temporarily',
+        chunkDesc: 'Some page assets were just refreshed. Please reload to continue using the latest stable version of NTrip.',
+        errDesc: 'Sorry, this content could not be displayed right now. Your saved data remains safe.',
+        reload: 'Reload page',
+        home: 'Back to home',
+      },
+      zh: {
+        chunkTitle: '检测到新版本已更新',
+        errTitle: '页面暂时出现异常',
+        chunkDesc: '部分页面资源已刷新，请重新加载页面以继续稳定使用 NTrip。',
+        errDesc: '抱歉，当前内容暂时无法显示，您的已保存数据仍然安全。',
+        reload: '重新加载',
+        home: '返回首页',
+      },
+      ja: {
+        chunkTitle: '新しいバージョンが公開されました',
+        errTitle: '一時的なエラーが発生しました',
+        chunkDesc: '一部のページリソースが更新されました。安定した体験のために再読み込みしてください。',
+        errDesc: '申し訳ありません。現在このコンテンツを表示できませんが、データは安全に保持されています。',
+        reload: 'ページを再読み込み',
+        home: 'ホームに戻る',
+      },
+    }[locale];
 
     return (
       <div
@@ -103,12 +144,10 @@ export class ErrorBoundary extends Component<Props, State> {
             <AlertTriangle className="h-6 w-6 text-[#FF681F]" />
           </div>
           <h1 className="text-xl font-bold text-[#172B4D]">
-            {this.state.isChunkError ? 'Phiên bản mới vừa được cập nhật' : 'Đã xảy ra sự cố tạm thời'}
+            {this.state.isChunkError ? copy.chunkTitle : copy.errTitle}
           </h1>
           <p className="mt-2 text-sm leading-relaxed text-[#64748B]">
-            {this.state.isChunkError
-              ? 'Một số thành phần trang vừa được làm mới. Vui lòng tải lại trang để tiếp tục trải nghiệm NTrip ổn định nhất.'
-              : 'Rất tiếc, nội dung này chưa thể hiển thị ngay lúc này. Dữ liệu của bạn vẫn được giữ an toàn.'}
+            {this.state.isChunkError ? copy.chunkDesc : copy.errDesc}
           </p>
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
             <button
@@ -117,7 +156,7 @@ export class ErrorBoundary extends Component<Props, State> {
               className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl bg-[#0066FF] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#0052CC]"
             >
               <RefreshCw className="h-4 w-4" />
-              Tải lại trang
+              {copy.reload}
             </button>
             <button
               type="button"
@@ -125,7 +164,7 @@ export class ErrorBoundary extends Component<Props, State> {
               className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#CBD5E1] bg-white px-5 text-sm font-semibold text-[#172B4D] transition-colors hover:bg-[#F8FAFC]"
             >
               <Home className="h-4 w-4" />
-              Về trang chủ
+              {copy.home}
             </button>
           </div>
         </div>

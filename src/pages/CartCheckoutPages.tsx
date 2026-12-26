@@ -205,7 +205,7 @@ export function ServiceCheckoutPage() {
   const removeFromCart = useMarketplaceStore((s) => s.removeFromCart);
   const showToast = useNTripStore((s) => s.showToast);
 
-  const [name, setName] = useState('Nguyễn Minh Anh');
+  const [name, setName] = useState('Minh Anh');
   const [email, setEmail] = useState('demo@ntrip.vn');
   const [phone, setPhone] = useState('0901234567');
   const [requests, setRequests] = useState('');
