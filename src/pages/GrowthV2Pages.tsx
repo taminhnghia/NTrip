@@ -26,27 +26,27 @@ import { useNTripV6Store } from '@/stores/useNTripV6Store';
 import type { AffiliateParticipantType, NotificationCategory } from '@/types/v2';
 
 export function AffiliateHubPage() {
-  const { lp } = useI18n();
+  const { lp, t } = useI18n();
   const profile = useNTripV2Store((s) => s.affiliateProfile);
 
   return (
     <div className="max-w-[1160px] mx-auto px-4 sm:px-6 py-8 space-y-6">
       <div className="rounded-2xl border border-[#E2E8F0] bg-[#10233F] text-white p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div className="space-y-2 max-w-2xl">
-          <div className="text-xs font-semibold text-[#00E0CE] uppercase">NTrip Affiliate V2 · Demo Simulation</div>
-          <h1 className="text-2xl sm:text-3xl font-bold">Giới thiệu dịch vụ du lịch — Theo dõi hoa hồng minh bạch</h1>
+          <div className="text-xs font-semibold text-[#00E0CE] uppercase">{t('growthV2Ui.affBadge')}</div>
+          <h1 className="text-2xl sm:text-3xl font-bold">{t('growthV2Ui.affHeroTitle')}</h1>
           <p className="text-sm text-white/80">
-            Cửa sổ ghi nhận Demo {DEMO_ATTRIBUTION_WINDOW_DAYS} ngày (last-click). Hoa hồng chỉ được tính trên giá trị hợp lệ ròng (không tính tiền cọc, thuế, hoàn tiền). Không hỗ trợ chi trả tiền thật.
+            {t('growthV2Ui.affHeroDesc', { days: DEMO_ATTRIBUTION_WINDOW_DAYS })}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           {profile ? (
             <Link to={lp('/affiliate/dashboard')} className="rounded-xl bg-[#0066FF] hover:bg-[#0052CC] px-5 py-2.5 text-xs font-semibold text-white">
-              Vào Dashboard ({profile.referralCode})
+              {t('growthV2Ui.affDashCta', { code: profile.referralCode })}
             </Link>
           ) : (
             <Link to={lp('/affiliate/register')} className="rounded-xl bg-[#0066FF] hover:bg-[#0052CC] px-5 py-2.5 text-xs font-semibold text-white">
-              Đăng ký Affiliate (Demo)
+              {t('growthV2Ui.affRegCta')}
             </Link>
           )}
         </div>
@@ -54,14 +54,14 @@ export function AffiliateHubPage() {
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
-          { to: '/affiliate/dashboard', label: 'Tổng quan Dashboard' },
-          { to: '/affiliate/links', label: 'Tạo Link giới thiệu' },
-          { to: '/affiliate/products', label: 'Danh mục sản phẩm' },
-          { to: '/affiliate/orders', label: 'Đơn ghi nhận' },
-          { to: '/affiliate/commissions', label: 'Sổ cái hoa hồng' },
-          { to: '/affiliate/payouts', label: 'Đối soát & Chi trả (Demo)' },
-          { to: '/affiliate/reports', label: 'Báo cáo & Xuất CSV' },
-          { to: '/rewards', label: 'Điểm thưởng Loyalty' },
+          { to: '/affiliate/dashboard', label: t('growthV2Ui.affNavDash') },
+          { to: '/affiliate/links', label: t('growthV2Ui.affNavLinks') },
+          { to: '/affiliate/products', label: t('growthV2Ui.affNavProducts') },
+          { to: '/affiliate/orders', label: t('growthV2Ui.affNavOrders') },
+          { to: '/affiliate/commissions', label: t('growthV2Ui.affNavCommissions') },
+          { to: '/affiliate/payouts', label: t('growthV2Ui.affNavPayouts') },
+          { to: '/affiliate/reports', label: t('growthV2Ui.affNavReports') },
+          { to: '/rewards', label: t('growthV2Ui.affNavRewards') },
         ].map((item) => (
           <Link key={item.to} to={lp(item.to)} className="rounded-2xl border border-[#E2E8F0] bg-white p-4 hover:border-[#0066FF] text-sm font-semibold text-[#172B4D]">
             {item.label}
@@ -70,7 +70,7 @@ export function AffiliateHubPage() {
       </div>
 
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-3">
-        <h2 className="text-base font-bold text-[#172B4D]">Biểu phí hoa hồng minh họa (Demo — Không phải cam kết thương mại)</h2>
+        <h2 className="text-base font-bold text-[#172B4D]">{t('growthV2Ui.affRateTitle')}</h2>
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
           {Object.entries(DEMO_COMMISSION_RATES_PERCENT).map(([cat, rate]) => (
             <div key={cat} className="rounded-xl bg-[#F6F8FC] border border-[#E2E8F0] p-3 flex justify-between">
@@ -85,7 +85,7 @@ export function AffiliateHubPage() {
 }
 
 export function AffiliateRegisterPage() {
-  const { lp } = useI18n();
+  const { lp, t } = useI18n();
   const navigate = useNavigate();
   const registerAffiliate = useNTripV2Store((s) => s.registerAffiliate);
   const approveAffiliateDemo = useNTripV2Store((s) => s.approveAffiliateDemo);
@@ -104,36 +104,36 @@ export function AffiliateRegisterPage() {
       channels: channels.split(',').map((s) => s.trim()).filter(Boolean),
     });
     approveAffiliateDemo();
-    showToast('Đã kích hoạt hồ sơ Affiliate Demo.');
+    showToast(t('growthV2Ui.affRegActivated'));
     navigate(lp('/affiliate/dashboard'));
   };
 
   return (
     <div className="max-w-[640px] mx-auto px-4 sm:px-6 py-8">
       <form onSubmit={submit} className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-4">
-        <div className="text-xs font-semibold text-[#B45309]">DEMO AFFILIATE ONBOARDING</div>
-        <h1 className="text-2xl font-bold text-[#172B4D]">Đăng ký cộng tác viên NTrip (Demo)</h1>
+        <div className="text-xs font-semibold text-[#B45309]">{t('growthV2Ui.affRegBadge')}</div>
+        <h1 className="text-2xl font-bold text-[#172B4D]">{t('growthV2Ui.affRegTitle')}</h1>
         <div>
-          <label className="block text-xs text-[#64748B] mb-1">Tên hiển thị / Kênh</label>
-          <input required value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="VD: Minh Travel Vlog" className="w-full h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm" />
+          <label className="block text-xs text-[#64748B] mb-1">{t('growthV2Ui.affNameLabel')}</label>
+          <input required value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder={t('growthV2Ui.affNamePh')} className="w-full h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm" />
         </div>
         <div>
-          <label className="block text-xs text-[#64748B] mb-1">Nhóm tham gia</label>
+          <label className="block text-xs text-[#64748B] mb-1">{t('growthV2Ui.affGroupLabel')}</label>
           <select value={participantType} onChange={(e) => setParticipantType(e.target.value as AffiliateParticipantType)} className="w-full h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm bg-white">
-            <option value="creator">Travel Creator</option>
-            <option value="kol">KOL / KOC</option>
-            <option value="individual">Khách hàng giới thiệu</option>
-            <option value="tour_guide">Hướng dẫn viên địa phương</option>
-            <option value="local_business">Đối tác địa phương</option>
-            <option value="community">Admin cộng đồng du lịch</option>
+            <option value="creator">{t('growthV2Ui.affGrpCreator')}</option>
+            <option value="kol">{t('growthV2Ui.affGrpKol')}</option>
+            <option value="individual">{t('growthV2Ui.affGrpIndividual')}</option>
+            <option value="tour_guide">{t('growthV2Ui.affGrpGuide')}</option>
+            <option value="local_business">{t('growthV2Ui.affGrpBusiness')}</option>
+            <option value="community">{t('growthV2Ui.affGrpCommunity')}</option>
           </select>
         </div>
         <div>
-          <label className="block text-xs text-[#64748B] mb-1">Kênh chia sẻ (cách nhau dấu phẩy)</label>
+          <label className="block text-xs text-[#64748B] mb-1">{t('growthV2Ui.affChannelsLabel')}</label>
           <input value={channels} onChange={(e) => setChannels(e.target.value)} className="w-full h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm" />
         </div>
         <button type="submit" className="w-full h-11 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white text-sm font-semibold">
-          Tạo mã giới thiệu Demo
+          {t('growthV2Ui.affRegSubmit')}
         </button>
       </form>
     </div>
@@ -145,7 +145,7 @@ export function AffiliateSectionPage({
 }: {
   section: 'dashboard' | 'links' | 'products' | 'orders' | 'commissions' | 'payouts' | 'reports';
 }) {
-  const { lp } = useI18n();
+  const { lp, t } = useI18n();
   const { format: fmt } = useCurrency();
   const profile = useNTripV2Store((s) => s.affiliateProfile);
   const referralLinks = useNTripV2Store((s) => s.referralLinks);
@@ -179,10 +179,10 @@ export function AffiliateSectionPage({
   if (!profile) {
     return (
       <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
-        <h1 className="text-xl font-bold text-[#172B4D]">Chưa có hồ sơ Affiliate Demo</h1>
-        <p className="text-sm text-[#64748B]">Tạo mã giới thiệu Demo để tạo link, mô phỏng click và xem sổ cái hoa hồng.</p>
+        <h1 className="text-xl font-bold text-[#172B4D]">{t('growthV2Ui.affEmptyTitle')}</h1>
+        <p className="text-sm text-[#64748B]">{t('growthV2Ui.affEmptyDesc')}</p>
         <Link to={lp('/affiliate/register')} className="inline-flex h-10 px-5 rounded-xl bg-[#0066FF] text-white text-xs font-semibold items-center">
-          Đăng ký ngay
+          {t('growthV2Ui.affEmptyBtn')}
         </Link>
       </div>
     );
@@ -207,24 +207,24 @@ export function AffiliateSectionPage({
       {/* KPIs */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
-          <div className="text-xs text-[#64748B]">Clicks ghi nhận (Demo)</div>
+          <div className="text-xs text-[#64748B]">{t('growthV2Ui.affKpiClicks')}</div>
           <div className="text-2xl font-bold text-[#10233F] tabular-nums mt-1">{totalClicks}</div>
         </div>
         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
-          <div className="text-xs text-[#64748B]">Đơn phát sinh hoa hồng</div>
+          <div className="text-xs text-[#64748B]">{t('growthV2Ui.affKpiOrders')}</div>
           <div className="text-2xl font-bold text-[#10233F] tabular-nums mt-1">{commissions.length}</div>
         </div>
         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5">
-          <div className="text-xs text-[#64748B]">Hoa hồng ròng (Estimated/Eligible)</div>
+          <div className="text-xs text-[#64748B]">{t('growthV2Ui.affKpiNet')}</div>
           <div className="text-2xl font-bold text-[#0F766E] tabular-nums mt-1">{fmt(estCommission)}</div>
         </div>
       </div>
 
       {section === 'links' || section === 'dashboard' ? (
         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-4">
-          <h2 className="text-base font-bold text-[#172B4D] inline-flex items-center gap-2"><Link2 className="h-4 w-4 text-[#0066FF]" /> Tạo link giới thiệu nội bộ (Chặn Open Redirect)</h2>
+          <h2 className="text-base font-bold text-[#172B4D] inline-flex items-center gap-2"><Link2 className="h-4 w-4 text-[#0066FF]" /> {t('growthV2Ui.affLinkHeading')}</h2>
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-            <input value={destPath} onChange={(e) => setDestPath(e.target.value)} placeholder="/stays hoặc /coffee" className="h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm" />
+            <input value={destPath} onChange={(e) => setDestPath(e.target.value)} placeholder={t('growthV2Ui.affLinkPh')} className="h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm" />
             <input value={campaignId} onChange={(e) => setCampaignId(e.target.value)} placeholder="Campaign ID" className="h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm uppercase" />
             <input value={source} onChange={(e) => setSource(e.target.value)} placeholder="Source" className="h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm" />
             <button
@@ -232,14 +232,14 @@ export function AffiliateSectionPage({
               onClick={() => {
                 const created = createReferralLink({ destinationPath: destPath, campaignId, source });
                 if (!created) {
-                  showToast('Bị chặn: chỉ cho phép đường dẫn nội bộ bắt đầu bằng "/".');
+                  showToast(t('growthV2Ui.affLinkBlocked'));
                   return;
                 }
-                showToast('Đã tạo link giới thiệu an toàn.');
+                showToast(t('growthV2Ui.affLinkCreated'));
               }}
               className="h-10 rounded-xl bg-[#0066FF] text-white text-xs font-semibold"
             >
-              Tạo link
+              {t('growthV2Ui.affLinkBtn')}
             </button>
           </div>
           {referralLinks.length > 0 && (
@@ -253,11 +253,11 @@ export function AffiliateSectionPage({
                       type="button"
                       onClick={() => {
                         recordAttributionClick({ referralCode: lnk.referralCode, destinationPath: lnk.destinationPath, campaignId: lnk.campaignId, source: lnk.source });
-                        showToast('Đã mô phỏng 1 click attribution.');
+                        showToast(t('growthV2Ui.affSimClickToast'));
                       }}
                       className="text-[#0066FF] font-semibold hover:underline"
                     >
-                      Mô phỏng click
+                      {t('growthV2Ui.affSimClick')}
                     </button>
                   </div>
                 </li>
@@ -270,24 +270,24 @@ export function AffiliateSectionPage({
       {(section === 'commissions' || section === 'reports' || section === 'orders' || section === 'payouts' || section === 'products') && (
         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-[#172B4D] inline-flex items-center gap-2"><TrendingUp className="h-4 w-4 text-[#0F766E]" /> Sổ cái & Báo cáo ({section})</h2>
+            <h2 className="text-base font-bold text-[#172B4D] inline-flex items-center gap-2"><TrendingUp className="h-4 w-4 text-[#0F766E]" /> {t('growthV2Ui.affLedgerTitle', { section })}</h2>
             <button type="button" onClick={exportCsv} className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-[#E2E8F0] text-xs font-semibold hover:border-[#0066FF]">
-              <Download className="h-3.5 w-3.5" /> Xuất CSV
+              <Download className="h-3.5 w-3.5" /> {t('growthV2Ui.affExportCsv')}
             </button>
           </div>
           {commissions.length === 0 ? (
-            <p className="text-xs text-[#64748B]">Chưa có bút toán hoa hồng nào. Không bịa đặt số liệu doanh thu thật.</p>
+            <p className="text-xs text-[#64748B]">{t('growthV2Ui.affNoLedger')}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-left">
                 <thead>
                   <tr className="border-b border-[#E2E8F0] text-[#64748B]">
-                    <th className="py-2 pr-3">Mã đơn</th>
-                    <th className="py-2 pr-3">Danh mục</th>
-                    <th className="py-2 pr-3 text-right">Giá trị hợp lệ</th>
-                    <th className="py-2 pr-3 text-right">Tỷ lệ</th>
-                    <th className="py-2 pr-3 text-right">Hoa hồng</th>
-                    <th className="py-2">Trạng thái</th>
+                    <th className="py-2 pr-3">{t('growthV2Ui.affColOrder')}</th>
+                    <th className="py-2 pr-3">{t('growthV2Ui.affColCat')}</th>
+                    <th className="py-2 pr-3 text-right">{t('growthV2Ui.affColEligible')}</th>
+                    <th className="py-2 pr-3 text-right">{t('growthV2Ui.affColRate')}</th>
+                    <th className="py-2 pr-3 text-right">{t('growthV2Ui.affColComm')}</th>
+                    <th className="py-2">{t('growthV2Ui.affColStatus')}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -401,7 +401,7 @@ function AffiliateSettlementGuardPanel({ estCommissionVnd, referralCode }: { est
 }
 
 export function RewardsV2Page({ tab = 'overview' }: { tab?: 'overview' | 'history' | 'tiers' }) {
-  const { lp } = useI18n();
+  const { lp, t } = useI18n();
   const pointsLedger = useNTripV2Store((s) => s.pointsLedger);
   const redeemPoints = useNTripV2Store((s) => s.redeemPoints);
   const showToast = useNTripStore((s) => s.showToast);
@@ -413,15 +413,22 @@ export function RewardsV2Page({ tab = 'overview' }: { tab?: 'overview' | 'histor
       <div className="rounded-2xl border border-[#E2E8F0] bg-[#10233F] text-white p-6 flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#00E0CE]">
-            <Award className="h-4 w-4" /> NTRIP REWARDS V2 (DEMO)
+            <Award className="h-4 w-4" /> {t('growthV2Ui.rewBadge')}
           </div>
-          <h1 className="text-2xl sm:text-3xl font-bold">Hạng {summary.tier} · {summary.availablePoints.toLocaleString()} điểm</h1>
-          <p className="text-xs text-white/75">Điểm chờ: {summary.pendingPoints.toLocaleString()} · Tổng tích lũy: {summary.lifetimeEarned.toLocaleString()}</p>
+          <h1 className="text-2xl sm:text-3xl font-bold">
+            {t('growthV2Ui.rewTitle', { tier: summary.tier, pts: summary.availablePoints.toLocaleString() })}
+          </h1>
+          <p className="text-xs text-white/75">
+            {t('growthV2Ui.rewSub', {
+              pending: summary.pendingPoints.toLocaleString(),
+              lifetime: summary.lifetimeEarned.toLocaleString(),
+            })}
+          </p>
         </div>
         <div className="flex gap-2 text-xs">
-          <Link to={lp('/rewards')} className={`px-3 py-1.5 rounded-xl font-semibold ${tab === 'overview' ? 'bg-[#0066FF]' : 'bg-white/10'}`}>Tổng quan</Link>
-          <Link to={lp('/rewards/history')} className={`px-3 py-1.5 rounded-xl font-semibold ${tab === 'history' ? 'bg-[#0066FF]' : 'bg-white/10'}`}>Lịch sử</Link>
-          <Link to={lp('/rewards/tiers')} className={`px-3 py-1.5 rounded-xl font-semibold ${tab === 'tiers' ? 'bg-[#0066FF]' : 'bg-white/10'}`}>Hạng thành viên</Link>
+          <Link to={lp('/rewards')} className={`px-3 py-1.5 rounded-xl font-semibold ${tab === 'overview' ? 'bg-[#0066FF]' : 'bg-white/10'}`}>{t('growthV2Ui.rewTabOverview')}</Link>
+          <Link to={lp('/rewards/history')} className={`px-3 py-1.5 rounded-xl font-semibold ${tab === 'history' ? 'bg-[#0066FF]' : 'bg-white/10'}`}>{t('growthV2Ui.rewTabHistory')}</Link>
+          <Link to={lp('/rewards/tiers')} className={`px-3 py-1.5 rounded-xl font-semibold ${tab === 'tiers' ? 'bg-[#0066FF]' : 'bg-white/10'}`}>{t('growthV2Ui.rewTabTiers')}</Link>
         </div>
       </div>
 
@@ -452,29 +459,29 @@ export function RewardsV2Page({ tab = 'overview' }: { tab?: 'overview' | 'histor
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
-              <div className="inline-flex items-center gap-2 text-sm font-bold text-[#172B4D]"><Gift className="h-4 w-4 text-[#0066FF]" /> Đổi điểm lấy voucher Demo</div>
-              <p className="text-xs text-[#64748B]">200 điểm = 1 lượt mô phỏng giảm giá cà phê/workshop (không có giá trị tiền mặt thật).</p>
+              <div className="inline-flex items-center gap-2 text-sm font-bold text-[#172B4D]"><Gift className="h-4 w-4 text-[#0066FF]" /> {t('growthV2Ui.rewRedeemTitle')}</div>
+              <p className="text-xs text-[#64748B]">{t('growthV2Ui.rewRedeemDesc')}</p>
               <button
                 type="button"
                 onClick={() => {
-                  const ok = redeemPoints(200, 'Đổi ưu đãi Demo 200 điểm', `redeem-demo-${Date.now()}`);
-                  showToast(ok ? 'Đã đổi 200 điểm thành công (Demo).' : 'Không đủ điểm khả dụng.');
+                  const ok = redeemPoints(200, t('growthV2Ui.rewRedeemMemo'), `redeem-demo-${Date.now()}`);
+                  showToast(ok ? t('growthV2Ui.rewRedeemOk') : t('growthV2Ui.rewRedeemFail'));
                 }}
                 className="h-9 px-4 rounded-xl bg-[#0066FF] text-white text-xs font-semibold"
               >
-                Đổi 200 điểm (Demo)
+                {t('growthV2Ui.rewRedeemBtn')}
               </button>
             </div>
             <Link to={lp('/vouchers')} className="rounded-2xl border border-[#E2E8F0] bg-white p-5 hover:border-[#0066FF] space-y-1">
-              <div className="inline-flex items-center gap-2 text-sm font-bold text-[#172B4D]"><TicketPercent className="h-4 w-4 text-[#0F766E]" /> Ví Voucher &amp; Gift Cards</div>
-              <p className="text-xs text-[#64748B]">Kiểm tra mã giảm giá, gift card, điều kiện hạng và chống cộng dồn mã.</p>
+              <div className="inline-flex items-center gap-2 text-sm font-bold text-[#172B4D]"><TicketPercent className="h-4 w-4 text-[#0F766E]" /> {t('growthV2Ui.rewVoucherTitle')}</div>
+              <p className="text-xs text-[#64748B]">{t('growthV2Ui.rewVoucherDesc')}</p>
             </Link>
           </div>
         </div>
       )}
 
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-3">
-        <h2 className="text-base font-bold text-[#172B4D]">Sổ cái điểm thưởng</h2>
+        <h2 className="text-base font-bold text-[#172B4D]">{t('growthV2Ui.rewLedgerHeading')}</h2>
         <ul className="space-y-2 text-xs">
           {pointsLedger.map((entry) => (
             <li key={entry.id} className="flex items-center justify-between py-2 border-b border-[#F1F5F9] last:border-0">
@@ -494,7 +501,7 @@ export function RewardsV2Page({ tab = 'overview' }: { tab?: 'overview' | 'histor
 }
 
 export function VoucherWalletPage() {
-  const { locale } = useI18n();
+  const { locale, t } = useI18n();
   const redeemed = useNTripV2Store((s) => s.redeemedVoucherCodes);
   const markVoucherRedeemed = useNTripV2Store((s) => s.markVoucherRedeemed);
   const showToast = useNTripStore((s) => s.showToast);
@@ -502,8 +509,8 @@ export function VoucherWalletPage() {
   return (
     <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8 space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl sm:text-3xl font-bold text-[#172B4D]">Ví Voucher NTrip (Demo)</h1>
-        <p className="text-xs text-[#64748B]">Bao gồm cả mã hết hạn và mã yêu cầu hạng Gold để kiểm chứng luật hợp lệ.</p>
+        <h1 className="text-2xl sm:text-3xl font-bold text-[#172B4D]">{t('growthV2Ui.vouTitle')}</h1>
+        <p className="text-xs text-[#64748B]">{t('growthV2Ui.vouDesc')}</p>
       </div>
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {DEMO_WALLET_VOUCHERS.map((v) => {
@@ -514,23 +521,23 @@ export function VoucherWalletPage() {
               <div className="flex items-center justify-between">
                 <code className="text-sm font-bold text-[#0066FF]">{v.code}</code>
                 <span className={`text-[11px] font-semibold px-2 py-0.5 rounded-lg ${expired ? 'bg-[#FEF2F2] text-[#DC2626]' : used ? 'bg-[#F1F5F9] text-[#64748B]' : 'bg-[#ECFDF5] text-[#0F766E]'}`}>
-                  {expired ? 'HẾT HẠN' : used ? 'ĐÃ LƯU/DÙNG' : 'KHẢ DỤNG'}
+                  {expired ? t('growthV2Ui.vouExpired') : used ? t('growthV2Ui.vouUsed') : t('growthV2Ui.vouAvail')}
                 </span>
               </div>
               <h2 className="text-sm font-bold text-[#172B4D]">{v.title[locale]}</h2>
               <p className="text-xs text-[#64748B]">{v.description[locale]}</p>
               <div className="flex items-center justify-between text-[11px] text-[#64748B] pt-2 border-t border-[#F1F5F9]">
-                <span>HSD: {v.expiresAtIso}</span>
+                <span>{t('growthV2Ui.vouExpLabel', { date: v.expiresAtIso })}</span>
                 {!expired && !used && (
                   <button
                     type="button"
                     onClick={() => {
                       markVoucherRedeemed(v.code);
-                      showToast(`Đã đánh dấu lưu mã ${v.code} (Demo).`);
+                      showToast(t('growthV2Ui.vouSavedToast', { code: v.code }));
                     }}
                     className="font-semibold text-[#0066FF] hover:underline"
                   >
-                    Lưu vào ví
+                    {t('growthV2Ui.vouSaveBtn')}
                   </button>
                 )}
               </div>
@@ -606,7 +613,7 @@ function VoucherGiftEngineAddon() {
 
 export function ReferralRedirectGuardPage() {
   const [params] = useSearchParams();
-  const { lp } = useI18n();
+  const { lp, t } = useI18n();
   const rawTo = params.get('to') || '/stays';
   const refCode = params.get('ref') || '';
   const check = validateReferralDestination(rawTo);
@@ -618,15 +625,15 @@ export function ReferralRedirectGuardPage() {
           <ShieldAlert className="h-4 w-4" /> REFERRAL OPEN-REDIRECT GUARD
         </div>
         <h1 className="text-xl font-bold text-[#172B4D]">
-          {check.valid ? 'Xác nhận chuyển hướng nội bộ' : 'Chặn chuyển hướng không an toàn'}
+          {check.valid ? t('growthV2Ui.refValidTitle') : t('growthV2Ui.refBlockedTitle')}
         </h1>
         <p className="text-sm text-[#64748B]">
           {check.valid
-            ? `Đích hợp lệ: ${check.normalizedPath} ${refCode ? `(mã giới thiệu: ${refCode})` : ''}`
-            : `Đường dẫn "${rawTo}" bị chặn vì không phải route nội bộ NTrip.`}
+            ? `${t('growthV2Ui.refValidDesc', { path: check.normalizedPath })} ${refCode ? t('growthV2Ui.refCodeSuffix', { code: refCode }) : ''}`
+            : t('growthV2Ui.refBlockedDesc', { raw: rawTo })}
         </p>
         <Link to={lp(check.valid ? check.normalizedPath : '/')} className="inline-flex h-10 px-5 rounded-xl bg-[#0066FF] text-white text-xs font-semibold items-center">
-          {check.valid ? 'Tiếp tục' : 'Về trang chủ'}
+          {check.valid ? t('growthV2Ui.refContinue') : t('growthV2Ui.refHome')}
         </Link>
       </div>
     </div>
@@ -634,7 +641,7 @@ export function ReferralRedirectGuardPage() {
 }
 
 export function NotificationsV2Page() {
-  const { lp } = useI18n();
+  const { lp, t } = useI18n();
   const items = useNTripV2Store((s) => s.v2Notifications);
   const prefs = useNTripV2Store((s) => s.notificationPrefs);
   const markRead = useNTripV2Store((s) => s.markNotificationRead);
@@ -648,10 +655,10 @@ export function NotificationsV2Page() {
     <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold text-[#172B4D] inline-flex items-center gap-2">
-          <Bell className="h-5 w-5 text-[#0066FF]" /> Trung tâm thông báo (V2 Demo)
+          <Bell className="h-5 w-5 text-[#0066FF]" /> {t('growthV2Ui.notiTitle')}
         </h1>
         <button type="button" onClick={markAllRead} className="h-9 px-4 rounded-xl border border-[#E2E8F0] text-xs font-semibold hover:border-[#0066FF]">
-          Đánh dấu tất cả đã đọc
+          {t('growthV2Ui.notiMarkAll')}
         </button>
       </div>
 
@@ -670,7 +677,7 @@ export function NotificationsV2Page() {
 
       <div className="space-y-3">
         {filtered.length === 0 ? (
-          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center text-sm text-[#64748B]">Không có thông báo trong mục này.</div>
+          <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center text-sm text-[#64748B]">{t('growthV2Ui.notiEmpty')}</div>
         ) : (
           filtered.map((n) => (
             <div key={n.id} className={`rounded-2xl border p-4 flex items-start justify-between gap-3 ${n.read ? 'border-[#E2E8F0] bg-white' : 'border-[#BFDBFE] bg-[#EFF6FF]/60'}`}>
@@ -680,13 +687,13 @@ export function NotificationsV2Page() {
                 <p className="text-xs text-[#64748B]">{n.body}</p>
                 {n.deepLink && (
                   <Link to={lp(n.deepLink)} className="inline-block text-xs font-semibold text-[#0066FF] hover:underline pt-1">
-                    Xem chi tiết
+                    {t('growthV2Ui.notiDetail')}
                   </Link>
                 )}
               </div>
               {!n.read && (
                 <button type="button" onClick={() => markRead(n.id)} className="text-xs font-semibold text-[#64748B] hover:text-[#172B4D] shrink-0">
-                  Đã đọc
+                  {t('growthV2Ui.notiRead')}
                 </button>
               )}
             </div>
@@ -695,7 +702,7 @@ export function NotificationsV2Page() {
       </div>
 
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
-        <h2 className="text-sm font-bold text-[#172B4D]">Tùy chọn kênh thông báo (Adapter bên ngoài mặc định tắt ở chế độ Demo)</h2>
+        <h2 className="text-sm font-bold text-[#172B4D]">{t('growthV2Ui.notiPrefsHeading')}</h2>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
           {(['booking', 'refund', 'loyalty', 'affiliate'] as const).map((key) => (
             <label key={key} className="flex items-center gap-2 cursor-pointer">

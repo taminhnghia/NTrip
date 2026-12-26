@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { AlertCircle, CalendarX2, Clock3, Compass, SearchX, WifiOff } from 'lucide-react';
+import { useI18n } from '@/hooks/useI18n';
 
 interface BaseStateProps {
   title?: string;
@@ -16,11 +17,12 @@ function StateShell({
   title,
   description,
   primaryTo = '/',
-  primaryLabel = 'Về trang chủ',
+  primaryLabel,
   secondaryTo,
   secondaryLabel,
   compact = false,
 }: BaseStateProps & { icon: React.ReactNode; title: string; description: string }) {
+  const { t, lp } = useI18n();
   return (
     <div
       className={`mx-auto flex w-full max-w-lg flex-col items-center justify-center rounded-2xl border border-[#E2E8F0] bg-white text-center shadow-xs ${
@@ -36,14 +38,14 @@ function StateShell({
       <p className="mt-2 max-w-md text-sm leading-relaxed text-[#64748B]">{description}</p>
       <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
         <Link
-          to={primaryTo}
+          to={lp(primaryTo)}
           className="inline-flex min-h-[44px] items-center justify-center rounded-xl bg-[#0066FF] px-5 text-sm font-semibold text-white transition-colors hover:bg-[#0052CC]"
         >
-          {primaryLabel}
+          {primaryLabel ?? t('statesUi.backHome')}
         </Link>
         {secondaryTo && secondaryLabel && (
           <Link
-            to={secondaryTo}
+            to={lp(secondaryTo)}
             className="inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#CBD5E1] bg-white px-5 text-sm font-semibold text-[#172B4D] transition-colors hover:bg-[#F8FAFC]"
           >
             {secondaryLabel}
@@ -55,105 +57,96 @@ function StateShell({
 }
 
 export function EntityNotFound(props: BaseStateProps) {
+  const { t } = useI18n();
   return (
     <StateShell
       icon={<SearchX className="h-6 w-6 text-[#FF681F]" />}
-      title={props.title ?? 'Không tìm thấy nội dung bạn đang xem'}
-      description={
-        props.description ??
-        'Dịch vụ hoặc địa điểm này có thể đã thay đổi, tạm ngừng hiển thị hoặc đường dẫn không chính xác.'
-      }
+      title={props.title ?? t('statesUi.notFoundTitle')}
+      description={props.description ?? t('statesUi.notFoundDesc')}
       primaryTo={props.primaryTo ?? '/explore'}
-      primaryLabel={props.primaryLabel ?? 'Khám phá dịch vụ khác'}
+      primaryLabel={props.primaryLabel ?? t('statesUi.notFoundPrimary')}
       secondaryTo={props.secondaryTo ?? '/'}
-      secondaryLabel={props.secondaryLabel ?? 'Về trang chủ'}
+      secondaryLabel={props.secondaryLabel ?? t('statesUi.backHome')}
       compact={props.compact}
     />
   );
 }
 
 export function ServiceUnavailable(props: BaseStateProps) {
+  const { t } = useI18n();
   return (
     <StateShell
       icon={<WifiOff className="h-6 w-6 text-[#64748B]" />}
-      title={props.title ?? 'Dịch vụ tạm thời chưa sẵn sàng'}
-      description={
-        props.description ??
-        'NTrip đang hoạt động ở phiên bản trải nghiệm nên một số kết nối thời gian thực chưa được kích hoạt. Bạn vẫn có thể tiếp tục khám phá các dịch vụ khả dụng.'
-      }
+      title={props.title ?? t('statesUi.unavailTitle')}
+      description={props.description ?? t('statesUi.unavailDesc')}
       primaryTo={props.primaryTo ?? '/directory'}
-      primaryLabel={props.primaryLabel ?? 'Xem tất cả dịch vụ'}
+      primaryLabel={props.primaryLabel ?? t('statesUi.unavailPrimary')}
       secondaryTo={props.secondaryTo ?? '/'}
-      secondaryLabel={props.secondaryLabel ?? 'Về trang chủ'}
+      secondaryLabel={props.secondaryLabel ?? t('statesUi.backHome')}
       compact={props.compact}
     />
   );
 }
 
 export function BookingNotFound(props: BaseStateProps) {
+  const { t } = useI18n();
   return (
     <StateShell
       icon={<CalendarX2 className="h-6 w-6 text-[#FF681F]" />}
-      title={props.title ?? 'Không tìm thấy mã đặt chỗ'}
-      description={
-        props.description ??
-        'Mã đặt chỗ này không có trong lịch sử trình duyệt hiện tại hoặc đã được dọn khỏi bộ nhớ trải nghiệm.'
-      }
+      title={props.title ?? t('statesUi.bookingNotFoundTitle')}
+      description={props.description ?? t('statesUi.bookingNotFoundDesc')}
       primaryTo={props.primaryTo ?? '/my-bookings'}
-      primaryLabel={props.primaryLabel ?? 'Xem chuyến đi của tôi'}
+      primaryLabel={props.primaryLabel ?? t('statesUi.bookingNotFoundPrimary')}
       secondaryTo={props.secondaryTo ?? '/explore'}
-      secondaryLabel={props.secondaryLabel ?? 'Tiếp tục khám phá'}
+      secondaryLabel={props.secondaryLabel ?? t('statesUi.bookingNotFoundSecondary')}
       compact={props.compact}
     />
   );
 }
 
 export function InvalidBookingContext(props: BaseStateProps) {
+  const { t } = useI18n();
   return (
     <StateShell
       icon={<AlertCircle className="h-6 w-6 text-[#FF681F]" />}
-      title={props.title ?? 'Thông tin đặt chỗ chưa đầy đủ'}
-      description={
-        props.description ??
-        'Vui lòng chọn lại ngày, số lượng khách hoặc dịch vụ trước khi tiếp tục bước xác nhận.'
-      }
+      title={props.title ?? t('statesUi.invalidCtxTitle')}
+      description={props.description ?? t('statesUi.invalidCtxDesc')}
       primaryTo={props.primaryTo ?? '/explore'}
-      primaryLabel={props.primaryLabel ?? 'Chọn lại dịch vụ'}
+      primaryLabel={props.primaryLabel ?? t('statesUi.invalidCtxPrimary')}
       secondaryTo={props.secondaryTo ?? '/'}
-      secondaryLabel={props.secondaryLabel ?? 'Về trang chủ'}
+      secondaryLabel={props.secondaryLabel ?? t('statesUi.backHome')}
       compact={props.compact}
     />
   );
 }
 
 export function ExpiredOffer(props: BaseStateProps) {
+  const { t } = useI18n();
   return (
     <StateShell
       icon={<Clock3 className="h-6 w-6 text-[#0066FF]" />}
-      title={props.title ?? 'Báo giá hoặc ưu đãi đã hết hạn'}
-      description={
-        props.description ??
-        'Thời gian giữ giá đã kết thúc để đảm bảo thông tin chính xác. Vui lòng kiểm tra lại giá mới nhất trước khi đặt.'
-      }
+      title={props.title ?? t('statesUi.expiredTitle')}
+      description={props.description ?? t('statesUi.expiredDesc')}
       primaryTo={props.primaryTo ?? '/stays'}
-      primaryLabel={props.primaryLabel ?? 'Tìm lại mức giá mới'}
+      primaryLabel={props.primaryLabel ?? t('statesUi.expiredPrimary')}
       secondaryTo={props.secondaryTo ?? '/vouchers'}
-      secondaryLabel={props.secondaryLabel ?? 'Xem ưu đãi hiện có'}
+      secondaryLabel={props.secondaryLabel ?? t('statesUi.expiredSecondary')}
       compact={props.compact}
     />
   );
 }
 
 export function RouteMissingState() {
+  const { t } = useI18n();
   return (
     <StateShell
       icon={<Compass className="h-6 w-6 text-[#0066FF]" />}
-      title="Trang này không tồn tại"
-      description="Có thể liên kết đã cũ hoặc bạn nhập nhầm địa chỉ. Chọn một điểm bắt đầu bên dưới để tiếp tục khám phá NTrip."
+      title={t('statesUi.routeMissingTitle')}
+      description={t('statesUi.routeMissingDesc')}
       primaryTo="/"
-      primaryLabel="Về trang chủ"
+      primaryLabel={t('statesUi.backHome')}
       secondaryTo="/directory"
-      secondaryLabel="Xem danh mục dịch vụ"
+      secondaryLabel={t('statesUi.routeMissingSecondary')}
     />
   );
 }

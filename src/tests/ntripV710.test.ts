@@ -72,15 +72,15 @@ async function invokeHandler(
 }
 
 (async () => {
-  await test('1. Release version and SW cache match 7.1.0 / ntrip-static-v710', () => {
+  await test('1. Release version and SW cache stay synced on 7.1.x+', () => {
     const meta = readReleaseMetadata(root);
     const swSrc = fs.readFileSync(path.resolve(root, 'public/sw.js'), 'utf8');
     const relMetaSrc = fs.readFileSync(path.resolve(root, 'src/config/releaseMeta.ts'), 'utf8');
-    assert.equal(meta.version, '7.1.0');
-    assert.equal(meta.swCacheName, 'ntrip-static-v710');
-    assert.ok(swSrc.includes("CACHE_NAME = 'ntrip-static-v710'"));
-    assert.ok(relMetaSrc.includes("RELEASE_VERSION_FALLBACK = '7.1.0'"));
-    assert.ok(relMetaSrc.includes("RELEASE_SW_CACHE_NAME = 'ntrip-static-v710'"));
+    assert.match(meta.version, /^7\.\d+\.\d+$/);
+    assert.match(meta.swCacheName, /^ntrip-static-v7\d+$/);
+    assert.ok(swSrc.includes(`CACHE_NAME = '${meta.swCacheName}'`));
+    assert.ok(relMetaSrc.includes(`RELEASE_VERSION_FALLBACK = '${meta.version}'`));
+    assert.ok(relMetaSrc.includes(`RELEASE_SW_CACHE_NAME = '${meta.swCacheName}'`));
   });
 
   await test('2. All relative imports inside api/ and server/ keep explicit .js ESM extensions', () => {
@@ -101,7 +101,7 @@ async function invokeHandler(
     const h = await invokeHandler(healthHandler, 'GET', '/api/v5/health');
     assert.equal(h.status, 200);
     assert.equal(h.json.status, 'ok');
-    assert.equal(h.json.version, '7.1.0');
+    assert.match(String(h.json.version), /^7\.\d+\.\d+$/);
 
     const cc = await invokeHandler(controlCenterHandler, 'GET', '/api/v6/control-center');
     assert.equal(cc.status, 200);
@@ -203,8 +203,8 @@ async function invokeHandler(
       assert.ok(fs.existsSync(path.resolve(root, d)), `Missing doc: ${d}`);
     }
     const readme = fs.readFileSync(path.resolve(root, 'README.md'), 'utf8');
-    assert.ok(readme.includes('V7.1.0'));
-    assert.ok(readme.includes('ntrip-static-v710'));
+    assert.match(readme, /V7\.\d+\.\d+/);
+    assert.match(readme, /ntrip-static-v7\d+/);
   });
 
   console.log(`\nNTrip V7.1.0 Verification: ${passed}/${total} passed`);

@@ -74,7 +74,7 @@ export function DealsPage() {
           <div key={deal.id} className="bg-white rounded-2xl border border-[#E2E8F0] p-6 flex flex-col justify-between gap-4">
             <div>
               <div className="text-xs text-[#64748B] mb-2 tabular-nums">
-                {deal.code} · Expires {formatShortDate(deal.expiresAt, LOCALE_META[locale].bcp47)} · {deal.remainingDemoCount} Demo left
+                {deal.code} · {t('hubUi.expiresLabel', { date: formatShortDate(deal.expiresAt, LOCALE_META[locale].bcp47), count: deal.remainingDemoCount })}
               </div>
               <h2 className="text-lg font-bold text-[#10233F]">{deal.title[locale]}</h2>
               <p className="text-sm text-[#64748B] mt-1">{deal.description[locale]}</p>
@@ -88,7 +88,7 @@ export function DealsPage() {
                 }}
                 className="rounded-xl bg-[#0066FF] text-white px-4 py-2 text-xs font-semibold"
               >
-                Copy {deal.code}
+                {t('hubUi.copyCode', { code: deal.code })}
               </button>
               <Link to={lp('/stays')} className="rounded-xl border border-[#E2E8F0] px-4 py-2 text-xs font-semibold">
                 {t('nav.stays')}
@@ -113,7 +113,7 @@ export function GuidesPage() {
               <SmartImage src={g.image} alt={g.title[locale]} />
             </div>
             <div className="p-5">
-              <div className="text-xs text-[#64748B] mb-1 tabular-nums">{g.readMinutes} min read</div>
+              <div className="text-xs text-[#64748B] mb-1 tabular-nums">{t('hubUi.minRead', { min: g.readMinutes })}</div>
               <h2 className="font-bold text-base text-[#10233F] mb-1">{g.title[locale]}</h2>
               <p className="text-xs text-[#64748B]">{g.excerpt[locale]}</p>
             </div>
@@ -145,15 +145,15 @@ export function InfoPage({
         {showAppMeta && (
           <div className="mt-4 grid grid-cols-1 sm:grid-cols-3 gap-3 rounded-xl bg-[#F8FAFC] p-4 text-xs border border-[#E2E8F0]">
             <div>
-              <div className="text-[#64748B]">Phiên bản</div>
+              <div className="text-[#64748B]">{t('hubUi.versionLabel')}</div>
               <div className="font-bold text-[#10233F] tabular-nums">v{APP_CONFIG.version}</div>
             </div>
             <div>
-              <div className="text-[#64748B]">Chế độ vận hành</div>
+              <div className="text-[#64748B]">{t('hubUi.modeLabel')}</div>
               <div className="font-bold text-[#10233F]">{APP_CONFIG.mode}</div>
             </div>
             <div>
-              <div className="text-[#64748B]">Mã bản dựng</div>
+              <div className="text-[#64748B]">{t('hubUi.buildIdLabel')}</div>
               <div className="font-bold text-[#10233F] tabular-nums">{APP_CONFIG.buildId}</div>
             </div>
           </div>
@@ -178,7 +178,7 @@ export function InfoPage({
             to={lp('/diagnostics')}
             className="inline-flex rounded-xl border border-[#CBD5E1] bg-white text-[#10233F] px-5 py-2.5 text-sm font-semibold"
           >
-            Xem thông tin hệ thống
+            {t('hubUi.viewSystemInfo')}
           </Link>
         )}
       </div>
@@ -187,63 +187,63 @@ export function InfoPage({
 }
 
 export function ServicesDirectoryPage() {
-  const { lp } = useI18n();
+  const { lp, t } = useI18n();
   const groups = [
     {
-      title: 'Lưu trú & Nghỉ dưỡng',
+      title: t('hubUi.gStays'),
       links: [
-        { to: '/stays', label: 'Lưu trú qua đêm' },
-        { to: '/stays/hourly', label: 'Lưu trú theo giờ' },
-        { to: '/stays/day-use', label: 'Phòng trong ngày' },
-        { to: '/stays/long-stay', label: 'Lưu trú dài ngày' },
-        { to: '/stays/staycation', label: 'Staycation cuối tuần' },
-        { to: '/stays/deals', label: 'Ưu đãi lưu trú' },
+        { to: '/stays', label: t('hubUi.lOvernight') },
+        { to: '/stays/hourly', label: t('hubUi.lHourly') },
+        { to: '/stays/day-use', label: t('hubUi.lDayUse') },
+        { to: '/stays/long-stay', label: t('hubUi.lLongStay') },
+        { to: '/stays/staycation', label: t('hubUi.lStaycation') },
+        { to: '/stays/deals', label: t('hubUi.lStayDeals') },
       ],
     },
     {
-      title: 'Di chuyển & Đưa đón',
+      title: t('hubUi.gMobility'),
       links: [
-        { to: '/mobility', label: 'Trung tâm di chuyển' },
-        { to: '/rentals/motorbikes', label: 'Thuê xe máy' },
-        { to: '/rentals/cars', label: 'Thuê ô tô' },
-        { to: '/rentals/electric', label: 'Xe điện' },
-        { to: '/rentals/bicycles', label: 'Xe đạp' },
-        { to: '/transfers/airport', label: 'Đưa đón sân bay' },
+        { to: '/mobility', label: t('hubUi.lMobilityHub') },
+        { to: '/rentals/motorbikes', label: t('hubUi.lMotorbikes') },
+        { to: '/rentals/cars', label: t('hubUi.lCars') },
+        { to: '/rentals/electric', label: t('hubUi.lElectric') },
+        { to: '/rentals/bicycles', label: t('hubUi.lBicycles') },
+        { to: '/transfers/airport', label: t('hubUi.lAirportTransfer') },
       ],
     },
     {
-      title: 'Ẩm thực, Thư giãn & Địa phương',
+      title: t('hubUi.gLocal'),
       links: [
-        { to: '/local', label: 'Khám phá địa phương' },
-        { to: '/coffee', label: 'Cà phê đặc sản' },
-        { to: '/restaurants', label: 'Nhà hàng & Đặt bàn' },
-        { to: '/wellness', label: 'Spa & Trị liệu' },
-        { to: '/workshops', label: 'Workshop thủ công' },
-        { to: '/local-products', label: 'Đặc sản địa phương' },
+        { to: '/local', label: t('hubUi.lLocalExplore') },
+        { to: '/coffee', label: t('hubUi.lCoffee') },
+        { to: '/restaurants', label: t('hubUi.lRestaurants') },
+        { to: '/wellness', label: t('hubUi.lWellness') },
+        { to: '/workshops', label: t('hubUi.lWorkshops') },
+        { to: '/local-products', label: t('hubUi.lLocalProducts') },
       ],
     },
     {
-      title: 'Tour, Vé & Lập kế hoạch',
+      title: t('hubUi.gPlanning'),
       links: [
-        { to: '/tours', label: 'Tour du lịch' },
-        { to: '/tickets', label: 'Vé vui chơi' },
-        { to: '/packages', label: 'Combo tiết kiệm' },
-        { to: '/combo-builder', label: 'Tự tạo combo' },
-        { to: '/group-travel', label: 'Đi theo nhóm' },
-        { to: '/planner', label: 'Lập lịch trình' },
-        { to: '/reels', label: 'Video du lịch' },
-        { to: '/ai', label: 'Trợ lý Navi' },
+        { to: '/tours', label: t('hubUi.lTours') },
+        { to: '/tickets', label: t('hubUi.lTickets') },
+        { to: '/packages', label: t('hubUi.lPackages') },
+        { to: '/combo-builder', label: t('hubUi.lComboBuilder') },
+        { to: '/group-travel', label: t('hubUi.lGroupTravel') },
+        { to: '/planner', label: t('hubUi.lPlanner') },
+        { to: '/reels', label: t('hubUi.lReels') },
+        { to: '/ai', label: t('hubUi.lNavi') },
       ],
     },
     {
-      title: 'Tài khoản, Ưu đãi & Cộng đồng',
+      title: t('hubUi.gAccount'),
       links: [
-        { to: '/trip-wallet', label: 'Ví chuyến đi' },
-        { to: '/rewards', label: 'Điểm thưởng' },
-        { to: '/vouchers', label: 'Ví ưu đãi' },
-        { to: '/creator', label: 'Góc sáng tạo' },
-        { to: '/affiliate', label: 'Chương trình giới thiệu' },
-        { to: '/partner', label: 'Dành cho đối tác' },
+        { to: '/trip-wallet', label: t('hubUi.lTripWallet') },
+        { to: '/rewards', label: t('hubUi.lRewards') },
+        { to: '/vouchers', label: t('hubUi.lVouchers') },
+        { to: '/creator', label: t('hubUi.lCreator') },
+        { to: '/affiliate', label: t('hubUi.lAffiliate') },
+        { to: '/partner', label: t('hubUi.lPartner') },
       ],
     },
   ];
@@ -251,10 +251,8 @@ export function ServicesDirectoryPage() {
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-10 space-y-8">
       <div className="space-y-2">
-        <h1 className="text-2xl sm:text-3xl font-bold text-[#10233F]">Danh mục dịch vụ NTrip</h1>
-        <p className="text-sm text-[#64748B]">
-          Tổng hợp toàn bộ dịch vụ du lịch và tiện ích địa phương trên phiên bản trải nghiệm NTrip.
-        </p>
+        <h1 className="text-2xl sm:text-3xl font-bold text-[#10233F]">{t('hubUi.dirTitle')}</h1>
+        <p className="text-sm text-[#64748B]">{t('hubUi.dirSubtitle')}</p>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
         {groups.map((group) => (
@@ -280,60 +278,58 @@ export function ServicesDirectoryPage() {
 }
 
 export function DiagnosticsPage() {
-  const { lp } = useI18n();
+  const { lp, t } = useI18n();
   const snap = getDiagnosticSnapshot();
   const storageMeta = getSafeStorageMeta();
 
   return (
     <div className="max-w-4xl mx-auto px-4 sm:px-6 py-10 space-y-6">
       <div className="space-y-1">
-        <h1 className="text-2xl sm:text-3xl font-bold text-[#10233F]">Thông tin phiên bản & chẩn đoán</h1>
-        <p className="text-sm text-[#64748B]">
-          Chỉ hiển thị thông số kỹ thuật công khai và không chứa bất kỳ khóa bí mật hay dữ liệu cá nhân nào.
-        </p>
+        <h1 className="text-2xl sm:text-3xl font-bold text-[#10233F]">{t('hubUi.diagTitle')}</h1>
+        <p className="text-sm text-[#64748B]">{t('hubUi.diagSubtitle')}</p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4">
-          <div className="text-xs text-[#64748B]">Phiên bản</div>
+          <div className="text-xs text-[#64748B]">{t('hubUi.versionLabel')}</div>
           <div className="mt-1 text-lg font-bold text-[#10233F] tabular-nums">v{snap.version}</div>
         </div>
         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4">
-          <div className="text-xs text-[#64748B]">Chế độ</div>
+          <div className="text-xs text-[#64748B]">{t('hubUi.diagMode')}</div>
           <div className="mt-1 text-lg font-bold text-[#0066FF]">{snap.mode}</div>
         </div>
         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4">
-          <div className="text-xs text-[#64748B]">Mã bản dựng</div>
+          <div className="text-xs text-[#64748B]">{t('hubUi.buildIdLabel')}</div>
           <div className="mt-1 text-lg font-bold text-[#10233F] tabular-nums">{snap.buildId}</div>
         </div>
         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-4">
-          <div className="text-xs text-[#64748B]">Bộ nhớ trình duyệt</div>
+          <div className="text-xs text-[#64748B]">{t('hubUi.diagStorage')}</div>
           <div className="mt-1 text-sm font-bold text-[#10233F]">
-            {storageMeta.usingMemoryFallback ? 'Dự phòng bộ nhớ tạm' : 'Hoạt động ổn định'}
+            {storageMeta.usingMemoryFallback ? t('hubUi.diagStorageFallback') : t('hubUi.diagStorageOk')}
           </div>
         </div>
       </div>
 
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-3 text-sm">
-        <h2 className="font-bold text-[#10233F]">Trạng thái an toàn PUBLIC_DEMO</h2>
+        <h2 className="font-bold text-[#10233F]">{t('hubUi.diagSafetyHeading')}</h2>
         <p className="text-[#475569]">
-          Lập chỉ mục tìm kiếm (SEO indexing): <strong>{snap.indexingEnabled ? 'Bật' : 'Tắt (noindex)'}</strong>
+          {t('hubUi.diagIndexing')} <strong>{snap.indexingEnabled ? t('hubUi.diagOn') : t('hubUi.diagOff')}</strong>
         </p>
         <p className="text-[#475569]">
-          Tích hợp thanh toán / dịch vụ thật đang bật:{' '}
+          {t('hubUi.diagRealInt')}{' '}
           <strong>
-            {snap.realIntegrationsEnabled.length === 0 ? 'Không có (100% mô phỏng an toàn)' : snap.realIntegrationsEnabled.join(', ')}
+            {snap.realIntegrationsEnabled.length === 0 ? t('hubUi.diagNoneSim') : snap.realIntegrationsEnabled.join(', ')}
           </strong>
         </p>
         <p className="text-[#475569]">
-          Số mục dữ liệu bị hỏng đã tự cô lập: <strong>{storageMeta.isolatedCorruptKeys.length}</strong>
+          {t('hubUi.diagCorruptKeys')} <strong>{storageMeta.isolatedCorruptKeys.length}</strong>
         </p>
       </div>
 
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-3">
-        <h2 className="font-bold text-[#10233F]">Sự kiện lỗi gần đây trong phiên ({snap.recentEvents.length})</h2>
+        <h2 className="font-bold text-[#10233F]">{t('hubUi.diagEventsHeading', { count: snap.recentEvents.length })}</h2>
         {snap.recentEvents.length === 0 ? (
-          <p className="text-sm text-[#64748B]">Không có lỗi nào được ghi nhận trong phiên truy cập hiện tại.</p>
+          <p className="text-sm text-[#64748B]">{t('hubUi.diagNoEvents')}</p>
         ) : (
           <ul className="divide-y divide-[#E2E8F0] text-xs">
             {snap.recentEvents.map((evt) => (
@@ -350,7 +346,7 @@ export function DiagnosticsPage() {
       </div>
 
       <Link to={lp('/')} className="inline-flex rounded-xl bg-[#0066FF] text-white px-5 py-2.5 text-sm font-semibold">
-        Về trang chủ
+        {t('common.backHome')}
       </Link>
     </div>
   );

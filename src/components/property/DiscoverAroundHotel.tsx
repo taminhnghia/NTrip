@@ -15,7 +15,7 @@ interface DiscoverAroundHotelProps {
 }
 
 export function DiscoverAroundHotel({ propertyId, propertyName, destinationSlug }: DiscoverAroundHotelProps) {
-  const { locale, lp } = useI18n();
+  const { locale, lp, t } = useI18n();
   const { format: fmt } = useCurrency();
   const itineraries = useNTripStore((s) => s.itineraries);
   const upsertItinerary = useNTripStore((s) => s.upsertItinerary);
@@ -30,50 +30,50 @@ export function DiscoverAroundHotel({ propertyId, propertyName, destinationSlug 
   const cards = [
     ...nearbyCafes.map((v) => ({
       id: v.id,
-      kindLabel: 'Cà phê gần đây',
+      kindLabel: t('statesUi.aroundCoffee'),
       icon: Coffee,
       title: v.title[locale],
-      subtitle: `${v.openingHours} · ước tính trong khu vực`,
+      subtitle: t('statesUi.aroundCoffeeSub', { hours: v.openingHours }),
       image: v.images[0],
       priceVnd: v.options[0]?.priceVnd ?? 39000,
       to: `/coffee/${v.slug}/menu`,
     })),
     ...nearbyRestaurants.map((v) => ({
       id: v.id,
-      kindLabel: 'Nhà hàng',
+      kindLabel: t('statesUi.aroundRest'),
       icon: UtensilsCrossed,
       title: v.title[locale],
-      subtitle: `${v.openingHours} · đặt bàn kiểm tra trống`,
+      subtitle: t('statesUi.aroundRestSub', { hours: v.openingHours }),
       image: v.images[0],
       priceVnd: v.options[0]?.priceVnd ?? 150000,
       to: `/restaurants/${v.slug}/menu`,
     })),
     ...nearbySpas.map((v) => ({
       id: v.id,
-      kindLabel: 'Spa & Thư giãn',
+      kindLabel: t('statesUi.aroundSpa'),
       icon: Sparkles,
       title: v.title[locale],
-      subtitle: `${v.openingHours} · hẹn KTV`,
+      subtitle: t('statesUi.aroundSpaSub', { hours: v.openingHours }),
       image: v.images[0],
       priceVnd: v.options[0]?.priceVnd ?? 320000,
       to: `/wellness/${v.slug}/treatments`,
     })),
     ...nearbyBikes.map((b) => ({
       id: b.id,
-      kindLabel: 'Thuê xe',
+      kindLabel: t('statesUi.aroundBike'),
       icon: CarFront,
       title: b.name,
-      subtitle: 'Giao xe tận khách sạn (kiểm tra)',
+      subtitle: t('statesUi.aroundBikeSub'),
       image: b.images[0],
       priceVnd: b.dailyRateVnd,
       to: `/rentals/${b.slug}/availability`,
     })),
     ...nearbyWorkshops.map((w) => ({
       id: w.id,
-      kindLabel: 'Workshop',
+      kindLabel: t('statesUi.aroundWorkshop'),
       icon: Compass,
       title: w.title[locale],
-      subtitle: `${w.durationMinutes} phút`,
+      subtitle: t('statesUi.aroundMins', { min: w.durationMinutes }),
       image: w.images[0],
       priceVnd: w.pricePerPersonVnd,
       to: `/workshops/${w.slug}`,
@@ -85,7 +85,7 @@ export function DiscoverAroundHotel({ propertyId, propertyName, destinationSlug 
   const addToTrip = (title: string, costVnd: number) => {
     const trip = itineraries[0];
     if (!trip) {
-      showToast('Hãy tạo một lịch trình trong mục Lập lịch trình trước.');
+      showToast(t('statesUi.aroundNoTripToast'));
       return;
     }
     const day = trip.days[0];
@@ -103,8 +103,8 @@ export function DiscoverAroundHotel({ propertyId, propertyName, destinationSlug 
                   time: '15:00',
                   slot: 'afternoon',
                   type: 'attraction',
-                  title: `${title} (gần ${propertyName})`,
-                  note: `Từ chỗ nghỉ ${propertyId}`,
+                  title: t('statesUi.aroundNearNote', { title, name: propertyName }),
+                  note: t('statesUi.aroundFromStay', { id: propertyId }),
                   estimatedCostVnd: costVnd,
                 },
               ],
@@ -112,7 +112,7 @@ export function DiscoverAroundHotel({ propertyId, propertyName, destinationSlug 
           : d
       ),
     });
-    showToast(`Đã thêm "${title}" vào lịch trình.`);
+    showToast(t('statesUi.aroundAddedToast', { title }));
   };
 
   return (
@@ -121,14 +121,12 @@ export function DiscoverAroundHotel({ propertyId, propertyName, destinationSlug 
         <div>
           <h2 className="text-lg font-bold text-[#10233F] flex items-center gap-2">
             <MapPin className="h-4 w-4 text-[#0066FF]" />
-            Khám phá quanh chỗ nghỉ này
+            {t('statesUi.aroundTitle')}
           </h2>
-          <p className="text-xs text-[#64748B]">
-            Quán cà phê, ăn uống, thuê xe và trải nghiệm cùng khu vực — khoảng cách chỉ mang tính tham khảo (không phải chỉ đường giao thông trực tiếp).
-          </p>
+          <p className="text-xs text-[#64748B]">{t('statesUi.aroundDesc')}</p>
         </div>
         <Link to={lp(`/near-me?city=${destinationSlug}`)} className="text-xs font-semibold text-[#0066FF] hover:underline shrink-0">
-          Xem tất cả quanh đây
+          {t('statesUi.aroundAll')}
         </Link>
       </div>
 
@@ -155,7 +153,7 @@ export function DiscoverAroundHotel({ propertyId, propertyName, destinationSlug 
                     to={lp(c.to)}
                     className="flex-1 min-h-[36px] inline-flex items-center justify-center rounded-xl bg-[#0066FF] px-3 text-xs font-semibold text-white hover:bg-[#0052CC]"
                   >
-                    Đặt dịch vụ
+                    {t('statesUi.aroundBook')}
                   </Link>
                   <button
                     type="button"
@@ -163,7 +161,7 @@ export function DiscoverAroundHotel({ propertyId, propertyName, destinationSlug 
                     className="min-h-[36px] inline-flex items-center justify-center gap-1 rounded-xl border border-[#E2E8F0] px-3 text-xs font-semibold text-[#172B4D] hover:bg-[#F8FAFC]"
                   >
                     <CalendarPlus className="h-3.5 w-3.5" />
-                    Lịch trình
+                    {t('statesUi.aroundPlan')}
                   </button>
                 </div>
               </div>

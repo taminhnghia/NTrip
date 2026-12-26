@@ -80,7 +80,7 @@ const QUICK_ACTIONS_BY_LOCALE = {
 } as const;
 
 export function NaviAIPage() {
-  const { locale, currency, lp } = useI18n();
+  const { locale, currency, lp, t } = useI18n();
   const QUICK_ACTIONS = QUICK_ACTIONS_BY_LOCALE[locale] ?? QUICK_ACTIONS_BY_LOCALE.vi;
   const { format: fmt } = useCurrency();
   const navigate = useNavigate();
@@ -98,16 +98,12 @@ export function NaviAIPage() {
         serviceKinds: [],
       }
     : undefined;
-  const initialDraft = destObj
-    ? locale === 'vi'
-      ? `Gợi ý lịch trình & dịch vụ nổi bật tại ${destObj.name.vi}`
-      : `Suggest itinerary & top services in ${destObj.name[locale]}`
-    : '';
+  const initialDraft = destObj ? t('naviUi.defaultDraft', { name: destObj.name[locale] }) : '';
 
   const [sessions, setSessions] = useState<NaviSession[]>([
     {
       id: 'sess-default',
-      title: destObj ? destObj.name[locale] : 'Cuộc trò chuyện mới',
+      title: destObj ? destObj.name[locale] : t('naviUi.newChat'),
       context: initialContext,
       items: [],
     },
@@ -144,7 +140,7 @@ export function NaviAIPage() {
 
   const handleNewSession = () => {
     const id = `sess-${Date.now()}`;
-    setSessions((prev) => [{ id, title: 'Cuộc trò chuyện mới', items: [] }, ...prev]);
+    setSessions((prev) => [{ id, title: t('naviUi.newChat'), items: [] }, ...prev]);
     setActiveSessionId(id);
   };
 
@@ -152,7 +148,7 @@ export function NaviAIPage() {
     setSessions((prev) => {
       const next = prev.filter((s) => s.id !== id);
       if (next.length === 0) {
-        const fresh = { id: `sess-${Date.now()}`, title: 'Cuộc trò chuyện mới', items: [] };
+        const fresh = { id: `sess-${Date.now()}`, title: t('naviUi.newChat'), items: [] };
         setActiveSessionId(fresh.id);
         return [fresh];
       }
@@ -164,7 +160,7 @@ export function NaviAIPage() {
   const handleRenameSession = (id: string) => {
     const target = sessions.find((s) => s.id === id);
     if (!target) return;
-    const label = target.title === 'Cuộc trò chuyện mới' ? 'Chuyến đi Đà Lạt (Đã lưu)' : `${target.title} ★`;
+    const label = target.title === t('naviUi.newChat') ? t('naviUi.savedTrip') : `${target.title} ★`;
     setSessions((prev) => prev.map((s) => (s.id === id ? { ...s, title: label } : s)));
   };
 
@@ -190,7 +186,7 @@ export function NaviAIPage() {
       serviceId: card.id,
       serviceSlug: card.bookingPath.split('/').pop() || card.id,
       title: card.title,
-      subtitle: `${card.location} · thêm từ Navi`,
+      subtitle: t('naviUi.addedFromNavi', { loc: card.location }),
       image: card.image,
       destinationSlug: card.destinationSlug,
       supplierId: 'sup-navi-demo',
@@ -209,7 +205,7 @@ export function NaviAIPage() {
       cancellationPolicy: 'free_24h',
       metadata: { source: 'navi_concierge_v25' },
     });
-    showToast(`Đã thêm "${card.title}" vào giỏ dịch vụ.`);
+    showToast(t('naviUi.addedToast', { title: card.title }));
   };
 
   const handleConvertToTrip = (reply: NaviConciergeReply) => {
@@ -225,14 +221,13 @@ export function NaviAIPage() {
       title: reply.suggestedTripTitle,
     });
     upsertItinerary(trip);
-    showToast('Đã chuyển gợi ý sang Lập lịch trình.');
+    showToast(t('naviUi.convertedToast'));
     navigate(lp('/planner'));
   };
 
   return (
     <div className="max-w-[1360px] mx-auto px-4 sm:px-6 py-8">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Session History Sidebar */}
         <aside className="lg:col-span-3 rounded-2xl border border-[#E2E8F0] bg-white p-4 space-y-3">
           <button
             type="button"
@@ -240,7 +235,7 @@ export function NaviAIPage() {
             className="w-full min-h-[42px] inline-flex items-center justify-center gap-2 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] px-4 text-xs font-semibold text-white"
           >
             <MessageSquarePlus className="h-4 w-4" />
-            Cuộc trò chuyện mới
+            {t('naviUi.newChat')}
           </button>
 
           <div className="space-y-1.5 max-h-[300px] overflow-y-auto">
@@ -263,7 +258,7 @@ export function NaviAIPage() {
                 <button
                   type="button"
                   onClick={() => handleRenameSession(sess.id)}
-                  aria-label="Đánh dấu cuộc trò chuyện"
+                  aria-label={t('naviUi.renameAria')}
                   className="text-[11px] opacity-70 hover:opacity-100"
                 >
                   ✎
@@ -271,7 +266,7 @@ export function NaviAIPage() {
                 <button
                   type="button"
                   onClick={() => handleDeleteSession(sess.id)}
-                  aria-label="Xóa cuộc trò chuyện"
+                  aria-label={t('naviUi.deleteAria')}
                   className="text-[#DC2626] opacity-70 hover:opacity-100"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -281,26 +276,20 @@ export function NaviAIPage() {
           </div>
 
           <p className="text-[11px] text-[#64748B] leading-relaxed border-t border-[#E2E8F0] pt-3">
-            Navi đang chạy bộ quy tắc cục bộ trên dữ liệu mẫu NTrip (chưa kết nối mô hình AI bên ngoài). Mọi thông tin ở lại trên thiết bị của bạn.
+            {t('naviUi.disclaimer')}
           </p>
         </aside>
 
-        {/* Main Chat Area */}
         <section className="lg:col-span-9 space-y-6">
           <div className="rounded-2xl border border-[#E2E8F0] bg-[#10233F] text-white p-6 space-y-2">
             <div className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#00E0CE]">
               <Sparkles className="h-4 w-4" />
-              Trợ lý du lịch Navi · Phiên bản trải nghiệm cục bộ
+              {t('naviUi.badge')}
             </div>
-            <h1 className="text-xl sm:text-2xl font-bold">
-              Chào bạn! Hôm nay Navi có thể giúp gì cho chuyến đi của bạn?
-            </h1>
-            <p className="text-xs sm:text-sm text-white/80">
-              Tìm phòng theo giờ, đặt cà phê, thuê xe máy, lập lịch trình, tính ngân sách — dựa hoàn toàn trên danh mục có thật của NTrip.
-            </p>
+            <h1 className="text-xl sm:text-2xl font-bold">{t('naviUi.heroTitle')}</h1>
+            <p className="text-xs sm:text-sm text-white/80">{t('naviUi.heroDesc')}</p>
           </div>
 
-          {/* 8 Quick Actions */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
             {QUICK_ACTIONS.map((prompt) => (
               <button
@@ -314,7 +303,6 @@ export function NaviAIPage() {
             ))}
           </div>
 
-          {/* Messages */}
           <div className="space-y-5">
             {activeSession.items.map((item) => {
               if (item.role === 'user') {
@@ -328,13 +316,13 @@ export function NaviAIPage() {
               }
 
               const chips = [
-                item.intent.destinationName ? `Điểm đến: ${item.intent.destinationName}` : null,
-                item.intent.relativeDateLabel ? `Thời điểm: ${item.intent.relativeDateLabel}` : null,
-                item.intent.durationDays ? `${item.intent.durationDays} ngày` : null,
-                item.intent.durationHours ? `${item.intent.durationHours} giờ` : null,
-                item.intent.guests ? `${item.intent.guests} khách` : null,
-                item.intent.budgetVnd ? `Ngân sách: ${fmt(item.intent.budgetVnd)}` : null,
-                ...item.intent.amenities.map((a) => `Tiện ích: ${a}`),
+                item.intent.destinationName ? t('naviUi.chipDest', { v: item.intent.destinationName }) : null,
+                item.intent.relativeDateLabel ? t('naviUi.chipWhen', { v: item.intent.relativeDateLabel }) : null,
+                item.intent.durationDays ? t('naviUi.chipDays', { v: item.intent.durationDays }) : null,
+                item.intent.durationHours ? t('naviUi.chipHours', { v: item.intent.durationHours }) : null,
+                item.intent.guests ? t('naviUi.chipGuests', { v: item.intent.guests }) : null,
+                item.intent.budgetVnd ? t('naviUi.chipBudget', { v: fmt(item.intent.budgetVnd) }) : null,
+                ...item.intent.amenities.map((a) => t('naviUi.chipAmenity', { v: a })),
               ].filter(Boolean) as string[];
 
               return (
@@ -356,7 +344,7 @@ export function NaviAIPage() {
                                 type="button"
                                 onClick={() => setDisabledChips((prev) => ({ ...prev, [key]: true }))}
                                 className="inline-flex items-center gap-1 rounded-lg bg-[#EFF6FF] px-2.5 py-1 text-[11px] font-medium text-[#0066FF]"
-                                title="Bấm để bỏ điều kiện"
+                                title={t('naviUi.removeChipTitle')}
                               >
                                 {chip}
                                 <X className="h-3 w-3" />
@@ -397,14 +385,14 @@ export function NaviAIPage() {
                                 to={lp(card.detailPath)}
                                 className="flex-1 min-h-[34px] inline-flex items-center justify-center rounded-lg bg-[#0066FF] px-2.5 text-[11px] font-semibold text-white"
                               >
-                                Xem & đặt
+                                {t('naviUi.viewBookBtn')}
                               </Link>
                               {card.entityKind !== 'stay' && (
                                 <button
                                   type="button"
                                   onClick={() => handleAddCardToCart(card)}
                                   className="min-h-[34px] inline-flex items-center justify-center rounded-lg border border-[#E2E8F0] px-2.5 text-[11px] font-semibold text-[#172B4D] hover:bg-[#F8FAFC]"
-                                  title="Thêm vào giỏ"
+                                  title={t('naviUi.addCartTitle')}
                                 >
                                   <ShoppingBag className="h-3.5 w-3.5" />
                                 </button>
@@ -418,7 +406,7 @@ export function NaviAIPage() {
 
                   {item.intent.clarificationOptions.length > 0 && item.intent.needsClarification && (
                     <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#F1F5F9] text-xs">
-                      <span className="text-[#64748B]">Bạn muốn làm rõ hơn:</span>
+                      <span className="text-[#64748B]">{t('naviUi.clarifyLabel')}</span>
                       {item.intent.clarificationOptions.map((opt) => (
                         <button
                           key={opt}
@@ -439,7 +427,7 @@ export function NaviAIPage() {
                       className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl bg-[#10233F] px-3.5 text-xs font-semibold text-white"
                     >
                       <CalendarPlus className="h-3.5 w-3.5" />
-                      Chuyển thành lịch trình
+                      {t('naviUi.convertBtn')}
                     </button>
                   </div>
                 </div>
@@ -447,7 +435,6 @@ export function NaviAIPage() {
             })}
           </div>
 
-          {/* Input */}
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -459,7 +446,7 @@ export function NaviAIPage() {
               type="text"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Ví dụ: Cuối tuần này đi Đà Lạt 2 người 3 triệu..."
+              placeholder={t('naviUi.inputPh')}
               className="flex-1 bg-transparent px-3 py-2 text-sm focus:outline-none"
             />
             <button
@@ -467,7 +454,7 @@ export function NaviAIPage() {
               className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white px-5 text-sm font-semibold whitespace-nowrap"
             >
               <Send className="h-4 w-4" />
-              <span>Gửi</span>
+              <span>{t('naviUi.sendBtn')}</span>
             </button>
           </form>
         </section>

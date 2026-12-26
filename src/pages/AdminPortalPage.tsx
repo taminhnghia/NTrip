@@ -22,6 +22,7 @@ import {
   getCanonicalCatalogSummary,
   getCatalogCompletenessSummary,
 } from '@/services/canonicalCatalogService';
+import { ServiceActivationWizard } from '@/components/admin/ServiceActivationWizard';
 
 type AdminTab = 'overview' | 'catalog' | 'control_center' | 'bi';
 
@@ -476,6 +477,13 @@ export function AdminPortalPage() {
               </table>
             </div>
           </section>
+
+          <ServiceActivationWizard
+            integrations={ccData.integrations}
+            controlCenterSource={ccData.source}
+            onRefreshProbe={probeControlCenter}
+            probing={probing}
+          />
 
           <section data-testid="admin-env-wizard" className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">

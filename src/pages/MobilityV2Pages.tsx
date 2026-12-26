@@ -43,10 +43,10 @@ const HANDOVER_SEQUENCE: VehicleHandoverStatus[] = [
 ];
 
 export function MobilityHubPage() {
-  const { locale, lp } = useI18n();
+  const { locale, lp, t } = useI18n();
   const { format: fmt } = useCurrency();
-  const [origin, setOrigin] = useState('Sân bay Đà Nẵng (DAD)');
-  const [destination, setDestination] = useState('Phố Cổ Hội An');
+  const [origin, setOrigin] = useState('Da Nang Airport (DAD)');
+  const [destination, setDestination] = useState('Hoi An Ancient Town');
   const [stops, setStops] = useState(0);
   const routeEst = useMemo(
     () => estimateDemoRoute({ origin, destination, extraStopsCount: stops }),
@@ -64,27 +64,27 @@ export function MobilityHubPage() {
             NTrip Mobility V2 · Demo Simulation
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold">
-            Thuê xe linh hoạt, xe điện & đưa đón sân bay
+            {t('mobilityV2Ui.hubTitle')}
           </h1>
           <p className="text-sm text-white/80">
-            Quản lý {DEMO_VEHICLES.length} dòng xe ({fleetUnits.length} đơn vị xe vật lý mô phỏng), tách biệt tiền cọc khỏi phí thuê, hỗ trợ quy trình giao/nhận số hóa và ước tính lộ trình Demo.
+            {t('mobilityV2Ui.hubDesc', { vehicles: DEMO_VEHICLES.length, units: fleetUnits.length })}
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Link to={lp('/rentals/motorbikes')} className="rounded-xl bg-[#0066FF] hover:bg-[#0052CC] px-4 py-2.5 text-xs font-semibold text-white">
-            Xe máy
+            {t('mobilityV2Ui.catMotorbikes')}
           </Link>
           <Link to={lp('/rentals/cars')} className="rounded-xl bg-white/10 hover:bg-white/20 px-4 py-2.5 text-xs font-semibold text-white">
-            Ô tô tự lái
+            {t('mobilityV2Ui.catCars')}
           </Link>
           <Link to={lp('/rentals/electric')} className="rounded-xl bg-white/10 hover:bg-white/20 px-4 py-2.5 text-xs font-semibold text-white">
-            Xe điện ({electricCount})
+            {t('mobilityV2Ui.catElectric', { count: electricCount })}
           </Link>
           <Link to={lp('/rentals/bicycles')} className="rounded-xl bg-white/10 hover:bg-white/20 px-4 py-2.5 text-xs font-semibold text-white">
-            Xe đạp
+            {t('mobilityV2Ui.catBicycles')}
           </Link>
           <Link to={lp('/rentals/with-driver')} className="rounded-xl bg-white/10 hover:bg-white/20 px-4 py-2.5 text-xs font-semibold text-white">
-            Có tài xế
+            {t('mobilityV2Ui.catWithDriver')}
           </Link>
         </div>
       </div>
@@ -92,10 +92,10 @@ export function MobilityHubPage() {
       {/* Category shortcuts */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { to: '/transfers/airport', icon: Navigation, title: 'Đưa đón sân bay', desc: 'Chờ miễn phí 60 phút, giá cố định mô phỏng.' },
-          { to: '/transfers/private', icon: Car, title: 'Xe riêng theo giờ', desc: 'Chủ động điểm dừng, linh hoạt lịch trình.' },
-          { to: '/transfers/intercity', icon: Compass, title: 'Liên tỉnh', desc: 'Đà Nẵng–Hội An, sân bay–resort và nhiều tuyến.' },
-          { to: '/my-transfers', icon: Clock, title: 'Chuyến đưa đón của tôi', desc: 'Theo dõi và hủy hoàn tiền Demo an toàn.' },
+          { to: '/transfers/airport', icon: Navigation, title: t('mobilityV2Ui.scAirportTitle'), desc: t('mobilityV2Ui.scAirportDesc') },
+          { to: '/transfers/private', icon: Car, title: t('mobilityV2Ui.scPrivateTitle'), desc: t('mobilityV2Ui.scPrivateDesc') },
+          { to: '/transfers/intercity', icon: Compass, title: t('mobilityV2Ui.scIntercityTitle'), desc: t('mobilityV2Ui.scIntercityDesc') },
+          { to: '/my-transfers', icon: Clock, title: t('mobilityV2Ui.scMyTransfersTitle'), desc: t('mobilityV2Ui.scMyTransfersDesc') },
         ].map(({ to, icon: Icon, title, desc }) => (
           <Link
             key={to}
@@ -113,8 +113,8 @@ export function MobilityHubPage() {
       <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
-            <h2 className="text-lg font-bold text-[#172B4D]">Ước tính lộ trình mô phỏng (Demo)</h2>
-            <p className="text-xs text-[#64748B]">Không sử dụng GPS trực tiếp, bản đồ kẹt xe hay theo dõi chuyến bay thực tế.</p>
+            <h2 className="text-lg font-bold text-[#172B4D]">{t('mobilityV2Ui.routeTitle')}</h2>
+            <p className="text-xs text-[#64748B]">{t('mobilityV2Ui.routeDesc')}</p>
           </div>
           <span className="text-xs font-medium text-[#B45309] bg-[#FEF3C7] px-2.5 py-1 rounded-lg">
             Simulated Estimate
@@ -124,13 +124,13 @@ export function MobilityHubPage() {
           <input
             value={origin}
             onChange={(e) => setOrigin(e.target.value)}
-            placeholder="Điểm đón"
+            placeholder={t('mobilityV2Ui.pickupPh')}
             className="h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm"
           />
           <input
             value={destination}
             onChange={(e) => setDestination(e.target.value)}
-            placeholder="Điểm đến"
+            placeholder={t('mobilityV2Ui.destPh')}
             className="h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm"
           />
           <select
@@ -138,14 +138,14 @@ export function MobilityHubPage() {
             onChange={(e) => setStops(Number(e.target.value))}
             className="h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm bg-white"
           >
-            <option value={0}>0 điểm dừng phụ</option>
-            <option value={1}>1 điểm dừng (+15p)</option>
-            <option value={2}>2 điểm dừng (+30p)</option>
-            <option value={3}>3 điểm dừng (+45p)</option>
+            <option value={0}>{t('mobilityV2Ui.stop0')}</option>
+            <option value={1}>{t('mobilityV2Ui.stop1')}</option>
+            <option value={2}>{t('mobilityV2Ui.stop2')}</option>
+            <option value={3}>{t('mobilityV2Ui.stop3')}</option>
           </select>
           <div className="h-10 rounded-xl bg-[#F6F8FC] border border-[#E2E8F0] px-3 flex items-center justify-between text-sm font-semibold text-[#10233F] tabular-nums">
             <span>{routeEst.estimatedDistanceKm} km</span>
-            <span>~{routeEst.estimatedDurationMinutes} phút</span>
+            <span>{t('mobilityV2Ui.minutesUnit', { min: routeEst.estimatedDurationMinutes })}</span>
           </div>
         </div>
       </section>
@@ -153,9 +153,9 @@ export function MobilityHubPage() {
       {/* Featured Vehicles */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-[#172B4D]">Xe nổi bật hỗ trợ thuê linh hoạt</h2>
+          <h2 className="text-lg font-bold text-[#172B4D]">{t('mobilityV2Ui.featuredTitle')}</h2>
           <Link to={lp('/rentals')} className="text-xs font-semibold text-[#0066FF] hover:underline">
-            Xem tất cả
+            {t('mobilityV2Ui.viewAll')}
           </Link>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -172,15 +172,15 @@ export function MobilityHubPage() {
                 </div>
                 <div className="space-y-2">
                   <div className="flex items-baseline justify-between text-xs">
-                    <span className="font-bold text-[#10233F] tabular-nums">{fmt(v.dailyRateVnd)}/ngày</span>
-                    <span className="text-[#64748B] tabular-nums">Cọc riêng: {fmt(v.securityDepositVnd)}</span>
+                    <span className="font-bold text-[#10233F] tabular-nums">{fmt(v.dailyRateVnd)}{t('mobilityV2Ui.perDay')}</span>
+                    <span className="text-[#64748B] tabular-nums">{t('mobilityV2Ui.separateDeposit', { amt: fmt(v.securityDepositVnd) })}</span>
                   </div>
                   <div className="flex gap-2">
                     <Link to={lp(`/rentals/${v.slug}/availability`)} className="flex-1 h-9 rounded-xl border border-[#E2E8F0] hover:border-[#0066FF] text-xs font-semibold flex items-center justify-center">
-                      Lịch trống
+                      {t('mobilityV2Ui.availBtn')}
                     </Link>
                     <Link to={lp(`/rentals/${v.slug}/checkout`)} className="flex-1 h-9 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white text-xs font-semibold flex items-center justify-center">
-                      Thuê ngay
+                      {t('mobilityV2Ui.rentNowBtn')}
                     </Link>
                   </div>
                 </div>
@@ -193,9 +193,9 @@ export function MobilityHubPage() {
       {/* Transfers highlight */}
       <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-[#172B4D]">Tuyến đưa đón phổ biến (Demo)</h2>
+          <h2 className="text-lg font-bold text-[#172B4D]">{t('mobilityV2Ui.popularTransfersTitle')}</h2>
           <Link to={lp('/transfers')} className="text-xs font-semibold text-[#0066FF] hover:underline">
-            Tất cả tuyến
+            {t('mobilityV2Ui.allRoutes')}
           </Link>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
@@ -214,7 +214,7 @@ export function MobilityHubPage() {
 }
 
 export function MobilityCategoryListPage({ filter }: { filter: 'bicycles' | 'electric' | 'with_driver' }) {
-  const { locale, lp } = useI18n();
+  const { locale, lp, t } = useI18n();
   const { format: fmt } = useCurrency();
 
   const items = useMemo(() => {
@@ -224,9 +224,9 @@ export function MobilityCategoryListPage({ filter }: { filter: 'bicycles' | 'ele
   }, [filter]);
 
   const meta = {
-    bicycles: { title: 'Thuê xe đạp & xe nhẹ dạo phố (Demo)', desc: 'Dành cho trải nghiệm dạo biển, phố cổ và hồ Xuân Hương. Dữ liệu minh họa chế độ Demo.', icon: Bike },
-    electric: { title: 'Xe điện xanh (Electric Mobility)', desc: 'Giảm tiếng ồn, tiết kiệm nhiên liệu. Phí sạc pin tùy chọn hiển thị minh bạch.', icon: Zap },
-    with_driver: { title: 'Thuê xe kèm tài xế riêng (Demo)', desc: 'Tài xế địa phương am hiểu cung đường, tách riêng phụ phí làm thêm giờ.', icon: Car },
+    bicycles: { title: t('mobilityV2Ui.catBikeTitle'), desc: t('mobilityV2Ui.catBikeDesc'), icon: Bike },
+    electric: { title: t('mobilityV2Ui.catElecTitle'), desc: t('mobilityV2Ui.catElecDesc'), icon: Zap },
+    with_driver: { title: t('mobilityV2Ui.catDriverTitle'), desc: t('mobilityV2Ui.catDriverDesc'), icon: Car },
   }[filter];
 
   const Icon = meta.icon;
@@ -245,7 +245,7 @@ export function MobilityCategoryListPage({ filter }: { filter: 'bicycles' | 'ele
       </div>
       {items.length === 0 ? (
         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-8 text-center text-sm text-[#64748B]">
-          Chưa có mẫu xe phù hợp trong bộ dữ liệu Demo hiện tại.
+          {t('mobilityV2Ui.catEmpty')}
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -260,15 +260,15 @@ export function MobilityCategoryListPage({ filter }: { filter: 'bicycles' | 'ele
                   <p className="text-xs text-[#64748B] mt-1">{v.description[locale]}</p>
                 </div>
                 <div className="flex justify-between text-xs border-t border-[#F1F5F9] pt-2">
-                  <span className="font-bold text-[#10233F] tabular-nums">{fmt(v.dailyRateVnd)}/ngày</span>
-                  <span className="text-[#64748B] tabular-nums">Cọc: {fmt(v.securityDepositVnd)}</span>
+                  <span className="font-bold text-[#10233F] tabular-nums">{fmt(v.dailyRateVnd)}{t('mobilityV2Ui.perDay')}</span>
+                  <span className="text-[#64748B] tabular-nums">{t('mobilityV2Ui.depositShort', { amt: fmt(v.securityDepositVnd) })}</span>
                 </div>
                 <div className="flex gap-2">
                   <Link to={lp(`/rentals/${v.slug}/availability`)} className="flex-1 h-9 rounded-xl border border-[#E2E8F0] text-xs font-semibold flex items-center justify-center hover:border-[#0066FF]">
-                    Xem xe vật lý
+                    {t('mobilityV2Ui.viewUnitsBtn')}
                   </Link>
                   <Link to={lp(`/rentals/${v.slug}/checkout`)} className="flex-1 h-9 rounded-xl bg-[#0066FF] text-white text-xs font-semibold flex items-center justify-center">
-                    Đặt thuê V2
+                    {t('mobilityV2Ui.bookV2Btn')}
                   </Link>
                 </div>
               </div>
@@ -282,11 +282,11 @@ export function MobilityCategoryListPage({ filter }: { filter: 'bicycles' | 'ele
 
 export function RentalAvailabilityPage() {
   const { slug = '' } = useParams<{ slug: string }>();
-  const { lp } = useI18n();
+  const { lp, t } = useI18n();
   const vehicle = DEMO_VEHICLES.find((v) => v.slug === slug);
 
   if (!vehicle) {
-    return <div className="max-w-3xl mx-auto px-4 py-16 text-center text-sm text-[#64748B]">Không tìm thấy phương tiện.</div>;
+    return <div className="max-w-3xl mx-auto px-4 py-16 text-center text-sm text-[#64748B]">{t('mobilityV2Ui.vehicleNotFound')}</div>;
   }
 
   const units = generateVehicleUnits([vehicle]);
@@ -294,12 +294,12 @@ export function RentalAvailabilityPage() {
   return (
     <div className="max-w-[1000px] mx-auto px-4 sm:px-6 py-8 space-y-6">
       <Link to={lp(`/rentals/${vehicle.slug}`)} className="inline-flex items-center gap-1.5 text-sm text-[#64748B] hover:text-[#0066FF]">
-        <ArrowLeft className="h-4 w-4" /> Quay lại {vehicle.name}
+        <ArrowLeft className="h-4 w-4" /> {t('mobilityV2Ui.backToVehicle', { name: vehicle.name })}
       </Link>
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-2">
-        <h1 className="text-2xl font-bold text-[#172B4D]">Tình trạng đơn vị xe vật lý — {vehicle.name}</h1>
+        <h1 className="text-2xl font-bold text-[#172B4D]">{t('mobilityV2Ui.unitsTitle', { name: vehicle.name })}</h1>
         <p className="text-xs text-[#64748B]">
-          Tách biệt VehicleListing và VehicleUnit (đệm vệ sinh {vehicle.turnaroundBufferMinutes} phút + đệm giao xe 30 phút). Không lộ biển số/giấy tờ riêng tư.
+          {t('mobilityV2Ui.unitsDesc', { buf: vehicle.turnaroundBufferMinutes })}
         </p>
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -312,15 +312,15 @@ export function RentalAvailabilityPage() {
               </span>
             </div>
             <div className="text-xs text-[#64748B] space-y-1">
-              <div>Bảo dưỡng: <strong className="text-[#172B4D]">{u.maintenanceStatus}</strong></div>
-              <div>Mức nhiên liệu/pin: <strong className="text-[#172B4D] tabular-nums">{u.energyLevelPercent}%</strong></div>
-              <div>Số km (Demo): <strong className="text-[#172B4D] tabular-nums">{u.mileageKm.toLocaleString()} km</strong></div>
+              <div>{t('mobilityV2Ui.unitMaint')} <strong className="text-[#172B4D]">{u.maintenanceStatus}</strong></div>
+              <div>{t('mobilityV2Ui.unitEnergy')} <strong className="text-[#172B4D] tabular-nums">{u.energyLevelPercent}%</strong></div>
+              <div>{t('mobilityV2Ui.unitMileage')} <strong className="text-[#172B4D] tabular-nums">{u.mileageKm.toLocaleString()} km</strong></div>
             </div>
           </div>
         ))}
       </div>
       <Link to={lp(`/rentals/${vehicle.slug}/checkout`)} className="inline-flex h-11 px-6 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white text-sm font-semibold items-center">
-        Tiếp tục cấu hình & báo giá V2
+        {t('mobilityV2Ui.continueQuoteBtn')}
       </Link>
     </div>
   );
@@ -328,7 +328,7 @@ export function RentalAvailabilityPage() {
 
 export function RentalCheckoutV2Page() {
   const { slug = '' } = useParams<{ slug: string }>();
-  const { lp } = useI18n();
+  const { locale, lp, t } = useI18n();
   const { format: fmt } = useCurrency();
   const navigate = useNavigate();
   const vehicle = DEMO_VEHICLES.find((v) => v.slug === slug);
@@ -383,12 +383,12 @@ export function RentalCheckoutV2Page() {
   ]);
 
   if (!vehicle || !quote) {
-    return <div className="max-w-3xl mx-auto px-4 py-16 text-center text-sm text-[#64748B]">Không tìm thấy phương tiện.</div>;
+    return <div className="max-w-3xl mx-auto px-4 py-16 text-center text-sm text-[#64748B]">{t('mobilityV2Ui.vehicleNotFound')}</div>;
   }
 
   const handleConfirm = (goCart: boolean) => {
     if (!quote.valid) {
-      showToast('Khung thời gian thuê không hợp lệ.');
+      showToast(t('mobilityV2Ui.invalidRangeToast'));
       return;
     }
     const unit = generateVehicleUnits([vehicle])[0];
@@ -400,8 +400,8 @@ export function RentalCheckoutV2Page() {
       status: 'CONFIRMED',
       pickupMethod: airportPickup ? 'airport_pickup' : hotelDelivery ? 'hotel_delivery' : 'supplier',
       returnMethod: differentReturn ? 'different_branch' : 'same_branch',
-      pickupLocation: hotelDelivery ? 'Giao tận nơi lưu trú (Demo)' : vehicle.pickupLocations[0]?.vi ?? 'Trung tâm (Demo)',
-      returnLocation: differentReturn ? 'Điểm trả khác (Demo)' : vehicle.pickupLocations[0]?.vi ?? 'Trung tâm (Demo)',
+      pickupLocation: hotelDelivery ? 'Hotel Delivery (Demo)' : vehicle.pickupLocations[0]?.[locale] ?? 'Central Hub (Demo)',
+      returnLocation: differentReturn ? 'Alternate Branch (Demo)' : vehicle.pickupLocations[0]?.[locale] ?? 'Central Hub (Demo)',
       startIso,
       endIso,
       depositHeldVnd: quote.refundableDepositVnd,
@@ -437,10 +437,10 @@ export function RentalCheckoutV2Page() {
         cancellationPolicy: vehicle.cancellationPolicy,
         metadata: { handoverId: handover.id, selectedMode: quote.selectedMode },
       });
-      showToast('Đã thêm thuê xe V2 vào Giỏ thông minh.');
+      showToast(t('mobilityV2Ui.addedCartToast'));
       navigate(lp('/cart'));
     } else {
-      showToast('Đã tạo hồ sơ bàn giao xe Demo.');
+      showToast(t('mobilityV2Ui.createdHandoverToast'));
       navigate(lp(`/my-rentals/${handover.id}`));
     }
   };
@@ -452,20 +452,20 @@ export function RentalCheckoutV2Page() {
       </Link>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-7 rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-5">
-          <h1 className="text-xl font-bold text-[#172B4D]">Cấu hình thuê xe V2 — {vehicle.name}</h1>
+          <h1 className="text-xl font-bold text-[#172B4D]">{t('mobilityV2Ui.checkoutTitle', { name: vehicle.name })}</h1>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-xs text-[#64748B] mb-1">Nhận xe</label>
+              <label className="block text-xs text-[#64748B] mb-1">{t('mobilityV2Ui.pickupTimeLabel')}</label>
               <input type="datetime-local" value={startIso} onChange={(e) => setStartIso(e.target.value)} className="w-full h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm tabular-nums" />
             </div>
             <div>
-              <label className="block text-xs text-[#64748B] mb-1">Trả xe</label>
+              <label className="block text-xs text-[#64748B] mb-1">{t('mobilityV2Ui.returnTimeLabel')}</label>
               <input type="datetime-local" value={endIso} onChange={(e) => setEndIso(e.target.value)} className="w-full h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm tabular-nums" />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs text-[#64748B] mb-1.5">Chế độ thuê</label>
+            <label className="block text-xs text-[#64748B] mb-1.5">{t('mobilityV2Ui.modeLabel')}</label>
             <div className="flex flex-wrap gap-2">
               {(['hourly', 'half_day', 'overnight', 'full_day', 'rolling_24h', 'weekly', 'monthly'] as MobilityRentalMode[]).map((m) => (
                 <button
@@ -486,14 +486,14 @@ export function RentalCheckoutV2Page() {
             <div className="rounded-xl border border-[#99F6E4] bg-[#F0FDFA] p-3 flex items-center justify-between gap-3">
               <div className="text-xs text-[#0F766E]">
                 <Sparkles className="inline h-3.5 w-3.5 mr-1" />
-                Gói <strong>{quote.recommendedMode}</strong> tiết kiệm <strong>{fmt(quote.savingsVsSelectedVnd)}</strong> (hệ thống không tự đổi).
+                {t('mobilityV2Ui.recommendText', { mode: quote.recommendedMode, amt: fmt(quote.savingsVsSelectedVnd) })}
               </div>
               <button
                 type="button"
                 onClick={() => setRequestedMode(quote.recommendedMode)}
                 className="px-2.5 py-1 rounded-lg bg-[#0F766E] text-white text-xs font-semibold shrink-0"
               >
-                Áp dụng
+                {t('mobilityV2Ui.applyBtn')}
               </button>
             </div>
           )}
@@ -501,82 +501,82 @@ export function RentalCheckoutV2Page() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
             <label className="flex items-center gap-2 p-2.5 rounded-xl border border-[#E2E8F0] cursor-pointer">
               <input type="checkbox" checked={hotelDelivery} onChange={(e) => setHotelDelivery(e.target.checked)} disabled={!vehicle.hotelDeliveryAvailable} />
-              <span>Giao tận nơi lưu trú ({fmt(vehicle.hotelDeliveryFeeVnd)})</span>
+              <span>{t('mobilityV2Ui.optDelivery', { amt: fmt(vehicle.hotelDeliveryFeeVnd) })}</span>
             </label>
             <label className="flex items-center gap-2 p-2.5 rounded-xl border border-[#E2E8F0] cursor-pointer">
               <input type="checkbox" checked={airportPickup} onChange={(e) => setAirportPickup(e.target.checked)} disabled={!vehicle.airportPickupAvailable} />
-              <span>Nhận tại sân bay ({fmt(vehicle.airportPickupFeeVnd)})</span>
+              <span>{t('mobilityV2Ui.optAirport', { amt: fmt(vehicle.airportPickupFeeVnd) })}</span>
             </label>
             <label className="flex items-center gap-2 p-2.5 rounded-xl border border-[#E2E8F0] cursor-pointer">
               <input type="checkbox" checked={differentReturn} onChange={(e) => setDifferentReturn(e.target.checked)} disabled={!vehicle.differentReturnAllowed} />
-              <span>Trả khác chi nhánh ({fmt(vehicle.differentReturnFeeVnd)})</span>
+              <span>{t('mobilityV2Ui.optDiffReturn', { amt: fmt(vehicle.differentReturnFeeVnd) })}</span>
             </label>
             <label className="flex items-center gap-2 p-2.5 rounded-xl border border-[#E2E8F0] cursor-pointer">
               <input type="checkbox" checked={insuranceUpgrade} onChange={(e) => setInsuranceUpgrade(e.target.checked)} />
-              <span>Nâng cấp bảo hiểm ({fmt(vehicle.insuranceUpgradePerDayVnd)}/ngày)</span>
+              <span>{t('mobilityV2Ui.optInsurance', { amt: fmt(vehicle.insuranceUpgradePerDayVnd) })}</span>
             </label>
             <label className="flex items-center gap-2 p-2.5 rounded-xl border border-[#E2E8F0] cursor-pointer">
               <input type="checkbox" checked={extraDriver} onChange={(e) => setExtraDriver(e.target.checked)} />
-              <span>Thêm tài xế phụ (100k/ngày)</span>
+              <span>{t('mobilityV2Ui.optDriver')}</span>
             </label>
             <label className="flex items-center gap-2 p-2.5 rounded-xl border border-[#E2E8F0] cursor-pointer">
               <input type="checkbox" checked={isHoliday} onChange={(e) => setIsHoliday(e.target.checked)} />
-              <span>Mô phỏng ngày lễ (+20%)</span>
+              <span>{t('mobilityV2Ui.optHoliday')}</span>
             </label>
             {vehicle.fuel === 'electric' && (
               <label className="flex items-center gap-2 p-2.5 rounded-xl border border-[#E2E8F0] cursor-pointer">
                 <input type="checkbox" checked={includeCharging} onChange={(e) => setIncludeCharging(e.target.checked)} />
-                <span>Gói sạc điện (30k/ngày)</span>
+                <span>{t('mobilityV2Ui.optCharging')}</span>
               </label>
             )}
           </div>
 
           <div className="grid grid-cols-2 gap-3 text-xs">
             <div>
-              <label className="block text-[#64748B] mb-1">Mũ bảo hiểm thêm (20k/cái)</label>
+              <label className="block text-[#64748B] mb-1">{t('mobilityV2Ui.optHelmets')}</label>
               <input type="number" min={0} max={4} value={extraHelmets} onChange={(e) => setExtraHelmets(Math.max(0, Number(e.target.value) || 0))} className="w-full h-9 rounded-xl border border-[#E2E8F0] px-3 tabular-nums" />
             </div>
             <div>
-              <label className="block text-[#64748B] mb-1">Ghế trẻ em (50k/ngày)</label>
+              <label className="block text-[#64748B] mb-1">{t('mobilityV2Ui.optSeats')}</label>
               <input type="number" min={0} max={2} value={childSeats} onChange={(e) => setChildSeats(Math.max(0, Number(e.target.value) || 0))} className="w-full h-9 rounded-xl border border-[#E2E8F0] px-3 tabular-nums" />
             </div>
           </div>
         </div>
 
         <aside className="lg:col-span-5 rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-4">
-          <h2 className="text-base font-bold text-[#172B4D]">Bảng giá chi tiết (Demo)</h2>
+          <h2 className="text-base font-bold text-[#172B4D]">{t('mobilityV2Ui.quoteTitle')}</h2>
           {!quote.valid ? (
-            <div className="text-sm text-[#DC2626]">Thời gian trả xe phải sau thời gian nhận xe.</div>
+            <div data-testid="rental-quote-invalid" className="text-sm text-[#DC2626]">{t('mobilityV2Ui.quoteInvalid')}</div>
           ) : (
             <div className="space-y-2 text-xs">
-              <div className="flex justify-between"><span>Thuê cơ bản ({quote.durationHours}h · {quote.selectedMode})</span><span className="tabular-nums font-medium">{fmt(quote.baseRentalVnd)}</span></div>
-              {quote.deliveryFeeVnd > 0 && <div className="flex justify-between"><span>Giao tận nơi</span><span className="tabular-nums">{fmt(quote.deliveryFeeVnd)}</span></div>}
-              {quote.airportPickupFeeVnd > 0 && <div className="flex justify-between"><span>Nhận tại sân bay</span><span className="tabular-nums">{fmt(quote.airportPickupFeeVnd)}</span></div>}
-              {quote.differentReturnFeeVnd > 0 && <div className="flex justify-between"><span>Trả khác điểm</span><span className="tabular-nums">{fmt(quote.differentReturnFeeVnd)}</span></div>}
-              {quote.insuranceFeeVnd > 0 && <div className="flex justify-between"><span>Bảo hiểm nâng cấp</span><span className="tabular-nums">{fmt(quote.insuranceFeeVnd)}</span></div>}
-              {quote.extraHelmetFeeVnd > 0 && <div className="flex justify-between"><span>Mũ bảo hiểm thêm</span><span className="tabular-nums">{fmt(quote.extraHelmetFeeVnd)}</span></div>}
-              {quote.childSeatFeeVnd > 0 && <div className="flex justify-between"><span>Ghế trẻ em</span><span className="tabular-nums">{fmt(quote.childSeatFeeVnd)}</span></div>}
-              {quote.extraDriverFeeVnd > 0 && <div className="flex justify-between"><span>Tài xế phụ</span><span className="tabular-nums">{fmt(quote.extraDriverFeeVnd)}</span></div>}
-              {quote.holidaySurchargeVnd > 0 && <div className="flex justify-between"><span>Phụ thu lễ</span><span className="tabular-nums">{fmt(quote.holidaySurchargeVnd)}</span></div>}
-              {quote.cleaningFeeVnd > 0 && <div className="flex justify-between"><span>Phí vệ sinh</span><span className="tabular-nums">{fmt(quote.cleaningFeeVnd)}</span></div>}
-              {quote.chargingFeeVnd > 0 && <div className="flex justify-between"><span>Phí sạc điện</span><span className="tabular-nums">{fmt(quote.chargingFeeVnd)}</span></div>}
-              <div className="flex justify-between"><span>Phí dịch vụ (4%)</span><span className="tabular-nums">{fmt(quote.serviceFeeVnd)}</span></div>
+              <div className="flex justify-between"><span>{t('mobilityV2Ui.qBase', { hours: quote.durationHours, mode: quote.selectedMode })}</span><span className="tabular-nums font-medium">{fmt(quote.baseRentalVnd)}</span></div>
+              {quote.deliveryFeeVnd > 0 && <div className="flex justify-between"><span>{t('mobilityV2Ui.qDelivery')}</span><span className="tabular-nums">{fmt(quote.deliveryFeeVnd)}</span></div>}
+              {quote.airportPickupFeeVnd > 0 && <div className="flex justify-between"><span>{t('mobilityV2Ui.qAirport')}</span><span className="tabular-nums">{fmt(quote.airportPickupFeeVnd)}</span></div>}
+              {quote.differentReturnFeeVnd > 0 && <div className="flex justify-between"><span>{t('mobilityV2Ui.qDiffReturn')}</span><span className="tabular-nums">{fmt(quote.differentReturnFeeVnd)}</span></div>}
+              {quote.insuranceFeeVnd > 0 && <div className="flex justify-between"><span>{t('mobilityV2Ui.qInsurance')}</span><span className="tabular-nums">{fmt(quote.insuranceFeeVnd)}</span></div>}
+              {quote.extraHelmetFeeVnd > 0 && <div className="flex justify-between"><span>{t('mobilityV2Ui.qHelmets')}</span><span className="tabular-nums">{fmt(quote.extraHelmetFeeVnd)}</span></div>}
+              {quote.childSeatFeeVnd > 0 && <div className="flex justify-between"><span>{t('mobilityV2Ui.qSeats')}</span><span className="tabular-nums">{fmt(quote.childSeatFeeVnd)}</span></div>}
+              {quote.extraDriverFeeVnd > 0 && <div className="flex justify-between"><span>{t('mobilityV2Ui.qDriver')}</span><span className="tabular-nums">{fmt(quote.extraDriverFeeVnd)}</span></div>}
+              {quote.holidaySurchargeVnd > 0 && <div className="flex justify-between"><span>{t('mobilityV2Ui.qHoliday')}</span><span className="tabular-nums">{fmt(quote.holidaySurchargeVnd)}</span></div>}
+              {quote.cleaningFeeVnd > 0 && <div className="flex justify-between"><span>{t('mobilityV2Ui.qClean')}</span><span className="tabular-nums">{fmt(quote.cleaningFeeVnd)}</span></div>}
+              {quote.chargingFeeVnd > 0 && <div className="flex justify-between"><span>{t('mobilityV2Ui.qCharge')}</span><span className="tabular-nums">{fmt(quote.chargingFeeVnd)}</span></div>}
+              <div className="flex justify-between"><span>{t('mobilityV2Ui.qServiceFee')}</span><span className="tabular-nums">{fmt(quote.serviceFeeVnd)}</span></div>
               <div className="flex justify-between text-base font-bold text-[#10233F] pt-3 border-t border-[#E2E8F0]">
-                <span>Tổng phí thuê</span>
+                <span>{t('mobilityV2Ui.qTotal')}</span>
                 <span className="tabular-nums">{fmt(quote.totalRentalFeeVnd)}</span>
               </div>
               <div className="rounded-xl bg-[#F6F8FC] border border-[#E2E8F0] p-3 flex justify-between text-[#0F766E] font-semibold">
-                <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-4 w-4" /> Tiền cọc hoàn lại (tách biệt)</span>
+                <span className="inline-flex items-center gap-1.5"><ShieldCheck className="h-4 w-4" /> {t('mobilityV2Ui.qDeposit')}</span>
                 <span className="tabular-nums">{fmt(quote.refundableDepositVnd)}</span>
               </div>
             </div>
           )}
           <div className="flex flex-col gap-2 pt-2">
             <button type="button" onClick={() => handleConfirm(true)} className="h-11 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white text-sm font-semibold">
-              Thêm vào Giỏ thông minh
+              {t('mobilityV2Ui.addCartBtn')}
             </button>
             <button type="button" onClick={() => handleConfirm(false)} className="h-11 rounded-xl border border-[#10233F] text-[#10233F] text-sm font-semibold">
-              Tạo hồ sơ bàn giao số (Demo)
+              {t('mobilityV2Ui.createHandoverBtn')}
             </button>
           </div>
         </aside>
@@ -587,7 +587,7 @@ export function RentalCheckoutV2Page() {
 
 export function MyRentalDetailV2Page() {
   const { id = '' } = useParams<{ id: string }>();
-  const { lp } = useI18n();
+  const { lp, t } = useI18n();
   const { format: fmt } = useCurrency();
   const handover = useNTripV2Store((s) => s.vehicleHandovers.find((h) => h.id === id));
   const advanceHandoverStatus = useNTripV2Store((s) => s.advanceHandoverStatus);
@@ -596,14 +596,14 @@ export function MyRentalDetailV2Page() {
 
   const [mileage, setMileage] = useState(1450);
   const [energy, setEnergy] = useState(90);
-  const [note, setNote] = useState('Xe sạch, đủ 2 mũ bảo hiểm (Demo)');
+  const [note, setNote] = useState('Clean vehicle, 2 helmets included (Demo)');
 
   if (!handover) {
     return (
       <div className="max-w-3xl mx-auto px-4 py-16 text-center space-y-3">
-        <p className="text-sm text-[#64748B]">Không tìm thấy hồ sơ bàn giao xe này.</p>
+        <p className="text-sm text-[#64748B]">{t('mobilityV2Ui.handoverNotFound')}</p>
         <Link to={lp('/my-rentals')} className="inline-flex h-10 px-5 rounded-xl bg-[#0066FF] text-white text-xs font-semibold items-center">
-          Về danh sách thuê xe
+          {t('mobilityV2Ui.backRentals')}
         </Link>
       </div>
     );
@@ -615,12 +615,12 @@ export function MyRentalDetailV2Page() {
   return (
     <div className="max-w-[960px] mx-auto px-4 sm:px-6 py-8 space-y-6">
       <Link to={lp('/my-rentals')} className="inline-flex items-center gap-1.5 text-sm text-[#64748B] hover:text-[#0066FF]">
-        <ArrowLeft className="h-4 w-4" /> Thuê xe của tôi
+        <ArrowLeft className="h-4 w-4" /> {t('mobilityV2Ui.myRentalsTitle')}
       </Link>
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div className="text-xs font-semibold text-[#B45309]">HỒ SƠ BÀN GIAO SỐ (DEMO)</div>
+            <div className="text-xs font-semibold text-[#B45309]">{t('mobilityV2Ui.handoverBadge')}</div>
             <h1 className="text-2xl font-bold text-[#172B4D]">{handover.vehicleName}</h1>
           </div>
           <span className="px-3 py-1 rounded-xl bg-[#EFF6FF] text-[#0066FF] text-xs font-bold">
@@ -628,10 +628,10 @@ export function MyRentalDetailV2Page() {
           </span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-[#64748B]">
-          <div>Nhận: <strong className="text-[#172B4D]">{handover.pickupLocation}</strong> · {handover.startIso}</div>
-          <div>Trả: <strong className="text-[#172B4D]">{handover.returnLocation}</strong> · {handover.endIso}</div>
-          <div>Tiền cọc hoàn lại (riêng biệt): <strong className="text-[#0F766E] tabular-nums">{fmt(handover.depositHeldVnd)}</strong></div>
-          <div>Mã đơn vị xe: <strong className="text-[#172B4D] tabular-nums">{handover.unitId}</strong></div>
+          <div>{t('mobilityV2Ui.handoverPickup')} <strong className="text-[#172B4D]">{handover.pickupLocation}</strong> · {handover.startIso}</div>
+          <div>{t('mobilityV2Ui.handoverReturn')} <strong className="text-[#172B4D]">{handover.returnLocation}</strong> · {handover.endIso}</div>
+          <div>{t('mobilityV2Ui.handoverDeposit')} <strong className="text-[#0F766E] tabular-nums">{fmt(handover.depositHeldVnd)}</strong></div>
+          <div>{t('mobilityV2Ui.handoverUnit')} <strong className="text-[#172B4D] tabular-nums">{handover.unitId}</strong></div>
         </div>
 
         <div className="flex flex-wrap gap-2 pt-2">
@@ -652,21 +652,21 @@ export function MyRentalDetailV2Page() {
             type="button"
             onClick={() => {
               const ok = advanceHandoverStatus(handover.id, nextStatus);
-              showToast(ok ? `Đã chuyển trạng thái sang ${nextStatus}.` : 'Chuyển trạng thái không hợp lệ.');
+              showToast(ok ? t('mobilityV2Ui.statusMovedToast', { status: nextStatus }) : t('mobilityV2Ui.statusInvalidToast'));
             }}
             className="h-10 px-5 rounded-xl bg-[#0066FF] text-white text-xs font-semibold"
           >
-            Chuyển bước tiếp theo: {nextStatus}
+            {t('mobilityV2Ui.nextStepBtn', { status: nextStatus })}
           </button>
         )}
       </div>
 
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-4">
-        <h2 className="text-base font-bold text-[#172B4D]">Nhật ký kiểm tra xe (Biên bản mô phỏng)</h2>
+        <h2 className="text-base font-bold text-[#172B4D]">{t('mobilityV2Ui.inspectTitle')}</h2>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <input type="number" value={mileage} onChange={(e) => setMileage(Number(e.target.value) || 0)} className="h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm tabular-nums" placeholder="Số km" />
-          <input type="number" min={0} max={100} value={energy} onChange={(e) => setEnergy(Number(e.target.value) || 0)} className="h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm tabular-nums" placeholder="% pin/xăng" />
-          <input value={note} onChange={(e) => setNote(e.target.value)} className="h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm" placeholder="Ghi chú kiểm tra" />
+          <input type="number" value={mileage} onChange={(e) => setMileage(Number(e.target.value) || 0)} className="h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm tabular-nums" placeholder={t('mobilityV2Ui.mileagePh')} />
+          <input type="number" min={0} max={100} value={energy} onChange={(e) => setEnergy(Number(e.target.value) || 0)} className="h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm tabular-nums" placeholder={t('mobilityV2Ui.energyPh')} />
+          <input value={note} onChange={(e) => setNote(e.target.value)} className="h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm" placeholder={t('mobilityV2Ui.notePh')} />
         </div>
         <button
           type="button"
@@ -681,11 +681,11 @@ export function MyRentalDetailV2Page() {
               customerConfirmed: true,
               notes: note,
             });
-            showToast('Đã lưu biên bản kiểm tra Demo.');
+            showToast(t('mobilityV2Ui.inspectSavedToast'));
           }}
           className="h-9 px-4 rounded-xl border border-[#10233F] text-[#10233F] text-xs font-semibold"
         >
-          Ghi nhận kiểm tra
+          {t('mobilityV2Ui.inspectBtn')}
         </button>
 
         {handover.inspections.length > 0 && (
@@ -707,14 +707,14 @@ export function MyRentalDetailV2Page() {
 }
 
 export function TransfersCategoryV2Page({ mode }: { mode: 'airport' | 'private' | 'intercity' }) {
-  const { locale, lp } = useI18n();
+  const { locale, lp, t } = useI18n();
   const { format: fmt } = useCurrency();
   const navigate = useNavigate();
   const createTransferReservation = useNTripV2Store((s) => s.createTransferReservation);
   const showToast = useNTripStore((s) => s.showToast);
 
-  const [pickupLocation, setPickupLocation] = useState(mode === 'airport' ? 'Sân bay Đà Nẵng (DAD)' : 'Khách sạn trung tâm');
-  const [destination, setDestination] = useState(mode === 'intercity' ? 'Phố Cổ Hội An' : 'Bãi biển Mỹ Khê');
+  const [pickupLocation, setPickupLocation] = useState(mode === 'airport' ? 'Da Nang Airport (DAD)' : 'Central Hotel');
+  const [destination, setDestination] = useState(mode === 'intercity' ? 'Hoi An Ancient Town' : 'My Khe Beach');
   const [flightNumber, setFlightNumber] = useState('');
   const [passengers, setPassengers] = useState(2);
   const [pickupAt, setPickupAt] = useState(`${TOMORROW}T10:00`);
@@ -723,15 +723,15 @@ export function TransfersCategoryV2Page({ mode }: { mode: 'airport' | 'private' 
   const est = useMemo(() => estimateDemoRoute({ origin: pickupLocation, destination, extraStopsCount: extraStops }), [pickupLocation, destination, extraStops]);
 
   const list = useMemo(() => {
-    if (mode === 'airport') return DEMO_TRANSFERS.filter((t) => t.category === 'airport_pickup' || t.category === 'group_van');
-    if (mode === 'intercity') return DEMO_TRANSFERS.filter((t) => t.category === 'intercity');
+    if (mode === 'airport') return DEMO_TRANSFERS.filter((item) => item.category === 'airport_pickup' || item.category === 'group_van');
+    if (mode === 'intercity') return DEMO_TRANSFERS.filter((item) => item.category === 'intercity');
     return DEMO_TRANSFERS;
   }, [mode]);
 
   const titles = {
-    airport: 'Đưa đón sân bay (Demo — Không theo dõi chuyến bay thật)',
-    private: 'Xe riêng có tài xế theo giờ (Demo)',
-    intercity: 'Di chuyển liên tỉnh (Demo)',
+    airport: t('mobilityV2Ui.trAirportTitle'),
+    private: t('mobilityV2Ui.trPrivateTitle'),
+    intercity: t('mobilityV2Ui.trIntercityTitle'),
   };
 
   const bookQuick = (tItem: (typeof DEMO_TRANSFERS)[number]) => {
@@ -752,11 +752,11 @@ export function TransfersCategoryV2Page({ mode }: { mode: 'airport' | 'private' 
       estimatedDurationMinutes: est.estimatedDurationMinutes,
       totalPriceVnd: fare,
       status: 'CONFIRMED',
-      contactName: 'Khách Demo',
+      contactName: 'Demo Guest',
       contactPhone: '0900000000',
       specialRequests: '',
     });
-    showToast(`Đã đặt chuyến đưa đón ${rec.reference} (Demo).`);
+    showToast(t('mobilityV2Ui.trBookedToast', { ref: rec.reference }));
     navigate(lp(`/my-transfers/${rec.id}`));
   };
 
@@ -768,16 +768,16 @@ export function TransfersCategoryV2Page({ mode }: { mode: 'airport' | 'private' 
       <h1 className="text-2xl sm:text-3xl font-bold text-[#172B4D]">{titles[mode]}</h1>
 
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-5 grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3">
-        <input value={pickupLocation} onChange={(e) => setPickupLocation(e.target.value)} placeholder="Điểm đón" className="h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm" />
-        <input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder="Điểm đến" className="h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm" />
+        <input value={pickupLocation} onChange={(e) => setPickupLocation(e.target.value)} placeholder={t('mobilityV2Ui.pickupPh')} className="h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm" />
+        <input value={destination} onChange={(e) => setDestination(e.target.value)} placeholder={t('mobilityV2Ui.destPh')} className="h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm" />
         <input type="datetime-local" value={pickupAt} onChange={(e) => setPickupAt(e.target.value)} className="h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm tabular-nums" />
-        <input value={flightNumber} onChange={(e) => setFlightNumber(e.target.value)} placeholder="Mã chuyến bay (tùy chọn)" className="h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm" />
+        <input value={flightNumber} onChange={(e) => setFlightNumber(e.target.value)} placeholder={t('mobilityV2Ui.trFlightPh')} className="h-10 rounded-xl border border-[#E2E8F0] px-3 text-sm" />
         <div className="flex gap-2">
-          <input type="number" min={1} max={16} value={passengers} onChange={(e) => setPassengers(Math.max(1, Number(e.target.value) || 1))} className="w-1/2 h-10 rounded-xl border border-[#E2E8F0] px-2 text-sm tabular-nums" title="Số khách" />
-          <input type="number" min={0} max={5} value={extraStops} onChange={(e) => setExtraStops(Math.max(0, Number(e.target.value) || 0))} className="w-1/2 h-10 rounded-xl border border-[#E2E8F0] px-2 text-sm tabular-nums" title="Điểm dừng phụ" />
+          <input type="number" min={1} max={16} value={passengers} onChange={(e) => setPassengers(Math.max(1, Number(e.target.value) || 1))} className="w-1/2 h-10 rounded-xl border border-[#E2E8F0] px-2 text-sm tabular-nums" title={t('mobilityV2Ui.trPaxTitle')} />
+          <input type="number" min={0} max={5} value={extraStops} onChange={(e) => setExtraStops(Math.max(0, Number(e.target.value) || 0))} className="w-1/2 h-10 rounded-xl border border-[#E2E8F0] px-2 text-sm tabular-nums" title={t('mobilityV2Ui.trStopsTitle')} />
         </div>
         <div className="md:col-span-3 lg:col-span-5 text-xs text-[#64748B]">
-          Ước tính lộ trình mô phỏng: <strong className="text-[#172B4D] tabular-nums">{est.estimatedDistanceKm} km</strong> · <strong className="text-[#172B4D] tabular-nums">~{est.estimatedDurationMinutes} phút</strong> (Simulated Estimate — không gồm dữ liệu kẹt xe thời gian thực).
+          {t('mobilityV2Ui.trEstNote', { km: est.estimatedDistanceKm, min: est.estimatedDurationMinutes })}
         </div>
       </div>
 
@@ -785,14 +785,14 @@ export function TransfersCategoryV2Page({ mode }: { mode: 'airport' | 'private' 
         {list.map((tr) => (
           <div key={tr.id} className="rounded-2xl border border-[#E2E8F0] bg-white p-5 flex flex-col justify-between gap-4">
             <div className="space-y-2">
-              <div className="text-[11px] font-semibold text-[#0F766E] uppercase">{tr.vehicleClass[locale]} · ≤{tr.maxPassengers} khách</div>
+              <div className="text-[11px] font-semibold text-[#0F766E] uppercase">{t('mobilityV2Ui.trMeta', { cls: tr.vehicleClass[locale], pax: tr.maxPassengers })}</div>
               <h2 className="text-base font-bold text-[#172B4D]">{tr.title[locale]}</h2>
-              <p className="text-xs text-[#64748B]">Miễn phí chờ {tr.waitingFreeMinutes} phút · {tr.defaultOrigin[locale]} → {tr.defaultDestination[locale]}</p>
+              <p className="text-xs text-[#64748B]">{t('mobilityV2Ui.trWaitMeta', { min: tr.waitingFreeMinutes, orig: tr.defaultOrigin[locale], dest: tr.defaultDestination[locale] })}</p>
             </div>
             <div className="flex items-center justify-between pt-3 border-t border-[#F1F5F9]">
               <span className="text-base font-bold text-[#10233F] tabular-nums">{fmt(tr.baseFareVnd + extraStops * 80000)}</span>
               <button type="button" onClick={() => bookQuick(tr)} className="h-9 px-4 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white text-xs font-semibold">
-                Đặt chuyến Demo
+                {t('mobilityV2Ui.trBookBtn')}
               </button>
             </div>
           </div>
@@ -803,21 +803,21 @@ export function TransfersCategoryV2Page({ mode }: { mode: 'airport' | 'private' 
 }
 
 export function MyTransfersPage() {
-  const { lp } = useI18n();
+  const { lp, t } = useI18n();
   const { format: fmt } = useCurrency();
   const transfers = useNTripV2Store((s) => s.transferReservations);
 
   return (
     <div className="max-w-[1000px] mx-auto px-4 sm:px-6 py-8 space-y-6">
       <div className="flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-[#172B4D]">Chuyến đưa đón của tôi (Demo)</h1>
+        <h1 className="text-2xl font-bold text-[#172B4D]">{t('mobilityV2Ui.myTrTitle')}</h1>
         <Link to={lp('/transfers/airport')} className="h-9 px-4 rounded-xl bg-[#0066FF] text-white text-xs font-semibold flex items-center">
-          Đặt chuyến mới
+          {t('mobilityV2Ui.myTrNewBtn')}
         </Link>
       </div>
       {transfers.length === 0 ? (
         <div className="rounded-2xl border border-[#E2E8F0] bg-white p-10 text-center text-sm text-[#64748B]">
-          Bạn chưa có chuyến đưa đón nào trong phiên Demo này.
+          {t('mobilityV2Ui.myTrEmpty')}
         </div>
       ) : (
         <div className="space-y-3">
@@ -844,20 +844,20 @@ export function MyTransfersPage() {
 
 export function MyTransferDetailPage() {
   const { id = '' } = useParams<{ id: string }>();
-  const { lp } = useI18n();
+  const { lp, t } = useI18n();
   const { format: fmt } = useCurrency();
   const tr = useNTripV2Store((s) => s.transferReservations.find((x) => x.id === id));
   const cancelTransfer = useNTripV2Store((s) => s.cancelTransferReservation);
   const showToast = useNTripStore((s) => s.showToast);
 
   if (!tr) {
-    return <div className="max-w-3xl mx-auto px-4 py-16 text-center text-sm text-[#64748B]">Không tìm thấy chuyến đưa đón.</div>;
+    return <div className="max-w-3xl mx-auto px-4 py-16 text-center text-sm text-[#64748B]">{t('mobilityV2Ui.trNotFound')}</div>;
   }
 
   return (
     <div className="max-w-[820px] mx-auto px-4 sm:px-6 py-8 space-y-6">
       <Link to={lp('/my-transfers')} className="inline-flex items-center gap-1.5 text-sm text-[#64748B] hover:text-[#0066FF]">
-        <ArrowLeft className="h-4 w-4" /> Chuyến đưa đón của tôi
+        <ArrowLeft className="h-4 w-4" /> {t('mobilityV2Ui.scMyTransfersTitle')}
       </Link>
       <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-4">
         <div className="flex items-start justify-between gap-3">
@@ -868,16 +868,16 @@ export function MyTransferDetailPage() {
           <span className="px-3 py-1 rounded-xl bg-[#F1F5F9] text-xs font-bold text-[#10233F]">{tr.status}</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs text-[#64748B] border-y border-[#F1F5F9] py-4">
-          <div>Điểm đón: <strong className="text-[#172B4D]">{tr.pickupLocation}</strong></div>
-          <div>Điểm đến: <strong className="text-[#172B4D]">{tr.destination}</strong></div>
-          <div>Giờ đón: <strong className="text-[#172B4D] tabular-nums">{tr.pickupDatetimeIso}</strong></div>
-          <div>Số khách: <strong className="text-[#172B4D] tabular-nums">{tr.passengers}</strong></div>
-          <div>Lộ trình ước tính: <strong className="text-[#172B4D] tabular-nums">{tr.estimatedDistanceKm} km · ~{tr.estimatedDurationMinutes}p</strong></div>
-          <div>Tổng cước (Demo): <strong className="text-[#10233F] tabular-nums">{fmt(tr.totalPriceVnd)}</strong></div>
+          <div>{t('mobilityV2Ui.trPickupLabel')} <strong className="text-[#172B4D]">{tr.pickupLocation}</strong></div>
+          <div>{t('mobilityV2Ui.trDestLabel')} <strong className="text-[#172B4D]">{tr.destination}</strong></div>
+          <div>{t('mobilityV2Ui.trTimeLabel')} <strong className="text-[#172B4D] tabular-nums">{tr.pickupDatetimeIso}</strong></div>
+          <div>{t('mobilityV2Ui.trPaxLabel')} <strong className="text-[#172B4D] tabular-nums">{tr.passengers}</strong></div>
+          <div>{t('mobilityV2Ui.trRouteLabel')} <strong className="text-[#172B4D] tabular-nums">{tr.estimatedDistanceKm} km · {t('mobilityV2Ui.minutesUnit', { min: tr.estimatedDurationMinutes })}</strong></div>
+          <div>{t('mobilityV2Ui.trTotalLabel')} <strong className="text-[#10233F] tabular-nums">{fmt(tr.totalPriceVnd)}</strong></div>
         </div>
         {tr.refundStatus && (
           <div className="rounded-xl bg-[#FEF3C7] text-[#92400E] p-3 text-xs font-medium">
-            Trạng thái hoàn tiền Demo: <strong>{tr.refundStatus}</strong> (chờ xử lý — không hoàn tiền tức thì vào ngân hàng).
+            {t('mobilityV2Ui.trRefundNotice', { status: tr.refundStatus })}
           </div>
         )}
         {tr.status !== 'CANCELLED' && (
@@ -885,11 +885,11 @@ export function MyTransferDetailPage() {
             type="button"
             onClick={() => {
               cancelTransfer(tr.id);
-              showToast('Đã hủy chuyến đưa đón. Hoàn tiền Demo chuyển sang REQUESTED.');
+              showToast(t('mobilityV2Ui.trCancelToast'));
             }}
             className="h-10 px-5 rounded-xl border border-[#DC2626] text-[#DC2626] text-xs font-semibold hover:bg-[#FEF2F2]"
           >
-            Hủy chuyến (Demo)
+            {t('mobilityV2Ui.trCancelBtn')}
           </button>
         )}
       </div>
