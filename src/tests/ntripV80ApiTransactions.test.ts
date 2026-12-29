@@ -133,6 +133,103 @@ async function callApi(
       });
       assert.equal(dupRes.status, 409);
 
+      // Envelope-field swap tests: modifying sourceSystem, tenantId, or idempotencyKey MUST yield 401
+      const boundPayload = { order: 'ord-99' };
+      const boundSig = computeIntegrationSignatureV12(secret, {
+        timestampEpochSec: nowSec,
+        nonce: 'nonce-bound-1',
+        eventId: 'evt-bound-1',
+        sourceSystem: 'ntrip-pro-os',
+        idempotencyKey: 'idem-bound-1',
+        tenantId: 'tenant-A',
+        payload: boundPayload,
+      });
+
+      const swapSource = await callApi(integrationV12Handler, 'POST', '/api/v8/integration/v1-2', {
+        eventId: 'evt-bound-1',
+        sourceSystem: 'attacker-sys',
+        tenantId: 'tenant-A',
+        idempotencyKey: 'idem-bound-1',
+        nonce: 'nonce-bound-1',
+        timestampEpochSec: nowSec,
+        payload: boundPayload,
+        signature: boundSig,
+      });
+      assert.equal(swapSource.status, 401);
+
+      const swapTenant = await callApi(integrationV12Handler, 'POST', '/api/v8/integration/v1-2', {
+        eventId: 'evt-bound-1',
+        sourceSystem: 'ntrip-pro-os',
+        tenantId: 'tenant-B',
+        idempotencyKey: 'idem-bound-1',
+        nonce: 'nonce-bound-1',
+        timestampEpochSec: nowSec,
+        payload: boundPayload,
+        signature: boundSig,
+      });
+      assert.equal(swapTenant.status, 401);
+
+      const swapIdem = await callApi(integrationV12Handler, 'POST', '/api/v8/integration/v1-2', {
+        eventId: 'evt-bound-1',
+        sourceSystem: 'ntrip-pro-os',
+        tenantId: 'tenant-A',
+        idempotencyKey: 'idem-different',
+        nonce: 'nonce-bound-1',
+        timestampEpochSec: nowSec,
+        payload: boundPayload,
+        signature: boundSig,
+      });
+      assert.equal(swapIdem.status, 401);
+
+      // 5-way concurrent nonce replay (durable store simulated atomically) -> strictly 1x 200, 4x 409
+      const durableSet = new Set<string>();
+      globalThis.fetch = async (_url, init) => {
+        const b = JSON.parse(String(init?.body || '{}')) as { p_nonce_key?: string };
+        const nk = b.p_nonce_key || '';
+        if (durableSet.has(nk)) {
+          return new Response(JSON.stringify({ accepted: false, duplicate: true, reason: 'REPLAY_NONCE' }), {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          });
+        }
+        durableSet.add(nk);
+        return new Response(JSON.stringify({ accepted: true, duplicate: false, reason: 'ACCEPTED' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      };
+
+      const race = await Promise.all(
+        Array.from({ length: 5 }, () =>
+          callApi(integrationV12Handler, 'POST', '/api/v8/integration/v1-2', {
+            eventId: 'evt-bound-1',
+            sourceSystem: 'ntrip-pro-os',
+            tenantId: 'tenant-A',
+            idempotencyKey: 'idem-bound-1',
+            nonce: 'nonce-bound-1',
+            timestampEpochSec: nowSec,
+            payload: boundPayload,
+            signature: boundSig,
+          })
+        )
+      );
+      assert.equal(race.filter((r) => r.status === 200).length, 1);
+      assert.equal(race.filter((r) => r.status === 409).length, 4);
+
+      // Simulated server restart: clearing in-memory cache still rejects replay via durable store -> 409
+      __resetDemoReplayCacheForTests();
+      const postRestartReplay = await callApi(integrationV12Handler, 'POST', '/api/v8/integration/v1-2', {
+        eventId: 'evt-bound-1',
+        sourceSystem: 'ntrip-pro-os',
+        tenantId: 'tenant-A',
+        idempotencyKey: 'idem-bound-1',
+        nonce: 'nonce-bound-1',
+        timestampEpochSec: nowSec,
+        payload: boundPayload,
+        signature: boundSig,
+      });
+      assert.equal(postRestartReplay.status, 409);
+
       // Malformed body -> 400 VALIDATION_ERROR
       const malformedRes = await callApi(integrationV12Handler, 'POST', '/api/v8/integration/v1-2', {
         eventId: 'x',

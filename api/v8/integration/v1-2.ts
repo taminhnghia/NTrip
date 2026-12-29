@@ -30,6 +30,7 @@ const NTRIP_V1_2_ENDPOINTS = [
 const WebhookSchema = z.object({
   eventId: z.string().trim().min(3).max(128),
   sourceSystem: z.string().trim().min(2).max(64).default('ntrip-pro-os'),
+  tenantId: z.string().trim().min(1).max(128).optional(),
   idempotencyKey: z.string().trim().min(3).max(160).optional(),
   nonce: z.string().trim().min(3).max(128),
   timestampEpochSec: z.number().int().positive(),
@@ -61,9 +62,28 @@ export function canonicalizePayloadV12(value: unknown): string {
 
 export function computeIntegrationSignatureV12(
   secret: string,
-  parts: { timestampEpochSec: number; nonce: string; eventId: string; payload: Record<string, unknown> }
+  parts: {
+    timestampEpochSec: number;
+    nonce: string;
+    eventId: string;
+    sourceSystem?: string;
+    idempotencyKey?: string;
+    tenantId?: string;
+    payload: Record<string, unknown>;
+  }
 ): string {
-  const signingInput = `${parts.timestampEpochSec}.${parts.nonce}.${parts.eventId}.${canonicalizePayloadV12(parts.payload)}`;
+  const sourceSystem = (parts.sourceSystem || 'ntrip-pro-os').trim();
+  const idempotencyKey = (parts.idempotencyKey || `${sourceSystem}:${parts.eventId}`).trim();
+  const tenantId = (parts.tenantId || '').trim();
+  const signingInput = [
+    parts.timestampEpochSec,
+    parts.nonce,
+    parts.eventId,
+    sourceSystem,
+    idempotencyKey,
+    tenantId,
+    canonicalizePayloadV12(parts.payload),
+  ].join('.');
   return crypto.createHmac('sha256', secret).update(signingInput, 'utf8').digest('hex');
 }
 
@@ -159,10 +179,14 @@ export default withApiHandler(['GET', 'POST'], async ({ req, res, config, correl
     });
   }
 
+  const idempotencyKey = parsed.data.idempotencyKey || `${parsed.data.sourceSystem}:${parsed.data.eventId}`;
   const expectedSig = computeIntegrationSignatureV12(secret, {
     timestampEpochSec: parsed.data.timestampEpochSec,
     nonce: parsed.data.nonce,
     eventId: parsed.data.eventId,
+    sourceSystem: parsed.data.sourceSystem,
+    idempotencyKey,
+    tenantId: parsed.data.tenantId,
     payload: parsed.data.payload,
   });
 
@@ -170,7 +194,6 @@ export default withApiHandler(['GET', 'POST'], async ({ req, res, config, correl
     throw new ApiError(401, 'PAYMENT_SIGNATURE_INVALID', 'Webhook HMAC-SHA256 signature mismatch.');
   }
 
-  const idempotencyKey = parsed.data.idempotencyKey || `${parsed.data.sourceSystem}:${parsed.data.eventId}`;
   const nonceKey = `${parsed.data.sourceSystem}:${parsed.data.nonce}`;
 
   if (config.flags.enableRealDatabase) {

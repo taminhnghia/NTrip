@@ -1,15 +1,30 @@
-# NTRIP V8.0 UNIFIED — ONE-TIME SETUP & OWNER ACTIONS (ZERO SECRETS)
+# NTRIP V8.0 UNIFIED — CONSOLIDATED ONE-TIME SETUP & OWNER APPROVAL PACKAGE
 
-## Các bước thực hiện một lần (chỉ những gì cần tài khoản chủ sở hữu)
+> Không bao giờ dán khóa bí mật vào chat hoặc commit lên Git. Nhập trực tiếp trên bảng điều khiển dịch vụ.
 
-| Dịch vụ | Màn hình | Việc cần làm | Xác minh thành công |
-|---------|----------|--------------|---------------------|
-| GitHub | Local Git / Repo `NTrip` (`62b4b754bf5fdcae658e7596f889d7cb48aaf927`) | Tạo nhánh riêng `feat/ntrip-v8-grand-final-hardening`, commit & push mã nguồn (không commit thẳng vào `main`), mở 1 PR duy nhất và xác minh CI `52491407447` xanh lại (vì `/app/applet` không có `.git`) | Nhánh hiển thị đủ `/src/core/v8`, `/api/v8`, migrations `0010` & `0011`, không còn `test-results/` |
-| Supabase (`owocufgyidzxssqkwyad`) | Database → Backups & SQL Editor | Chụp backup, chạy `0008` (bắt buộc), `0009` (tùy chọn), `0010` (foundation cộng thêm), `0011` (`ntrip_record_integration_webhook_atomic` khóa `service_role`) | 5 bảng `ntrip_*` + RPC replay atomic hoạt động, RLS bật sẵn |
-| Supabase Auth | Authentication → URL Configuration | Đặt Site URL & Redirect URLs khớp cả tạm thời `https://ntrip-virid.vercel.app` và chính thức `https://ntrip.asia` (`/auth/callback`, `/reset-password`) | Đăng ký/đặt lại mật khẩu chuyển hướng đúng |
-| Vercel (`NTrip`) | Settings → Environment Variables | Đặt `NTRIP_ENV=PRODUCTION`, `ALLOW_DEMO_DATA=false`, `VITE_ALLOW_DEMO_DATA=false`, `ENABLE_REAL_AUTH=true`, `ENABLE_REAL_PAYMENTS=false`, `ENABLE_REAL_EMAIL=false`, `NTRIP_OFFICIAL_DOMAIN=https://ntrip.asia`, `EMAIL_FROM=no-reply@ntrip.asia`, `VOUCHER_SIGNING_SECRET`, `NTRIP_INTEGRATION_HMAC_SECRET` (chỉ backend) | Redeploy thành công, `GET /api/v8/platform-status` trả `operatingMode: LIVE_PILOT`, `officialDomain: https://ntrip.asia`, `indexingEnabled: false`, `integrationHmacConfigured: true` |
-| Resend / SMTP (tùy chọn khi bật email) | Resend Dashboard + DNS `ntrip.asia` | Xác thực SPF & DKIM cho `no-reply@ntrip.asia` trước khi bật `ENABLE_REAL_EMAIL=true` | Gửi thử email xác thực tài khoản vào inbox |
-| PayOS | Dashboard (chỉ khi sẵn sàng thử nghiệm) | Đăng ký webhook `https://ntrip.asia/api/v5/payments/payos/webhook` và duyệt thử nghiệm `2,000 / 5,000 / 10,000 VND` | Webhook xác thực chữ ký HMAC & đối soát thành công |
-| Tên miền & SEO (`https://ntrip.asia`) | Vercel Domains + DNS | Gắn domain `ntrip.asia`, giữ `noindex, nofollow` trong toàn bộ thời gian kiểm thử; chỉ gỡ khi chủ sở hữu duyệt Gate G18/G21 | HTTPS ổn định trên `ntrip.asia`, chưa lập chỉ mục khi còn testing |
+## 1. Nhận diện dự án & Tên miền
+- **Repository chính**: `https://github.com/taminhnghia/NTrip` (remote `main`: `6541262669138c40a9ed2c11b59e66e04ca2b9ec`)
+- **Supabase Project**: `owocufgyidzxssqkwyad` (KHÔNG tạo database mới; KHÔNG tự chạy migration trên live nếu chưa duyệt)
+- **Tên miền thương mại chính thức**: `https://ntrip.asia` (alias: `https://www.ntrip.asia`)
+- **Pilot fallback hiện hữu**: `https://ntrip-virid.vercel.app`
+- **SEO & Thanh toán**: Giữ `noindex, nofollow`, `ENABLE_REAL_PAYMENTS=false`, `ENABLE_REAL_EMAIL=false` trong suốt giai đoạn kiểm thử.
 
-**Không cần cấu hình**: Google Maps, Google Places, Mapbox, Gemini trả phí, hoặc nâng cấp gói tự động.
+## 2. Thứ tự đối soát & chạy Migration an toàn (0008 → 0011)
+1. **Sao lưu (Backup)**: Tạo snapshot thủ công trong Supabase → *Database → Backups* trước mọi thay đổi.
+2. **Kiểm tra chỉ đọc (Read-only)**: Chạy `supabase/MIGRATION_RECONCILIATION_0008_0011.sql` để xem bảng `ntrip_*`, RPC `ntrip_record_integration_webhook_atomic`, quyền thực thi (`anon`/`authenticated` phải `false`, `service_role` phải `true`), index `idx_ntrip_inbox_received_at`, RLS và Storage buckets.
+3. **Thứ tự áp dụng (chỉ sau khi TIM phê duyệt)**:
+   - `0008_ntrip_v730_auth_rbac_rpc_hardening.sql` (bắt buộc — khóa RBAC & RPC)
+   - `0009_ntrip_v732_open_map_postgis_optional.sql` (tùy chọn — chỉ chạy khi có `postgis`)
+   - `0010_ntrip_v80_unified_foundation.sql` (cộng thêm không phá hủy — 5 bảng `ntrip_*` + RLS)
+   - `0011_ntrip_v80_hardening_replay_and_isolation.sql` (cộng thêm — index & RPC replay atomic `service_role`)
+4. **Phục hồi (Recovery)**: Toàn bộ `0010`/`0011` là cộng thêm (`CREATE IF NOT EXISTS`, không có `DROP TABLE`). Nếu cần rollback, khóa `ENABLE_REAL_PAYMENTS=false`, `ENABLE_NTRIP_PRO_SYNC=false` và khôi phục từ backup snapshot bước 1.
+
+## 3. Biến môi trường cần cấu hình (chỉ nêu tên — không chứa giá trị bí mật)
+- **Frontend & Backend đồng bộ**: `NTRIP_ENV=PRODUCTION`, `VITE_APP_MODE=PRODUCTION`, `ALLOW_DEMO_DATA=false`, `VITE_ALLOW_DEMO_DATA=false`, `VITE_DATA_MODE=live`
+- **Tính năng & Khóa an toàn**: `ENABLE_REAL_AUTH=true`, `ENABLE_REAL_DATABASE=true`, `ENABLE_REAL_PAYMENTS=false`, `ENABLE_REAL_EMAIL=false`, `ENABLE_MONETARY_REWARDS_REDEMPTION=false`, `ENABLE_AUTO_AFFILIATE_PAYOUTS=false`
+- **Tên miền & Email**: `NTRIP_OFFICIAL_DOMAIN=https://ntrip.asia`, `ALLOWED_ORIGINS=https://ntrip.asia,https://www.ntrip.asia,https://ntrip-virid.vercel.app`, `EMAIL_FROM=no-reply@ntrip.asia`
+- **Secrets (Backend only)**: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `VOUCHER_SIGNING_SECRET`, `NTRIP_INTEGRATION_HMAC_SECRET`
+- **HMAC-SHA256 Signing Envelope (`/api/v8/integration/v1-2`)**: Ký nối bằng `.` theo đúng thứ tự: `timestampEpochSec.nonce.eventId.sourceSystem.idempotencyKey.tenantId.canonicalJsonPayload`.
+
+## 4. Các thao tác GitHub / CI còn lại
+- Vì `/app/applet` không có `.git` và token GitHub, chủ sở hữu push thay đổi lên **1 nhánh riêng** (`feat/ntrip-v8-grand-final-hardening`), mở **1 PR duy nhất** (không commit thẳng `main`, không đụng PR #1), sau đó xác minh CI gồm cả `node24_compat`, `check-i18n-six.ts`, và `deployment_verification`.

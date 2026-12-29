@@ -1,9 +1,9 @@
 # NTRIP V8.0 UNIFIED — FINAL ACCEPTANCE & INTEGRATION STATUS REPORT
 
 ## Trạng thái tích hợp trung thực (Grand Final Hardening)
-- **Repository chính**: `https://github.com/taminhnghia/NTrip.git` (remote HEAD đã xác minh: `62b4b754bf5fdcae658e7596f889d7cb48aaf927`)
+- **Repository chính**: `https://github.com/taminhnghia/NTrip.git` (remote HEAD mới nhất đã xác minh: `6541262669138c40a9ed2c11b59e66e04ca2b9ec`, CI `52506532475`; trước đó: `9f17d014...` / `62b4b754...`)
 - **Nguồn hợp nhất**: `https://github.com/taminhnghia/NTrip-Pro.git` (`b9fd21c751d5b16f1ff458fd5ff186810f8d108f`, v1.9.2 — không chỉnh sửa, không xóa)
-- **Tên miền thương mại chính thức (đã xác nhận)**: `https://ntrip.asia` (giữ `noindex, nofollow` trong toàn bộ thời gian kiểm thử)
+- **Tên miền thương mại chính thức (đã xác nhận)**: `https://ntrip.asia` (alias `https://www.ntrip.asia`, pilot fallback `https://ntrip-virid.vercel.app`; giữ `noindex, nofollow` trong toàn bộ thời gian kiểm thử)
 - **Trạng thái nền tảng**: **EXPERIENCE READY (Local Verified)** · **LIVE PILOT: CONFIGURATION REQUIRED** · **COMMERCIAL: LOCKED**
 
 ## Những gì đã thực sự hoàn thành và kiểm chứng cục bộ
@@ -57,8 +57,31 @@
 - **Toàn bộ kiểm thử tự động**: **42/42 suite PASS** (`ntripV80Unified.test.ts`: 12/12, `ntripV80ApiTransactions.test.ts`: 4/4).
 
 ### 4. Khôi phục CI Deployment Metadata Check & Đối soát Migration
-- **Nguyên nhân gốc CI `52499410377` / `52504766767`**: `.github/workflows/ci-e2e.yml` ép cứng `CUR_ENV=PUBLIC_DEMO` và ép commit nhánh chưa merge phải khớp trên production. Đã sửa để tách chế độ `preview`/`live-readiness`, nhận `expected_env` (`PUBLIC_DEMO`, `PRODUCTION`, `STAGING`, `ANY`), hỗ trợ `https://ntrip.asia`, `https://www.ntrip.asia`, và `https://ntrip-virid.vercel.app`, đồng thời thêm `check:hardcoded-i18n` và `report-six-locale-coverage.ts` vào CI.
-- **Đối soát migration không phá hủy**: Đã tạo `supabase/MIGRATION_RECONCILIATION_0008_0011.sql` (chỉ `SELECT`, không thay đổi dữ liệu live) để TIM rà soát trước khi duyệt chạy `0008`–`0011`.
+- **Nguyên nhân gốc CI `52499410377` / `52504766767` / `52506532475`**: `.github/workflows/ci-e2e.yml` trước đó ép cứng `CUR_ENV=PUBLIC_DEMO` và ép commit nhánh chưa merge phải khớp trên production. Đã sửa để tách chế độ `preview`/`live-readiness`, loại bỏ chấp nhận `expected_env=ANY` cho production (mặc định `PRODUCTION` khi `BASE_URL` chứa `ntrip.asia`, ngược lại `PUBLIC_DEMO`), in rõ `Deployed Commit` vs `Candidate Commit`, thêm `check-i18n-six.ts`, `check:hardcoded-i18n`, `report-six-locale-coverage.ts` và job **`node24_compat`** chạy trên Node.js 24.
+- **Đối soát migration không phá hủy**: Đã hoàn thiện `supabase/MIGRATION_RECONCILIATION_0008_0011.sql` (chỉ `SELECT`, bổ sung truy vấn RLS bảng public & `storage.buckets`) và gói phê duyệt một lần `docs/ONE_TIME_SETUP.md` (dự án `owocufgyidzxssqkwyad`, sao lưu, thứ tự chạy `0008`–`0011`, danh sách biến môi trường không kèm secret, thứ tự ký HMAC v1.2.0, cấu hình tên miền & rollback).
 - **Trạng thái khóa an toàn**: Thanh toán thật (`ENABLE_REAL_PAYMENTS=false`), email thật (`ENABLE_REAL_EMAIL=false`), SEO indexing (`noindex, nofollow`), chi trả đối tác và kích hoạt thương mại vẫn **ĐANG KHÓA**.
 
-
+## Bằng chứng Grand Final Closure – Release Candidate
+- **HMAC-SHA256 v1.2.0 gia cố envelope (`api/v8/integration/v1-2.ts`)**: Ràng buộc đầy đủ 7 trường bảo mật vào chuỗi ký: `timestampEpochSec.nonce.eventId.sourceSystem.idempotencyKey.tenantId.canonicalJsonPayload`.
+- **Kiểm thử chống replay & giả mạo (`src/tests/ntripV80ApiTransactions.test.ts` — 4/4 PASS)**:
+  - Chặn giả mạo `sourceSystem`, `tenantId`, `idempotencyKey` → `401 PAYMENT_SIGNATURE_INVALID`.
+  - **5 yêu cầu replay nonce đồng thời** vào store nguyên tử giả lập → đúng **1× `200`, 4× `409`**.
+  - **Giả lập khởi động lại server** (`__resetDemoReplayCacheForTests()`) vẫn chặn replay qua store bền vững → `409`.
+  - Lỗi Supabase RPC `500` → `503` fail-closed.
+- **Nạp ngôn ngữ động & cổng chống dịch giả**:
+  - Thêm `src/locales/loader.ts` nạp chunk theo yêu cầu (`vi`, `en`, `zh`, `ja`) có cache.
+  - Thêm `scripts/check-i18n-six.ts` (hỗ trợ `--strict-six`): xác minh `V8_I18N` 6 ngôn ngữ `51/51`, phát hiện và chặn bản dịch sao chép tiếng Anh giả (**`0` bản sao giả** trên `ko-KR` và `es-419`; `es-419` `mkt.tabTour` chuẩn hóa thành `'Recorridos'`, miễn trừ duy nhất nhãn sản phẩm `NAVI`, `Business Local OS`, `NTRIP V8.0 Unified`, `Reels`).
+  - Độ phủ trung thực: `V8_I18N` **51/51 (100%)** cả 6 ngôn ngữ; từ điển cốt lõi 4 workspace: `vi/en/zh/ja` **2.462/2.462 (100%)**, `ko-KR` & `es-419` **144/2.462 (5,8%, còn thiếu 2.318 khóa/ngôn ngữ)**.
+- **Số đo raw & gzip mới nhất (`dist/assets`)**:
+  - `index-DcSkPmXE.js`: **`563.1KB raw / 123.0KB gz`** (từ `~1.228KB` ban đầu, giảm >53%).
+  - `index-C5yVikW1.css`: `105.8KB raw / 15.9KB gz`
+  - Chunk tách cache: `catalog-data` `382.2KB / 114.1KB gz`, `leaflet-vendor` `236.6KB / 53.2KB gz`, `v8-core` `58.5KB / 19.6KB gz`, `locale-vi` `124.9KB / 39.0KB gz`, `locale-ja` `119.9KB / 40.2KB gz`, `locale-en` `104.5KB / 35.1KB gz`, `locale-zh` `101.9KB / 38.7KB gz`.
+  - Lazy map engine: `maplibre-gl` `1237.2KB raw / 289.6KB gz` (+ worker `.mjs` `495.0KB raw / 141.9KB gz`).
+  - Tổng toàn bộ `dist/assets`: **`6498.9KB raw / 1524.5KB gz`**.
+- **Kết quả kiểm tra cục bộ mới nhất (exit code `0`)**: `npm run lint` (`tsc --noEmit`), `compile_applet` (build Vite), `check-i18n-six.ts`, `report-six-locale-coverage.ts`, `check:secrets`, `check:version`, `check:i18n`, `check:hardcoded-i18n`, `check:data`, và **42/42 test suite** (`ntripV80Unified.test.ts` 12/12, `ntripV80ApiTransactions.test.ts` 4/4).
+- **Rào cản trung thực chưa thể đóng trong container**:
+  1. Không có thư mục `.git` và không có token GitHub/Vercel/Supabase → chưa thể tạo branch/PR, chạy CI GitHub `52506532475`, chạy migration `0008`–`0011` trên Supabase live, hay deploy Vercel.
+  2. Chưa có kết nối Postgres live trong container → kiểm thử lưu bền vững/đồng thời mới chạy trên mô phỏng nguyên tử, chưa nghiệm thu trên DB thật.
+  3. Container chạy Node `v22.24.0` (job `node24_compat` đã cấu hình trên CI, chưa chạy cục bộ).
+  4. Chỉ có Chromium headless shell → chưa nghiệm thu WebKit, Firefox, thiết bị vật lý thật và chưa có `lighthouse` CLI.
+  5. Còn thiếu **2.318 khóa gốc × 2 ngôn ngữ** (`ko-KR` & `es-419` = 4.636 chuỗi) trong từ điển 4 workspace; cần hoàn tất bản dịch thật trước khi bật `--strict-six`.

@@ -12,11 +12,11 @@ on:
         required: false
         default: ''
       expected_env:
-        description: 'Expected build-meta environment (PUBLIC_DEMO, PRODUCTION, STAGING, or ANY)'
+        description: 'Explicit expected build-meta environment (PUBLIC_DEMO, PRODUCTION, or STAGING). Never use ANY for production acceptance.'
         required: false
-        default: 'ANY'
+        default: ''
       verify_mode:
-        description: 'preview (candidate commit must match) or live-readiness (valid deployed metadata only)'
+        description: 'preview (exact candidate commit required) or live-readiness (reports deployed vs candidate commit explicitly)'
         required: false
         default: 'live-readiness'
 
@@ -56,10 +56,11 @@ jobs:
       - name: Validate release version consistency
         run: npm run check:version
 
-      - name: Check core i18n parity, hardcoded Vietnamese & 6-locale coverage report
+      - name: Check core i18n parity, hardcoded Vietnamese, anti-fake-English & 6-locale coverage
         run: |
           npm run check:i18n
           npm run check:hardcoded-i18n
+          npx tsx scripts/check-i18n-six.ts
           npx tsx scripts/report-six-locale-coverage.ts
 
       - name: Validate ecosystem master data quality
@@ -83,6 +84,20 @@ jobs:
           name: dist-public-demo
           path: dist/
           retention-days: 7
+
+  node24_compat:
+    name: Node.js 24 Compatibility Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run test:run
 
   browser_smoke:
     name: Browser Smoke (@smoke)
@@ -326,16 +341,23 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - name: Poll and verify build-meta.json (separated candidate vs live readiness)
+      - name: Poll and verify build-meta.json (explicit env + preview SHA integrity)
         env:
           BASE_URL: ${{ github.event.inputs.base_url || 'https://ntrip-virid.vercel.app' }}
           EXPECTED_SHA: ${{ github.sha }}
-          EXPECTED_ENV: ${{ github.event.inputs.expected_env || 'ANY' }}
+          EXPLICIT_ENV: ${{ github.event.inputs.expected_env }}
           VERIFY_MODE: ${{ github.event.inputs.verify_mode || (github.event_name == 'push' && github.ref == 'refs/heads/main' && 'strict-sha' || 'live-readiness') }}
         run: |
           set -euo pipefail
           EXPECTED_VER="$(node -p "require('./package.json').version")"
           EXPECTED_SHORT="${EXPECTED_SHA:0:7}"
+          if [ -n "${EXPLICIT_ENV}" ]; then
+            EXPECTED_ENV="${EXPLICIT_ENV}"
+          elif [[ "${BASE_URL}" == *"ntrip.asia"* ]]; then
+            EXPECTED_ENV="PRODUCTION"
+          else
+            EXPECTED_ENV="PUBLIC_DEMO"
+          fi
           TARGET="${BASE_URL%/}/build-meta.json"
           echo "Verifying ${TARGET} (mode=${VERIFY_MODE}, expectedVersion=${EXPECTED_VER}, expectedCommit=${EXPECTED_SHORT}, expectedEnv=${EXPECTED_ENV})"
           MATCHED=0
@@ -348,9 +370,7 @@ jobs:
               CUR_ENV="$(echo "${META}" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.environment || '');")"
               echo "Attempt ${attempt}/18: version=${CUR_VER} commit=${CUR_COMMIT} env=${CUR_ENV}"
               ENV_OK=0
-              if [ "${EXPECTED_ENV}" = "ANY" ] && { [ "${CUR_ENV}" = "PUBLIC_DEMO" ] || [ "${CUR_ENV}" = "PRODUCTION" ] || [ "${CUR_ENV}" = "STAGING" ]; }; then
-                ENV_OK=1
-              elif [ "${CUR_ENV}" = "${EXPECTED_ENV}" ]; then
+              if [ "${CUR_ENV}" = "${EXPECTED_ENV}" ]; then
                 ENV_OK=1
               fi
               SHA_OK=0
@@ -365,8 +385,11 @@ jobs:
                 echo "- URL: ${BASE_URL}" >> "$GITHUB_STEP_SUMMARY"
                 echo "- Mode: \`${VERIFY_MODE}\`" >> "$GITHUB_STEP_SUMMARY"
                 echo "- Version: \`${CUR_VER}\`" >> "$GITHUB_STEP_SUMMARY"
-                echo "- Commit: \`${CUR_COMMIT}\` (expected: \`${EXPECTED_SHORT}\`)" >> "$GITHUB_STEP_SUMMARY"
-                echo "- Environment: \`${CUR_ENV}\`" >> "$GITHUB_STEP_SUMMARY"
+                echo "- Deployed Commit: \`${CUR_COMMIT}\` | Candidate Commit: \`${EXPECTED_SHORT}\`" >> "$GITHUB_STEP_SUMMARY"
+                echo "- Environment: \`${CUR_ENV}\` (expected: \`${EXPECTED_ENV}\`)" >> "$GITHUB_STEP_SUMMARY"
+                if [ "${CUR_COMMIT}" != "${EXPECTED_SHORT}" ]; then
+                  echo "- Note: Live deployment differs from unmerged candidate SHA." >> "$GITHUB_STEP_SUMMARY"
+                fi
                 break
               fi
             else

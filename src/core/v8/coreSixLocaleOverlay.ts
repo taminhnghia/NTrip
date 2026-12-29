@@ -208,7 +208,7 @@ export const CORE_OVERLAY_KO_ES: Record<'ko-KR' | 'es-419', Record<string, strin
     'auth.passwordMismatch': 'Las contraseñas no coinciden.',
     // Marketplace & Categories
     'mkt.cartTitle': 'Carrito',
-    'mkt.tabTour': 'Tours',
+    'mkt.tabTour': 'Recorridos',
     'mkt.tabTicket': 'Entradas',
     'mkt.tabRental': 'Alquileres',
     'mkt.tabTransfer': 'Traslados',
