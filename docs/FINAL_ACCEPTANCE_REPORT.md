@@ -30,3 +30,22 @@
 ## Rào cản môi trường (cần chủ sở hữu thực hiện ngoài container)
 - Không có thư mục `.git` và không có token GitHub/Vercel/Supabase trong môi trường làm việc này -> chưa thể tự tạo nhánh, mở PR, kích hoạt lại GitHub Actions CI `52491407447`, chạy migration `0008`/`0009`/`0010`/`0011` trên Supabase live hoặc redeploy Vercel.
 - Thanh toán thật (`ENABLE_REAL_PAYMENTS=false`), email thật (`ENABLE_REAL_EMAIL=false`), SEO indexing (`noindex, nofollow`), và kích hoạt thương mại vẫn **ĐANG KHÓA**.
+
+## Bằng chứng Addendum: Six Languages · Mobile First · Premium UX
+
+### Độ phủ 6 ngôn ngữ trung thực (`scripts/report-six-locale-coverage.ts`)
+- **V8.0 Unified & Business Local OS (51 khóa)**: `vi-VN`, `en`, `zh-CN`, `ja-JP`, `ko-KR`, `es-419` đều đạt **51/51 (100.0%, missing=0)**.
+- **Từ điển cốt lõi 4 workspace (2.462 khóa)**:
+  - `vi-VN`, `en`, `zh-CN`, `ja-JP`: **2.462/2.462 (100.0%, missing=0)** — kiểm chứng `check:i18n` & `check:hardcoded-i18n` (**91 tệp TSX gồm cả `src/layouts/`**, 0 rò rỉ tiếng Việt cứng).
+  - `ko-KR` & `es-419`: **62/2.462 (2.5%, missing=2.400)** trong `src/core/v8/coreSixLocaleOverlay.ts` (không chèn tiếng Anh giả để che khóa thiếu).
+- **Dữ liệu doanh nghiệp đa ngôn ngữ & định dạng `Intl` (`src/core/v8/localeFormattersV8.ts`)**: Hỗ trợ ngày/giờ/múi giờ/số/địa chỉ/sắp xếp `Intl.Collator` cho cả 6 ngôn ngữ và tự động gắn cờ `isUntranslatedFallback` minh bạch khi nội dung đối tác chưa được dịch.
+- **Typography & Safe-area**: Đã thêm `Noto Sans KR`, `viewport-fit=cover`, `min-h-screen-dvh` (`100dvh`), `scroll-padding-bottom`, và `main-bottom-safe` cho iOS/Android.
+
+### Ma trận kiểm thử trình duyệt thật (Headless Chromium cục bộ — `scripts/verify-mobile-matrix.mjs`)
+- **12 kích thước màn hình trên `/vi`** (`320, 360, 375, 390, 412, 430, 768, 1024, 1280, 1440, 1920`, `landscape 844×390`): **12/12 PASS** (`overflow=0px`, `headerOverflow=0px`).
+- **7 tuyến cốt lõi ở `360px`** (`/vi`, `/vi/discover`, `/vi/unified`, `/vi/business`, `/vi/login`, `/vi/cart`, `/vi/map`): **7/7 PASS** (`overflow=0px`, `header=0px`, hiển thị đầy đủ `<h1>`).
+- **Chuyển đổi 6 ngôn ngữ trực tiếp (`390px /vi/unified`)**: **6/6 PASS** (`overflow=0px`, lưu bền vững `ntrip_v8_locale`).
+- **Chỉ số đo cục bộ (offline dist, KHÔNG phải Lighthouse hay mạng thật)**: `DCL=257ms`, `Load=257ms`, `JS=2283KB` (điểm cần tiếp tục tách bundle/lazy-load catalog để đạt mục tiêu LCP/Lighthouse 90+ ở giai đoạn sau).
+- **Giới hạn kiểm thử trình duyệt**: Đã kiểm chứng **Chromium headless emulated**; **chưa chạy** WebKit/Firefox/iOS Safari/Android Chrome/Microsoft Edge thật hay thiết bị vật lý thật trong container này.
+- **Bộ kiểm thử tự động**: **41/41 suite PASS** (`ntripV80Unified.test.ts` đạt **12/12**).
+

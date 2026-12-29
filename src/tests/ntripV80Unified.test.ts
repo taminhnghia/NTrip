@@ -41,6 +41,15 @@ import { CURRENCIES_V8, convertVndToMinorUnits, formatCurrencyV8 } from '../core
 import { normalizeUnicodeSearch, UNIFIED_LOCALES_6, V8_I18N } from '../core/v8/i18nV8';
 import { generateDeterministicMicroBusinesses, MASTER_DATA_SEED_PROFILES, TEST_SCENARIOS_V8 } from '../core/v8/masterDataV8';
 import { splitBillExactVnd, useBusinessOSStore } from '../stores/useBusinessOSStore';
+import {
+  compareStringsV8,
+  formatAddressV8,
+  formatDateV8,
+  formatNumberV8,
+  formatTimeV8,
+  resolveMultilingualField,
+} from '../core/v8/localeFormattersV8';
+import { CORE_OVERLAY_KO_ES } from '../core/v8/coreSixLocaleOverlay';
 
 const root = process.cwd();
 let passed = 0;
@@ -491,6 +500,43 @@ async function invokeHandler(
     const admitted = results.filter(Boolean).length;
     assert.equal(admitted, 2);
     assert.equal(existing.length, 2);
+  });
+
+  await test('12. Six-language Intl formatters, untranslated merchant flag & ko-KR/es-419 core overlay', () => {
+    for (const loc of UNIFIED_LOCALES_6) {
+      assert.ok(formatDateV8('2026-12-30T10:30:00Z', loc.code).length > 3);
+      assert.ok(formatTimeV8('2026-12-30T10:30:00Z', loc.code).length > 3);
+      assert.ok(formatNumberV8(1_250_000, loc.code).length > 4);
+      assert.ok(
+        formatAddressV8({ street: '12 Tran Phu', city: 'Da Lat', country: 'VN' }, loc.code).includes('Da Lat')
+      );
+    }
+    assert.ok(compareStringsV8('alpha', 'beta', 'en') < 0);
+
+    // Merchant field missing Korean translation must flag untranslated honestly
+    const fallback = resolveMultilingualField({ 'vi-VN': 'Cà phê rừng thông' }, 'ko-KR', 'vi-VN');
+    assert.equal(fallback.isUntranslatedFallback, true);
+    assert.equal(fallback.resolvedLocale, 'vi-VN');
+    assert.ok(fallback.noticeLabel && fallback.noticeLabel.length > 0);
+    assert.equal(fallback.text, 'Cà phê rừng thông');
+
+    const direct = resolveMultilingualField(
+      { 'vi-VN': 'Cà phê rừng thông', 'ko-KR': '소나무 숲 카페' },
+      'ko-KR',
+      'vi-VN'
+    );
+    assert.equal(direct.isUntranslatedFallback, false);
+    assert.equal(direct.noticeLabel, null);
+
+    // Core overlay parity between ko-KR & es-419, zero empty values
+    const koKeys = Object.keys(CORE_OVERLAY_KO_ES['ko-KR']).sort();
+    const esKeys = Object.keys(CORE_OVERLAY_KO_ES['es-419']).sort();
+    assert.deepEqual(koKeys, esKeys);
+    assert.ok(koKeys.length >= 60);
+    for (const k of koKeys) {
+      assert.ok(CORE_OVERLAY_KO_ES['ko-KR'][k as keyof typeof CORE_OVERLAY_KO_ES['ko-KR']].trim().length > 0);
+      assert.ok(CORE_OVERLAY_KO_ES['es-419'][k as keyof typeof CORE_OVERLAY_KO_ES['es-419']].trim().length > 0);
+    }
   });
 
   console.log(`\nNTrip V8.0 Unified Verification: ${passed}/${total} passed`);

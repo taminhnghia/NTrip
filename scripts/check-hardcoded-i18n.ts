@@ -118,13 +118,13 @@ function scanFile(filePath: string): ScanResult {
   return { violations, structuredDictLines };
 }
 
-const targets = [...walkTsx('src/pages'), ...walkTsx('src/components')].sort();
+const targets = [...walkTsx('src/pages'), ...walkTsx('src/components'), ...walkTsx('src/layouts')].sort();
 let totalViolations = 0;
 let totalStructuredDictLines = 0;
 let filesWithDicts = 0;
 
-console.log('=== NTrip V7.1.2 Strict Global Hardcoded Vietnamese UI Audit ===');
-console.log(`Scanned ${targets.length} TSX files across src/pages and src/components.`);
+console.log('=== NTrip V8.0 Strict Global Hardcoded Vietnamese UI Audit ===');
+console.log(`Scanned ${targets.length} TSX files across src/pages, src/components, and src/layouts.`);
 
 for (const file of targets) {
   const rel = file.replace(/\\/g, '/');

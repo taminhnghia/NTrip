@@ -45,6 +45,22 @@
     font-family: "Noto Sans JP", "Be Vietnam Pro", system-ui, sans-serif;
   }
 
+  html[lang="ko"],
+  html[lang="ko-KR"] {
+    font-family: "Noto Sans KR", "Be Vietnam Pro", system-ui, sans-serif;
+  }
+
+  html[lang="es"],
+  html[lang="es-419"] {
+    font-family: "Be Vietnam Pro", system-ui, -apple-system, sans-serif;
+  }
+
+  @media (max-width: 767px) {
+    html {
+      scroll-padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    }
+  }
+
   h1, h2, h3 {
     text-wrap: balance;
   }
@@ -67,8 +83,28 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+.min-h-screen-dvh {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.main-bottom-safe {
+  padding-bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+}
+
+@media (min-width: 768px) {
+  .main-bottom-safe {
+    padding-bottom: 0;
+  }
+}
+
 .bottom-nav-offset {
-  bottom: calc(4rem + env(safe-area-inset-bottom, 0px));
+  bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+.touch-target {
+  min-width: 44px;
+  min-height: 44px;
 }
 
 .no-scrollbar::-webkit-scrollbar {

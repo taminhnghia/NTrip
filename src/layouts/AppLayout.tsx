@@ -80,13 +80,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
     if (resetScope === 'search') {
       resetSearchFilters();
       clearSearchHistory();
-      showToast('Đã xóa lịch sử tìm kiếm và bộ lọc.');
+      showToast(`${t('v21.resetSearchOnly')} ✓`);
     } else if (resetScope === 'bookings') {
       resetMarketplace();
       resetFlexibleStay();
       resetV2();
       resetV35();
-      showToast('Đã làm mới đặt chỗ và đơn hàng trải nghiệm.');
+      showToast(`${t('v21.resetBookingsOnly')} ✓`);
     } else {
       resetAllDemoData();
       resetMarketplace();
@@ -140,17 +140,19 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const isReelsPage = location.pathname.endsWith('/reels');
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F6F8FC] text-[#172B4D]">
+    <div className="min-h-screen-dvh flex flex-col bg-[#F6F8FC] text-[#172B4D]">
       {/* Sticky Header */}
       <header
         className={`sticky top-0 z-40 border-b border-[#E2E8F0] bg-white/95 backdrop-blur-md transition-all no-print ${
           scrolled ? 'h-14' : 'h-16'
         }`}
       >
-        <div className="max-w-[1440px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-6 min-w-0">
-            <Link to={lp('/')} className="shrink-0" aria-label="NTrip Home">
-              <NTripLogo variant="horizontal" theme="light" />
+        <div className="max-w-[1440px] mx-auto h-full px-2.5 sm:px-6 flex items-center justify-between gap-1.5 sm:gap-4 min-w-0">
+          <div className="flex items-center gap-2 sm:gap-6 min-w-0 shrink">
+            <Link to={lp('/')} className="shrink-0 flex items-center max-w-[116px] sm:max-w-none overflow-hidden" aria-label="NTrip Home">
+              <div className="scale-90 origin-left sm:scale-100">
+                <NTripLogo variant="horizontal" theme="light" />
+              </div>
             </Link>
 
             {showCompactSearch ? (
@@ -201,15 +203,15 @@ export function AppLayout({ children }: { children: ReactNode }) {
             )}
           </div>
 
-          <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-3 shrink-0">
             <label className="sr-only" htmlFor="ntrip-lang-select">Language</label>
-            <div className="inline-flex items-center gap-1 text-xs font-medium text-[#172B4D]">
-              <Globe className="h-3.5 w-3.5 text-[#64748B] hidden sm:block" />
+            <div className="inline-flex items-center gap-1 text-xs font-medium text-[#172B4D] max-w-[54px] sm:max-w-none">
+              <Globe className="h-3.5 w-3.5 text-[#64748B] hidden sm:block shrink-0" />
               <select
                 id="ntrip-lang-select"
                 value={locale}
                 onChange={(e) => switchLocale(e.target.value as Locale)}
-                className="bg-transparent py-1 pr-1 text-xs font-medium text-[#172B4D] cursor-pointer focus:outline-none"
+                className="bg-transparent py-1 pr-0.5 text-[11px] sm:text-xs font-medium text-[#172B4D] cursor-pointer focus:outline-none w-full"
               >
                 {APP_CONFIG.supportedLocales.map((loc) => (
                   <option key={loc} value={loc}>
@@ -224,7 +226,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               id="ntrip-currency-select"
               value={currency}
               onChange={(e) => setCurrency(e.target.value as CurrencyCode)}
-              className="bg-transparent py-1 px-1 text-xs font-semibold text-[#10233F] cursor-pointer focus:outline-none border-l border-[#E2E8F0] pl-2"
+              className="hidden sm:block bg-transparent py-1 px-1 text-xs font-semibold text-[#10233F] cursor-pointer focus:outline-none border-l border-[#E2E8F0] pl-2"
             >
               {APP_CONFIG.supportedCurrencies.map((cur) => (
                 <option key={cur} value={cur}>
@@ -253,7 +255,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
             <Link
               to={lp('/notifications')}
-              className="relative h-9 w-9 rounded-xl hover:bg-[#F6F8FC] flex items-center justify-center text-[#172B4D] shrink-0"
+              className="hidden sm:flex relative h-9 w-9 rounded-xl hover:bg-[#F6F8FC] items-center justify-center text-[#172B4D] shrink-0"
               aria-label={t('nav.notifications')}
             >
               <Bell className="h-4 w-4" />
@@ -289,16 +291,16 @@ export function AppLayout({ children }: { children: ReactNode }) {
             </Link>
 
             {!user.isSignedIn ? (
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
                 <Link
                   to={lp('/login')}
-                  className="inline-flex items-center rounded-xl border border-[#CBD5E1] hover:bg-[#F8FAFC] text-[#10233F] px-2.5 sm:px-3 h-9 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
+                  className="inline-flex items-center rounded-xl border border-[#CBD5E1] hover:bg-[#F8FAFC] text-[#10233F] px-2 sm:px-3 h-8 sm:h-9 text-[11px] sm:text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
                 >
                   {t('v73.signIn')}
                 </Link>
                 <Link
                   to={lp('/register')}
-                  className="inline-flex items-center rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white px-2.5 sm:px-3.5 h-9 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
+                  className="inline-flex items-center rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white px-2 sm:px-3.5 h-8 sm:h-9 text-[11px] sm:text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
                 >
                   {t('v73.signUp')}
                 </Link>
@@ -358,13 +360,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
       </header>
 
       {/* Main Content */}
-      <main className={`flex-1 ${isReelsPage ? 'pb-16 md:pb-0' : 'pb-20 md:pb-0'}`}>
+      <main className={`flex-1 ${isReelsPage ? 'pb-16 md:pb-0' : 'main-bottom-safe'}`}>
         {children}
       </main>
 
       {/* Compare Quick Strip */}
       {compareIds.length > 0 && !location.pathname.endsWith('/compare') && (
-        <div className="fixed bottom-20 md:bottom-6 left-1/2 -translate-x-1/2 z-30 no-print">
+        <div className="fixed bottom-nav-offset md:bottom-6 left-1/2 -translate-x-1/2 z-30 no-print mb-2 md:mb-0">
           <Link
             to={lp('/compare')}
             className="inline-flex items-center gap-2 rounded-xl bg-[#10233F] text-white px-4 py-2.5 text-xs font-semibold shadow-lg hover:bg-[#0066FF] transition-colors whitespace-nowrap"
@@ -561,8 +563,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <NavLink
             key={to}
             to={lp(to)}
+            end={to === '/'}
             className={({ isActive }) =>
-              `flex flex-col items-center justify-center gap-1 text-[11px] font-medium transition-colors ${
+              `flex flex-col items-center justify-center gap-0.5 min-h-[48px] text-[11px] font-medium transition-colors ${
                 isActive ? 'text-[#0066FF]' : 'text-[#64748B]'
               }`
             }
@@ -575,17 +578,21 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
       {/* iOS PWA Install Modal */}
       {showIOSGuide && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
           <div className="max-w-sm w-full rounded-2xl bg-white p-6 shadow-xl">
             <h3 className="text-lg font-bold text-[#172B4D] mb-2">{t('nav.installApp')}</h3>
             <p className="text-sm text-[#64748B] leading-relaxed mb-5">
-              1. Tap the <strong>Share</strong> icon in Safari.<br />
-              2. Choose <strong>Add to Home Screen</strong>.
+              {({
+                vi: '1. Chạm vào biểu tượng Chia sẻ trên Safari. 2. Chọn Thêm vào Màn hình chính.',
+                en: '1. Tap the Share icon in Safari. 2. Choose Add to Home Screen.',
+                zh: '1. 点击 Safari 中的“分享”图标。2. 选择“添加到主屏幕”。',
+                ja: '1. Safari の「共有」アイコンをタップします。2. 「ホーム画面に追加」を選択します。',
+              } as Record<Locale, string>)[locale]}
             </p>
             <button
               type="button"
               onClick={() => setShowIOSGuide(false)}
-              className="w-full rounded-xl bg-[#0066FF] py-2.5 text-sm font-semibold text-white"
+              className="w-full min-h-[44px] rounded-xl bg-[#0066FF] py-2.5 text-sm font-semibold text-white"
             >
               {t('common.close')}
             </button>
