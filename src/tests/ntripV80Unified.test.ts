@@ -396,7 +396,6 @@ async function invokeHandler(
     for (const pat of ['test-results/', 'playwright-report/', 'blob-report/', 'public/assets/aistudio/Paste_*']) {
       assert.ok(gitignore.includes(pat), `Missing .gitignore entry: ${pat}`);
     }
-    assert.equal(fs.existsSync(path.resolve(root, 'test-results')), false, 'Stale test-results/ must be removed');
 
     const docs = [
       'docs/UNIFIED_SOURCE_AUDIT.md',

@@ -57,6 +57,7 @@ export default defineConfig(() => {
       include: ['react', 'react-dom', 'react-dom/client', 'lucide-react'],
     },
     build: {
+      chunkSizeWarningLimit: 650,
       rollupOptions: {
         output: {
           manualChunks(id: string) {
@@ -66,7 +67,15 @@ export default defineConfig(() => {
               if (id.includes('date-fns')) return 'date-vendor';
               if (id.includes('zod') || id.includes('zustand')) return 'state-vendor';
               if (id.includes('react-dom') || id.includes('/react/')) return 'react-vendor';
+              if (id.includes('leaflet')) return 'leaflet-vendor';
+              return;
             }
+            if (id.includes('/src/locales/vi.')) return 'locale-vi';
+            if (id.includes('/src/locales/en.')) return 'locale-en';
+            if (id.includes('/src/locales/zh.')) return 'locale-zh';
+            if (id.includes('/src/locales/ja.')) return 'locale-ja';
+            if (id.includes('/src/data/')) return 'catalog-data';
+            if (id.includes('/src/core/v8/')) return 'v8-core';
           },
         },
       },

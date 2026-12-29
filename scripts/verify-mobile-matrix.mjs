@@ -73,7 +73,19 @@ const BREAKPOINTS = [
   { name: 'landscape-844x390', width: 844, height: 390 },
 ];
 
-const ROUTES = ['/vi', '/vi/discover', '/vi/unified', '/vi/business', '/vi/login', '/vi/cart', '/vi/map'];
+const ROUTES = [
+  '/vi',
+  '/vi/discover',
+  '/vi/map',
+  '/vi/cart',
+  '/vi/login',
+  '/vi/planner',
+  '/vi/my-bookings',
+  '/vi/business',
+  '/vi/partner',
+  '/vi/unified',
+  '/vi/admin',
+];
 const LOCALES_6 = ['vi-VN', 'en', 'zh-CN', 'ja-JP', 'ko-KR', 'es-419'];
 
 function findChromiumExecutable() {
