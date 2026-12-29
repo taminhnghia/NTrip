@@ -31,7 +31,8 @@ import { useNTripStore } from '@/stores/useNTripStore';
 import type { BusinessIndustryKey } from '@/config/businessRuleRegistry';
 import type { InterlinkModuleKey } from '@/services/interlinkService';
 import type { ListingEligibilityState } from '@/services/listingCompletenessEngine';
-import type { Locale, MarketplaceServiceType } from '@/types';
+import type { UiLocale } from '@/locales/loader';
+import type { MarketplaceServiceType } from '@/types';
 
 const DEFAULT_BOOK_DATE = format(addDays(new Date(), 3), 'yyyy-MM-dd');
 
@@ -75,7 +76,7 @@ const INDUSTRY_TO_CART_SERVICE_TYPE: Record<BusinessIndustryKey, MarketplaceServ
 };
 
 const COPY: Record<
-  Locale,
+  UiLocale,
   {
     notFoundTitle: string;
     notFoundDesc: string;
@@ -271,6 +272,86 @@ const COPY: Record<
       SUSPENDED: { label: '停止中', desc: '審査中または非公開状態。' },
     },
   },
+  ko: {
+    notFoundTitle: '카탈로그 항목을 찾을 수 없습니다',
+    notFoundDesc: '해당 항목이 존재하지 않거나 요청한 업종과 일치하지 않습니다. NTrip은 다른 업체로 임의 대체하지 않습니다.',
+    backCatalog: '카탈로그로 돌아가기',
+    searchAll: '전체 생태계 검색',
+    mediaNote: '데모 환경용 예시 이미지입니다 (합성 데모 제공업체).',
+    highlightsTitle: '업종별 상세 정보 및 구성',
+    amenitiesTitle: '편의시설 및 이용 방식',
+    policyTitle: '예약 및 취소 정책',
+    contactTitle: '지점 연락처 (시뮬레이션)',
+    completenessTitle: '프로필 완성도',
+    missingPrefix: '누락된 항목:',
+    mapListingCoords: '개별 항목 좌표 (데모)',
+    mapDestCenter: '여행지 중심 좌표 (정확한 핀 대기 중)',
+    directions: '길찾기',
+    hoursLabel: '운영 시간',
+    capacityLabel: '수용 인원 / 재고',
+    addressLabel: '주소',
+    addressMissing: '주소 미등록',
+    hoursMissing: '운영 시간 미등록',
+    syntheticBadge: '합성 데모 제공업체 · 실제 인증 업체 아님',
+    simulatedAddCart: '장바구니 담기 (데모)',
+    simulatedBuyNow: '시뮬레이션 예약하기',
+    checkoutBlockedBtn: '결제 잠금됨',
+    checkoutReadyNote: '데모 필수 정보가 완료되었습니다 — 시뮬레이션 예약 가능 (실제 결제 없음).',
+    checkoutBlockedTitle: '온라인 예약을 이용할 수 없습니다',
+    browseOthers: '같은 지역 서비스 더 보기:',
+    openMap: '지역 지도 열기',
+    qtyLabel: '수량',
+    dateLabel: '이용일',
+    addedMsg: '시뮬레이션 장바구니에 추가되었습니다',
+    demoNotice: 'PUBLIC_DEMO / COMMERCIAL_DISABLED 모드 — 실제 거래가 발생하지 않습니다.',
+    states: {
+      TRANSACTION_READY: { label: '데모 예약 가능', desc: '16개 필수 완성도 기준을 모두 통과했습니다.' },
+      DISCOVERY_ONLY: { label: '탐색 전용', desc: '참고용 정보이며 온라인 예약은 지원하지 않습니다.' },
+      PROFILE_INCOMPLETE: { label: '프로필 미완성', desc: '필수 운영 데이터가 부족하여 예약이 잠겨 있습니다.' },
+      TEMPORARILY_UNAVAILABLE: { label: '일시 이용 불가', desc: '품절 또는 점검으로 일시 중단되었습니다.' },
+      SUSPENDED: { label: '일시 정지됨', desc: '검토 대기 중이거나 숨김 처리된 항목입니다.' },
+    },
+  },
+  es: {
+    notFoundTitle: 'Registro del catálogo no encontrado',
+    notFoundDesc: 'Este anuncio no existe o no coincide con la industria solicitada. NTrip nunca sustituye a otro proveedor.',
+    backCatalog: 'Volver al catálogo',
+    searchAll: 'Buscar en todo el ecosistema',
+    mediaNote: 'Multimedia ilustrativa de demostración para un proveedor sintético.',
+    highlightsTitle: 'Detalles y configuración de la industria',
+    amenitiesTitle: 'Comodidades y opciones de servicio',
+    policyTitle: 'Política de reserva y cancelación',
+    contactTitle: 'Contacto de la sucursal (simulado)',
+    completenessTitle: 'Nivel de integridad del perfil',
+    missingPrefix: 'Campos faltantes:',
+    mapListingCoords: 'Coordenadas del anuncio (demo)',
+    mapDestCenter: 'Centro del destino (pin exacto pendiente)',
+    directions: 'Cómo llegar',
+    hoursLabel: 'Horario de atención',
+    capacityLabel: 'Capacidad / stock',
+    addressLabel: 'Dirección',
+    addressMissing: 'Dirección pendiente',
+    hoursMissing: 'Horario pendiente',
+    syntheticBadge: 'Proveedor de demostración sintético · No verificado en el mundo real',
+    simulatedAddCart: 'Agregar al carrito (Demo)',
+    simulatedBuyNow: 'Probar reserva simulada',
+    checkoutBlockedBtn: 'Pago bloqueado',
+    checkoutReadyNote: 'Perfil de demostración completo — reserva simulada habilitada (sin cobro real).',
+    checkoutBlockedTitle: 'Reserva en línea no disponible',
+    browseOthers: 'Explorar más en',
+    openMap: 'Abrir mapa del área',
+    qtyLabel: 'Cantidad',
+    dateLabel: 'Fecha del servicio',
+    addedMsg: 'Agregado al carrito simulado',
+    demoNotice: 'Modo PUBLIC_DEMO / COMMERCIAL_DISABLED — no ocurren transacciones reales.',
+    states: {
+      TRANSACTION_READY: { label: 'Listo (Demo)', desc: 'Aprobó las 16 verificaciones de integridad para simulación.' },
+      DISCOVERY_ONLY: { label: 'Solo descubrimiento', desc: 'Registro de referencia sin reserva en línea.' },
+      PROFILE_INCOMPLETE: { label: 'Perfil incompleto', desc: 'Faltan datos operativos obligatorios; reserva bloqueada.' },
+      TEMPORARILY_UNAVAILABLE: { label: 'Temporalmente no disponible', desc: 'Agotado o en mantenimiento temporal.' },
+      SUSPENDED: { label: 'Suspendido', desc: 'Oculto en espera de revisión de moderación.' },
+    },
+  },
 };
 
 function stateBadgeStyle(state: ListingEligibilityState): string {
@@ -296,7 +377,7 @@ function stateBadgeStyle(state: ListingEligibilityState): string {
  */
 export function CatalogItemDetailPage() {
   const { industry = '', slug = '' } = useParams<{ industry: string; slug: string }>();
-  const { locale, lp } = useI18n();
+  const { locale, uiLocale, lp } = useI18n();
   const { format: fmt } = useCurrency();
   const navigate = useNavigate();
   const addToCart = useMarketplaceStore((s) => s.addToCart);
@@ -305,7 +386,7 @@ export function CatalogItemDetailPage() {
   const [qty, setQty] = useState(1);
   const [date, setDate] = useState(DEFAULT_BOOK_DATE);
 
-  const copy = COPY[locale] ?? COPY.en;
+  const copy = COPY[uiLocale] ?? COPY.vi;
   const item = findCanonicalItemBySlug(slug);
 
   if (!item || (industry && item.industry !== industry)) {

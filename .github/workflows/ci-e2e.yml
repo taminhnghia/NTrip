@@ -341,9 +341,9 @@ jobs:
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
-      - name: Poll and verify build-meta.json (explicit env + preview SHA integrity)
+      - name: Poll and verify build-meta.json, health, platform-status & safety locks
         env:
-          BASE_URL: ${{ github.event.inputs.base_url || 'https://ntrip-virid.vercel.app' }}
+          BASE_URL: ${{ github.event.inputs.base_url || 'https://ntrip.asia' }}
           EXPECTED_SHA: ${{ github.sha }}
           EXPLICIT_ENV: ${{ github.event.inputs.expected_env }}
           VERIFY_MODE: ${{ github.event.inputs.verify_mode || (github.event_name == 'push' && github.ref == 'refs/heads/main' && 'strict-sha' || 'live-readiness') }}
@@ -351,9 +351,14 @@ jobs:
           set -euo pipefail
           EXPECTED_VER="$(node -p "require('./package.json').version")"
           EXPECTED_SHORT="${EXPECTED_SHA:0:7}"
+          BASE_HOST="$(node -e "console.log(new URL(process.env.BASE_URL).hostname.toLowerCase())")"
           if [ -n "${EXPLICIT_ENV}" ]; then
-            EXPECTED_ENV="${EXPLICIT_ENV}"
-          elif [[ "${BASE_URL}" == *"ntrip.asia"* ]]; then
+            EXPECTED_ENV="$(echo "${EXPLICIT_ENV}" | tr '[:lower:]' '[:upper:]' | xargs)"
+            if [ "${EXPECTED_ENV}" = "ANY" ]; then
+              echo "ERROR: expected_env=ANY is forbidden for release acceptance." >&2
+              exit 1
+            fi
+          elif [ "${BASE_HOST}" = "ntrip.asia" ] || [ "${BASE_HOST}" = "www.ntrip.asia" ] || [ "${BASE_HOST}" = "ntrip-virid.vercel.app" ]; then
             EXPECTED_ENV="PRODUCTION"
           else
             EXPECTED_ENV="PUBLIC_DEMO"
@@ -365,10 +370,9 @@ jobs:
           for attempt in $(seq 1 18); do
             if META="$(curl -fsS -H 'Cache-Control: no-cache' "${TARGET}?t=$(date +%s)" 2>/dev/null)"; then
               LAST_META="${META}"
-              CUR_VER="$(echo "${META}" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.version || '');")"
-              CUR_COMMIT="$(echo "${META}" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.commit || '');")"
-              CUR_ENV="$(echo "${META}" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.environment || '');")"
-              echo "Attempt ${attempt}/18: version=${CUR_VER} commit=${CUR_COMMIT} env=${CUR_ENV}"
+              PARSED="$(echo "${META}" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); const builtOk = !Number.isNaN(Date.parse(d.builtAt || '')); console.log([d.app||'', d.version||'', d.commit||'', d.environment||'', builtOk ? '1' : '0'].join('|'));")"
+              IFS='|' read -r CUR_APP CUR_VER CUR_COMMIT CUR_ENV BUILT_OK <<< "${PARSED}"
+              echo "Attempt ${attempt}/18: app=${CUR_APP} version=${CUR_VER} commit=${CUR_COMMIT} env=${CUR_ENV} builtOk=${BUILT_OK}"
               ENV_OK=0
               if [ "${CUR_ENV}" = "${EXPECTED_ENV}" ]; then
                 ENV_OK=1
@@ -379,12 +383,12 @@ jobs:
               elif [ "${CUR_COMMIT}" = "${EXPECTED_SHORT}" ]; then
                 SHA_OK=1
               fi
-              if [ "${ENV_OK}" -eq 1 ] && [ "${CUR_VER}" = "${EXPECTED_VER}" ] && [ "${SHA_OK}" -eq 1 ]; then
+              if [ "${CUR_APP}" = "NTRIP" ] && [ "${BUILT_OK}" = "1" ] && [ "${ENV_OK}" -eq 1 ] && [ "${CUR_VER}" = "${EXPECTED_VER}" ] && [ "${SHA_OK}" -eq 1 ]; then
                 MATCHED=1
                 echo "### Deployment Verification" >> "$GITHUB_STEP_SUMMARY"
                 echo "- URL: ${BASE_URL}" >> "$GITHUB_STEP_SUMMARY"
                 echo "- Mode: \`${VERIFY_MODE}\`" >> "$GITHUB_STEP_SUMMARY"
-                echo "- Version: \`${CUR_VER}\`" >> "$GITHUB_STEP_SUMMARY"
+                echo "- App: \`${CUR_APP}\` | Version: \`${CUR_VER}\`" >> "$GITHUB_STEP_SUMMARY"
                 echo "- Deployed Commit: \`${CUR_COMMIT}\` | Candidate Commit: \`${EXPECTED_SHORT}\`" >> "$GITHUB_STEP_SUMMARY"
                 echo "- Environment: \`${CUR_ENV}\` (expected: \`${EXPECTED_ENV}\`)" >> "$GITHUB_STEP_SUMMARY"
                 if [ "${CUR_COMMIT}" != "${EXPECTED_SHORT}" ]; then
@@ -402,10 +406,47 @@ jobs:
             exit 1
           fi
 
+          # Cross-verify backend /api/v5/health parity with build-meta.json
+          HEALTH_JSON="$(curl -fsS -H 'Cache-Control: no-cache' "${BASE_URL%/}/api/v5/health?t=$(date +%s)")"
+          echo "${HEALTH_JSON}" | EXPECTED_VER="${EXPECTED_VER}" EXPECTED_ENV="${EXPECTED_ENV}" node -e "
+            const h = JSON.parse(require('fs').readFileSync(0,'utf8'));
+            const errs = [];
+            if (h.status !== 'ok') errs.push('status=' + h.status);
+            if (h.version !== process.env.EXPECTED_VER) errs.push('version=' + h.version + '!=' + process.env.EXPECTED_VER);
+            if (h.environment !== process.env.EXPECTED_ENV) errs.push('environment=' + h.environment + '!=' + process.env.EXPECTED_ENV);
+            if (!Array.isArray(h.validationErrorCodes) || h.validationErrorCodes.length > 0) errs.push('validationErrorCodes=' + JSON.stringify(h.validationErrorCodes));
+            if (process.env.EXPECTED_ENV === 'PRODUCTION' && h.allowDemoData !== false) errs.push('allowDemoData must be false in PRODUCTION');
+            if (errs.length) { console.error('HEALTH CHECK FAILED:', errs.join('; ')); process.exit(1); }
+            console.log('HEALTH PARITY OK:', h.environment, h.version, 'allowDemoData=' + h.allowDemoData);
+          "
+
+          # Cross-verify V8 platform status & pre-launch safety locks
+          STATUS_JSON="$(curl -fsS -H 'Cache-Control: no-cache' "${BASE_URL%/}/api/v8/platform-status?t=$(date +%s)")"
+          echo "${STATUS_JSON}" | EXPECTED_VER="${EXPECTED_VER}" node -e "
+            const s = JSON.parse(require('fs').readFileSync(0,'utf8'));
+            const errs = [];
+            if (s.ok !== true) errs.push('ok=' + s.ok);
+            if (s.packageVersion !== process.env.EXPECTED_VER) errs.push('packageVersion=' + s.packageVersion);
+            if (s.indexingEnabled !== false) errs.push('indexingEnabled must remain false');
+            if (s.commercialActivated !== false) errs.push('commercialActivated must remain false');
+            if (s.capabilities?.realPaymentsEnabled !== false) errs.push('realPaymentsEnabled must remain false');
+            if (s.capabilities?.realEmailEnabled !== false) errs.push('realEmailEnabled must remain false');
+            if (errs.length) { console.error('PLATFORM STATUS LOCK CHECK FAILED:', errs.join('; ')); process.exit(1); }
+            console.log('PLATFORM STATUS OK: mode=' + s.operatingMode + ' locales=' + (s.locales||[]).length + ' hmac=' + s.capabilities?.integrationHmacConfigured + ' replay=' + s.replayProtectionMode);
+          "
+
+          # Verify noindex, nofollow remains locked on root HTML
+          ROOT_HTML="$(curl -fsS -H 'Cache-Control: no-cache' "${BASE_URL%/}/?t=$(date +%s)")"
+          if ! echo "${ROOT_HTML}" | grep -qi 'noindex, nofollow'; then
+            echo "ERROR: Root HTML is missing noindex, nofollow safety lock." >&2
+            exit 1
+          fi
+          echo "NOINDEX LOCK OK"
+
   release_gate:
     name: Aggregate Release Gate
     if: always()
-    needs: [static_and_unit, browser_smoke, browser_desktop, browser_mobile, browser_map, browser_map_live, deployment_verification]
+    needs: [static_and_unit, node24_compat, browser_smoke, browser_desktop, browser_mobile, browser_map, browser_map_live, deployment_verification]
     runs-on: ubuntu-latest
     steps:
       - name: Evaluate aggregate job results
@@ -414,6 +455,7 @@ jobs:
           echo "### Aggregate Release Gate Results" >> "$GITHUB_STEP_SUMMARY"
           echo "- Commit SHA: \`${GITHUB_SHA}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- static_and_unit: \`${{ needs.static_and_unit.result }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- node24_compat: \`${{ needs.node24_compat.result }}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- browser_smoke: \`${{ needs.browser_smoke.result }}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- browser_desktop: \`${{ needs.browser_desktop.result }}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- browser_mobile: \`${{ needs.browser_mobile.result }}\`" >> "$GITHUB_STEP_SUMMARY"
@@ -421,6 +463,7 @@ jobs:
           echo "- browser_map_live (external providers): \`${{ needs.browser_map_live.result }}\` (reported separately)" >> "$GITHUB_STEP_SUMMARY"
           echo "- deployment_verification: \`${{ needs.deployment_verification.result }}\`" >> "$GITHUB_STEP_SUMMARY"
           if [ "${{ needs.static_and_unit.result }}" != "success" ] || \
+             [ "${{ needs.node24_compat.result }}" != "success" ] || \
              [ "${{ needs.browser_smoke.result }}" != "success" ] || \
              [ "${{ needs.browser_desktop.result }}" != "success" ] || \
              [ "${{ needs.browser_mobile.result }}" != "success" ] || \

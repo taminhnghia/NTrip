@@ -88,6 +88,36 @@ const COPY = {
     freeReserve: '無料予約',
     straightLineSuffix: '直線距離',
   },
+  ko: {
+    heading: '연결된 모듈 및 관련 서비스',
+    destinationLabel: '여행지',
+    partnerLabel: '파트너',
+    mapSearch: '지도에서 보기',
+    planner: '일정 계획',
+    aiGuide: 'NAVI AI 문의',
+    reels: '관련 릴스',
+    bundledIn: '알뜰 패키지에 포함됨',
+    samePartner: '이 파트너의 다른 서비스',
+    exploreMore: '같은 여행지의 상품 및 서비스',
+    exploreOtherDest: '다른 여행지 둘러보기',
+    freeReserve: '무료 예약',
+    straightLineSuffix: '직선거리',
+  },
+  es: {
+    heading: 'Módulos conectados y servicios relacionados',
+    destinationLabel: 'Destino',
+    partnerLabel: 'Socio',
+    mapSearch: 'Ver en el mapa',
+    planner: 'Planificar viaje',
+    aiGuide: 'Preguntar a NAVI AI',
+    reels: 'Reels relacionados',
+    bundledIn: 'Incluido en combos de ahorro',
+    samePartner: 'Más de este socio',
+    exploreMore: 'Productos y servicios en el mismo destino',
+    exploreOtherDest: 'Explorar otros destinos',
+    freeReserve: 'Reserva gratuita',
+    straightLineSuffix: 'en línea recta',
+  },
 } as const;
 
 export function RelatedModulesSection({
@@ -98,9 +128,9 @@ export function RelatedModulesSection({
   showRelatedGrid = true,
   maxRelatedItems = 8,
 }: RelatedModulesSectionProps) {
-  const { locale, lp } = useI18n();
+  const { locale, uiLocale, lp } = useI18n();
   const { format: fmt } = useCurrency();
-  const copy = COPY[locale] ?? COPY.en;
+  const copy = COPY[uiLocale] ?? COPY.vi;
 
   const ctx = useMemo(
     () =>

@@ -94,8 +94,10 @@ export class ErrorBoundary extends Component<Props, State> {
       typeof window !== 'undefined'
         ? (window.location.pathname.split('/')[1] || document.documentElement.lang || 'vi').slice(0, 2)
         : 'vi';
-    const locale: 'vi' | 'en' | 'zh' | 'ja' =
-      rawLocale === 'en' || rawLocale === 'zh' || rawLocale === 'ja' ? rawLocale : 'vi';
+    const locale: 'vi' | 'en' | 'zh' | 'ja' | 'ko' | 'es' =
+      rawLocale === 'en' || rawLocale === 'zh' || rawLocale === 'ja' || rawLocale === 'ko' || rawLocale === 'es'
+        ? rawLocale
+        : 'vi';
 
     const copy = {
       vi: {
@@ -129,6 +131,22 @@ export class ErrorBoundary extends Component<Props, State> {
         errDesc: '申し訳ありません。現在このコンテンツを表示できませんが、データは安全に保持されています。',
         reload: 'ページを再読み込み',
         home: 'ホームに戻る',
+      },
+      ko: {
+        chunkTitle: '새 버전이 업데이트되었습니다',
+        errTitle: '일시적인 오류가 발생했습니다',
+        chunkDesc: '일부 페이지 리소스가 새로고침되었습니다. 안정적인 NTrip 이용을 위해 페이지를 다시 불러와 주세요.',
+        errDesc: '죄송합니다. 현재 이 콘텐츠를 표시할 수 없습니다. 저장된 데이터는 안전하게 유지됩니다.',
+        reload: '페이지 새로고침',
+        home: '홈으로 돌아가기',
+      },
+      es: {
+        chunkTitle: 'Hay una nueva versión disponible',
+        errTitle: 'Ocurrió un problema temporal',
+        chunkDesc: 'Algunos recursos de la página se actualizaron. Recarga la página para seguir usando NTrip sin problemas.',
+        errDesc: 'Lo sentimos, este contenido no se puede mostrar ahora. Tus datos guardados siguen seguros.',
+        reload: 'Recargar página',
+        home: 'Volver al inicio',
       },
     }[locale];
 

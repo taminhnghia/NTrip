@@ -86,8 +86,12 @@ function scanFile(filePath: string): ScanResult {
         continue;
       }
 
-      const viBlockMatch = /^\s*vi\s*:\s*([[{])/.exec(noLineComment);
-      if (viBlockMatch) {
+      const hasSixLocaleDict =
+        /\bko\s*:/.test(raw) && /\bes\s*:/.test(raw);
+      const localeBlockMatch = hasSixLocaleDict
+        ? /^\s*(vi|es)\s*:\s*([[{])/.exec(noLineComment)
+        : /^\s*vi\s*:\s*([[{])/.exec(noLineComment);
+      if (localeBlockMatch) {
         if (VI_DIACRITIC_RE.test(noLineComment)) structuredDictLines += 1;
         inViBlockDepth = Math.max(0, deltaBracesAndBrackets(noLineComment));
         continue;

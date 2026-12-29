@@ -9,9 +9,10 @@ const pkg = JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, 'packag
   version: string;
 };
 
-const shortCommit = (process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || 'local').slice(0, 7);
+const rawCommit = (process.env.VERCEL_GIT_COMMIT_SHA || process.env.GITHUB_SHA || 'local').trim();
+const shortCommit = (rawCommit || 'local').slice(0, 7);
 const buildTime = new Date().toISOString();
-const buildEnv = process.env.VITE_APP_MODE || 'PUBLIC_DEMO';
+const buildEnv = (process.env.VITE_APP_MODE || process.env.NTRIP_ENV || 'PUBLIC_DEMO').trim().toUpperCase();
 
 export default defineConfig(() => {
   return {

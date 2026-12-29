@@ -77,11 +77,31 @@ const QUICK_ACTIONS_BY_LOCALE = {
     '日曜朝のコーヒーワークショップ',
     '今日近くで楽しめるスポットは？',
   ],
+  ko: [
+    '근처 3시간 대실 객실 25만 VND 이하',
+    '이번 주말 달랏 2인, 예산 300만 VND',
+    '콘센트가 있는 조용한 카페',
+    '오전 8시 호텔로 오토바이 배달',
+    '10명 해산물 레스토랑 테이블 예약',
+    '오늘 오후 커플 스파 예약',
+    '일요일 오전 커피 워크숍',
+    '오늘 근처에 즐길 거리가 뭐가 있을까요?',
+  ],
+  es: [
+    'Habitación por 3 horas cerca de mí por menos de 250k VND',
+    'Fin de semana en Da Lat para 2, presupuesto 3M VND',
+    'Cafetería tranquila con enchufes',
+    'Entrega de moto al hotel a las 8 AM',
+    'Mesa en restaurante de mariscos para 10 personas',
+    'Sesión de spa en pareja esta tarde',
+    'Taller de café el domingo por la mañana',
+    '¿Qué hay divertido para hacer cerca hoy?',
+  ],
 } as const;
 
 export function NaviAIPage() {
-  const { locale, currency, lp, t } = useI18n();
-  const QUICK_ACTIONS = QUICK_ACTIONS_BY_LOCALE[locale] ?? QUICK_ACTIONS_BY_LOCALE.vi;
+  const { locale, uiLocale, currency, lp, t } = useI18n();
+  const QUICK_ACTIONS = QUICK_ACTIONS_BY_LOCALE[uiLocale] ?? QUICK_ACTIONS_BY_LOCALE.vi;
   const { format: fmt } = useCurrency();
   const navigate = useNavigate();
   const upsertItinerary = useNTripStore((s) => s.upsertItinerary);
