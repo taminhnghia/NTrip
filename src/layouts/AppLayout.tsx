@@ -514,6 +514,10 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   <li><Link to={lp('/affiliate')} className="hover:text-white">{t('v21.affiliateLabel')}</Link></li>
                   <li><Link to={lp('/concierge')} className="hover:text-white">{t('v35.adminFooterLabel')}</Link></li>
                   <li><Link to={lp('/admin')} className="hover:text-white">{t('v35.adminNavLabel')}</Link></li>
+                  <li><Link to={lp('/unified')} className="hover:text-white">NTRIP V8.0 Unified</Link></li>
+                  <li><Link to={lp('/business')} className="hover:text-white">Business Local OS</Link></li>
+                  <li><Link to={lp('/admin/testing-center')} className="hover:text-white">Testing Center</Link></li>
+                  <li><Link to={lp('/admin/commercial-activation')} className="hover:text-white">Commercial Activation</Link></li>
                   <li><Link to={lp('/diagnostics')} className="hover:text-white">{t('v21.diagnosticsLabel')}</Link></li>
                   <li><Link to={lp('/v5')} className="hover:text-white">{t('v51.capabilityShowcaseLabel')}</Link></li>
                   {APP_CONFIG.allowDemoData && (

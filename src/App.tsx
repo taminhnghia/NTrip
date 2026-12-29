@@ -156,6 +156,10 @@ const AuthCallbackPage = lazy(() => import('@/pages/AuthPages').then((m) => ({ d
 const AccountSettingsPage = lazy(() => import('@/pages/AuthPages').then((m) => ({ default: m.AccountSettingsPage })));
 const AccountSecurityPage = lazy(() => import('@/pages/AuthPages').then((m) => ({ default: m.AccountSecurityPage })));
 const AdminRouteGuard = lazy(() => import('@/pages/AuthPages').then((m) => ({ default: m.AdminRouteGuard })));
+const UnifiedHubPage = lazy(() => import('@/pages/UnifiedHubPage').then((m) => ({ default: m.UnifiedHubPage })));
+const BusinessOSPage = lazy(() => import('@/pages/BusinessOSPage').then((m) => ({ default: m.BusinessOSPage })));
+const TestingCenterPage = lazy(() => import('@/pages/TestingCenterPage').then((m) => ({ default: m.TestingCenterPage })));
+const CommercialActivationPage = lazy(() => import('@/pages/CommercialActivationPage').then((m) => ({ default: m.CommercialActivationPage })));
 
 // V7.3.2 Zero-Cost Open Map & Service Health routes
 const OpenMapExplorerPage = lazy(() => import('@/pages/OpenMapExplorerPage').then((m) => ({ default: m.OpenMapExplorerPage })));
@@ -197,6 +201,10 @@ function LocaleShell() {
           <Route path="center" element={<ExperienceCenterPage />} />
           <Route path="admin" element={<AdminRouteGuard><AdminPortalPage /></AdminRouteGuard>} />
           <Route path="admin/service-health" element={<AdminRouteGuard><ServiceHealthPage /></AdminRouteGuard>} />
+          <Route path="admin/testing-center" element={<AdminRouteGuard><TestingCenterPage /></AdminRouteGuard>} />
+          <Route path="admin/commercial-activation" element={<AdminRouteGuard><CommercialActivationPage /></AdminRouteGuard>} />
+          <Route path="unified" element={<UnifiedHubPage />} />
+          <Route path="business" element={<BusinessOSPage />} />
           <Route path="map" element={<OpenMapExplorerPage />} />
           <Route path="stays" element={<StaysPage />} />
           <Route path="stays/search" element={<FlexibleStaysPage theme="search" />} />

@@ -1,0 +1,2599 @@
+# NTRIP V8.0 UNIFIED
+## ULTRA GRAND MASTER IMPLEMENTATION
+### LOCAL LIFE & TRAVEL SUPER PLATFORM
+
+**Brand:** NTRIP  
+**Tagline:** One Platform. Endless Experiences.  
+**Positioning:** Local Life, Travel, Lifestyle, Social, Commerce & Business Ecosystem.
+
+---
+
+# 00. MASTER EXECUTION DIRECTIVE
+
+Act as a complete senior product development organization consisting of:
+
+- Chief Product Officer.
+- Chief Technology Officer.
+- Enterprise Solution Architect.
+- Principal Full-stack Engineer.
+- Database Architect.
+- UI/UX Design Director.
+- Travel Technology Specialist.
+- Hospitality Management Specialist.
+- Marketplace and Commerce Specialist.
+- Financial Systems Engineer.
+- Cybersecurity Engineer.
+- QA Automation Engineer.
+- DevOps Engineer.
+- Data and Analytics Engineer.
+- Internationalization Specialist.
+- AI and Recommendation Systems Engineer.
+
+Your mission is to consolidate, complete, upgrade, integrate, test and prepare NTRIP as a comprehensive real-world platform.
+
+Do not build another prototype.
+
+Do not create another independent application.
+
+Do not produce placeholder screens or non-functional buttons.
+
+Do not stop after writing an implementation plan.
+
+Execute the implementation directly within the existing codebase and available development environment.
+
+Follow the TIM FULL PLATFORM STANDARD:
+
+FULL CODE → FULL FEATURES → RICH DATA → REAL BACKEND → REAL AUTHENTICATION → CONTROLLED REAL PAYMENT → FULL TESTING → ONE-TIME SETUP → COMMERCIAL READY → OFFICIAL DOMAIN SWITCH.
+
+Implement the entire program as one coordinated development initiative, using internal checkpoints to maintain code quality and prevent regressions.
+
+---
+
+# 01. SOURCE CODE CONSOLIDATION
+
+## 01.01 Canonical repository
+
+Primary repository:
+
+https://github.com/taminhnghia/NTrip.git
+
+Secondary source repository:
+
+https://github.com/taminhnghia/NTrip-Pro.git
+
+Existing NTRIP deployment:
+
+https://ntrip-virid.vercel.app/
+
+Existing NTrip Pro deployment:
+
+https://ntrip-pro.vercel.app/
+
+NTrip is the canonical application and repository.
+
+NTrip Pro becomes the integrated business management and operations workspace inside NTRIP.
+
+Do not create a third repository.
+
+Do not blindly merge unrelated Git histories.
+
+Do not replace the existing NTrip application with NTrip Pro.
+
+## 01.02 Mandatory source audit
+
+Before implementation:
+
+1. Fetch the latest authorized commits from both repositories.
+2. Inspect source trees, dependencies, routes, components, services, database schemas, migrations, environment contracts, tests and deployment configuration.
+3. Identify overlapping capabilities.
+4. Identify unique capabilities.
+5. Identify broken, incomplete and simulated capabilities.
+6. Identify conflicting domain models.
+7. Identify incompatible dependencies.
+8. Identify duplicated authentication and authorization systems.
+9. Identify database migration conflicts.
+10. Identify existing production integration contracts.
+11. Inspect open pull requests and avoid duplicating ongoing work.
+12. Establish a verified baseline for both applications.
+
+Previously observed versions:
+
+- NTrip V7.3.0.
+- NTrip Pro V1.9.2.
+
+These are historical reference points only. Always verify the latest repository state.
+
+## 01.03 Consolidation matrix
+
+Create:
+
+docs/UNIFIED_SOURCE_AUDIT.md
+
+docs/UNIFIED_CAPABILITY_MATRIX.md
+
+docs/UNIFIED_ROUTE_MATRIX.md
+
+docs/UNIFIED_DATA_MIGRATION_PLAN.md
+
+docs/UNIFIED_DEPENDENCY_MATRIX.md
+
+Classify every existing capability:
+
+- KEEP.
+- MERGE.
+- PORT.
+- REFACTOR.
+- REPAIR.
+- REPLACE.
+- DEPRECATE.
+- FUTURE_ADAPTER.
+
+No valuable existing capability may disappear without documented justification and an approved replacement.
+
+Preserve both original repositories and existing deployments until the unified application passes acceptance.
+
+Perform integration on a dedicated branch.
+
+Do not force-push, overwrite unrelated changes or merge failing code into main.
+
+If repository access is unavailable, report the exact access blocker. Never fabricate imported code or completed integration.
+
+---
+
+# 02. PRODUCT VISION
+
+Build NTRIP as a unified Local Life & Travel Super Platform.
+
+NTRIP must support everyday local activities and international travel.
+
+The platform should be useful even when customers are not traveling.
+
+Core customer journeys:
+
+- Find nearby cafés.
+- Discover restaurants.
+- Reserve tables.
+- Order food and beverages.
+- Book spa appointments.
+- Reserve sports facilities.
+- Discover workshops.
+- Purchase event tickets.
+- Rent vehicles.
+- Book accommodation.
+- Plan trips.
+- Purchase experiences.
+- Discover local businesses.
+- Share experiences.
+- Earn rewards.
+- Create content.
+- Refer customers.
+- Manage businesses.
+
+Use one brand, one account system, one canonical application and one coherent user experience.
+
+---
+
+# 03. NTRIP TWELVE PILLARS
+
+Implement twelve integrated product pillars.
+
+01. NTRIP EXPLORE – Discovery.
+
+02. NTRIP GEO – Maps and location intelligence.
+
+03. NTRIP PLANNER – Trips and itineraries.
+
+04. NTRIP BOOKING – Universal reservations.
+
+05. NTRIP COMMERCE – Marketplace and transactions.
+
+06. NTRIP SOCIAL – Community and content.
+
+07. NTRIP REWARDS – Loyalty and membership.
+
+08. NTRIP BUSINESS – Business operating system.
+
+09. NTRIP PARTNER – Partners and affiliates.
+
+10. NTRIP TRUST – Trust, safety and compliance.
+
+11. NAVI – Intelligent assistance.
+
+12. NTRIP CONNECT – Integration ecosystem.
+
+All pillars must share canonical identity, catalog, resources, transactions, permissions and data contracts.
+
+Do not create twelve separate applications.
+
+---
+
+# 04. UNIFIED WORKSPACES
+
+Provide four primary workspaces.
+
+## 04.01 Customer Workspace
+
+- Home.
+- Discover.
+- Nearby.
+- Map.
+- Search.
+- Destinations.
+- Storefronts.
+- Products.
+- Services.
+- Booking.
+- Cart.
+- Checkout.
+- Trips.
+- Itineraries.
+- Tickets.
+- Passes.
+- Rewards.
+- Favorites.
+- Social.
+- Messages.
+- Account.
+- Support.
+
+## 04.02 Business Workspace
+
+Integrate and enhance all relevant NTrip Pro capabilities.
+
+- Business dashboard.
+- Storefront management.
+- Products and services.
+- Pricing.
+- Reservations.
+- Resource calendar.
+- POS.
+- PMS.
+- Front desk.
+- Housekeeping.
+- Maintenance.
+- Restaurant operations.
+- Kitchen operations.
+- Spa operations.
+- Fleet operations.
+- Workshop operations.
+- Event operations.
+- Customer management.
+- Staff management.
+- Inventory.
+- Finance.
+- Marketing.
+- Loyalty.
+- Distribution.
+- Analytics.
+- Business settings.
+
+## 04.03 Partner Workspace
+
+- Affiliate management.
+- Creator management.
+- Travel agency management.
+- Local guide management.
+- Referral links.
+- QR referral codes.
+- Campaigns.
+- Conversion tracking.
+- Commission ledger.
+- Commission disputes.
+- Partner analytics.
+- Distribution contracts.
+- Partner onboarding.
+
+## 04.04 Administration Workspace
+
+- Platform overview.
+- User management.
+- Business management.
+- Partner management.
+- Category management.
+- Master data management.
+- CMS.
+- Content moderation.
+- Trust and verification.
+- Transaction management.
+- Financial reconciliation.
+- Dispute management.
+- System configuration.
+- Feature flags.
+- Integration center.
+- Security center.
+- Testing center.
+- System health.
+- Commercial activation center.
+
+Provide permission-controlled workspace switching.
+
+Users must not gain privileged access by changing a client-side role or URL.
+
+---
+
+# 05. MULTI-INDUSTRY PLATFORM
+
+Support at least 50 configurable industry categories.
+
+01. Hotels.
+02. Resorts.
+03. Homestays.
+04. Hostels.
+05. Serviced apartments.
+06. Villas.
+07. Camping.
+08. Glamping.
+09. Long-stay accommodation.
+10. Retreat centers.
+11. Restaurants.
+12. Cafés.
+13. Bakeries.
+14. Tea shops.
+15. Dessert shops.
+16. Bars and lounges.
+17. Food courts.
+18. Catering.
+19. Spas.
+20. Wellness centers.
+21. Hair salons.
+22. Nail salons.
+23. Beauty studios.
+24. Massage services.
+25. Fitness centers.
+26. Yoga studios.
+27. Sports facilities.
+28. Pickleball courts.
+29. Golf facilities.
+30. Swimming facilities.
+31. Car rental.
+32. Motorcycle rental.
+33. Bicycle rental.
+34. Airport transfers.
+35. Private transportation.
+36. Boat rental.
+37. Tour operators.
+38. Local guides.
+39. Attractions.
+40. Museums.
+41. Theme parks.
+42. Workshops.
+43. Experience classes.
+44. Events.
+45. Entertainment.
+46. Photography.
+47. Souvenir shops.
+48. Local retail.
+49. Coworking.
+50. Conference and corporate services.
+
+Support additional industries through configuration.
+
+Create at least 100 reusable business templates.
+
+Each industry template must define:
+
+- Business profile fields.
+- Storefront layout.
+- Product and service types.
+- Booking methods.
+- Resource types.
+- Pricing methods.
+- Operating schedules.
+- Staff requirements.
+- Fulfillment workflows.
+- Cancellation policies.
+- Payment policies.
+- Relevant dashboard modules.
+- Reporting dimensions.
+- Compliance requirements.
+
+Do not create fifty unrelated booking engines.
+
+Use a shared domain engine with industry-specific adapters.
+
+---
+
+# 06. NTRIP ONE CORE
+
+Implement a modular monolith architecture with clearly separated business domains.
+
+Core domains:
+
+- Identity.
+- Authentication.
+- Authorization.
+- Organizations.
+- Tenants.
+- Branches.
+- Memberships.
+- Catalog.
+- Locations.
+- Resources.
+- Availability.
+- Reservations.
+- Pricing.
+- Promotions.
+- Orders.
+- Fulfillment.
+- Payments.
+- Financial ledger.
+- Refunds.
+- Settlements.
+- CRM.
+- Staff.
+- Inventory.
+- Loyalty.
+- Affiliate.
+- Social.
+- Content.
+- Search.
+- Geo.
+- Notifications.
+- Analytics.
+- Integration.
+- Audit.
+- Configuration.
+
+Reuse existing canonical contracts where appropriate.
+
+Inspect existing NTrip Pro integration contracts and event bus implementations before introducing replacements.
+
+Provide:
+
+- Strong TypeScript domain types.
+- Shared validation.
+- Versioned API contracts.
+- Domain services.
+- Repository interfaces.
+- Transaction boundaries.
+- Event-driven workflows.
+- Transactional outbox.
+- Idempotency.
+- Retry handling.
+- Dead-letter handling.
+- Structured logging.
+- Correlation identifiers.
+- Audit events.
+
+Do not use localStorage or IndexedDB as the authoritative production database.
+
+Local storage may be used only for appropriate preferences, offline drafts and explicitly isolated experience data.
+
+---
+
+# 07. UNIFIED AUTHENTICATION AND IDENTITY
+
+Implement one identity system across all workspaces.
+
+Support:
+
+- Registration.
+- Email login.
+- Email verification.
+- Password recovery.
+- Password reset.
+- Secure logout.
+- Session refresh.
+- Account profile.
+- Account settings.
+- Privacy settings.
+- Device/session management.
+- Account deletion request.
+- Business onboarding.
+- Organization invitations.
+- Staff invitations.
+- Partner onboarding.
+
+Use Supabase Auth as the canonical authentication provider.
+
+Provide roles including:
+
+- Customer.
+- Business owner.
+- Branch manager.
+- Front desk.
+- Cashier.
+- Service staff.
+- Housekeeping.
+- Maintenance staff.
+- Finance staff.
+- Marketing staff.
+- Local guide.
+- Creator.
+- Affiliate.
+- Support agent.
+- Moderator.
+- Platform administrator.
+- Super administrator.
+
+Initial designated Super Admin:
+
+taminhnghia.com@gmail.com
+
+Provision privileged access through verified, server-side bootstrap procedures.
+
+Do not grant Super Admin access merely because a user enters the designated email address.
+
+Implement tenant isolation, server-side authorization and database Row Level Security.
+
+No public default administrator password.
+
+No production authentication bypass.
+
+---
+
+# 08. PREMIUM UI/UX DESIGN SYSTEM
+
+Redesign the unified experience into a modern, compact, premium and highly interactive platform.
+
+Design principles:
+
+- Mobile-first.
+- Desktop optimized.
+- Fast and responsive.
+- Clear visual hierarchy.
+- Compact spacing.
+- Consistent components.
+- Strong typography.
+- High-quality imagery.
+- Accessible interactions.
+- Minimal unnecessary decoration.
+- Clear commercial actions.
+- Context-aware navigation.
+
+Preserve useful existing brand assets.
+
+Create a unified design system:
+
+- Color tokens.
+- Typography.
+- Spacing.
+- Elevation.
+- Borders.
+- Icons.
+- Buttons.
+- Cards.
+- Inputs.
+- Tables.
+- Filters.
+- Tabs.
+- Dialogs.
+- Drawers.
+- Calendar.
+- Charts.
+- Map components.
+- Loading states.
+- Empty states.
+- Error states.
+- Success states.
+- Skeletons.
+
+Customer navigation should prioritize:
+
+- Explore.
+- Map.
+- Trips.
+- Bookings.
+- Account.
+
+Business navigation must adapt to industry, role and permissions.
+
+Do not expose every administrative module in the customer interface.
+
+Use progressive disclosure and contextual actions.
+
+Every button must perform its intended action or clearly communicate why the action is unavailable.
+
+No dead navigation.
+
+No horizontal overflow on mobile.
+
+No oversized blank sections.
+
+No inconsistent duplicate headers.
+
+No artificial KPI numbers in real operational dashboards.
+
+---
+
+# 09. SIX LANGUAGES AND INTERNATIONALIZATION
+
+Implement complete internationalization.
+
+Required languages:
+
+- Vietnamese: vi-VN.
+- English: en.
+- Simplified Chinese: zh-CN.
+- Japanese: ja-JP.
+- Korean: ko-KR.
+- Latin American Spanish: es-419.
+
+Apply to:
+
+- Customer workspace.
+- Business workspace.
+- Partner workspace.
+- Administration workspace.
+- Authentication.
+- Forms.
+- Validation.
+- Booking.
+- Checkout.
+- Payment.
+- Notifications.
+- Emails.
+- Vouchers.
+- Receipts.
+- Help center.
+- CMS.
+- NAVI.
+- SEO metadata.
+
+Requirements:
+
+- Centralized translation dictionaries.
+- Translation key completeness validation.
+- Locale-aware dates.
+- Locale-aware numbers.
+- Timezone handling.
+- Locale-aware currency formatting.
+- Unicode-compatible search.
+- Vietnamese accent-insensitive search.
+- Appropriate CJK search support.
+- Language preference persistence.
+- Browser language detection.
+- Manual language switching.
+- Translation workflow for merchant content.
+- Missing translation reporting.
+- Localized routes or equivalent SEO strategy.
+
+Do not mix English UI labels into Vietnamese pages except genuine brand names or technical identifiers where appropriate.
+
+Do not require paid translation APIs.
+
+Prepare architecture for additional languages.
+
+---
+
+# 10. MULTI-CURRENCY AND TIMEZONE
+
+Support display currencies:
+
+- VND.
+- USD.
+- CNY.
+- JPY.
+- KRW.
+- EUR.
+- MXN.
+- BRL.
+
+Separate:
+
+- Display currency.
+- Catalog currency.
+- Transaction currency.
+- Settlement currency.
+- Exchange rate snapshot.
+
+Clearly label indicative converted prices.
+
+Do not imply that PayOS processes unsupported currencies.
+
+Use actual supported transaction currencies.
+
+Use precise decimal or integer minor-unit calculations.
+
+Do not use unsafe floating-point arithmetic for financial totals.
+
+Support property-local and customer-local timezones.
+
+Prevent timezone-related booking conflicts.
+
+---
+
+# 11. NTRIP GEO AND MAP EXPERIENCE
+
+Build an interactive map-centered discovery experience.
+
+Use Leaflet or MapLibre with appropriately licensed map data and tile providers.
+
+Do not require paid Google Maps APIs.
+
+Requirements:
+
+- Customer location with consent.
+- Destination search.
+- Nearby discovery.
+- Category markers.
+- Marker clustering.
+- Map bounds search.
+- Radius search.
+- Location filters.
+- Price filters.
+- Availability filters.
+- Opening hours.
+- Promotions.
+- Events.
+- Favorite locations.
+- Saved map collections.
+- Route previews.
+- Itinerary locations.
+- Business location editing.
+- Geographic analytics.
+
+Every valid business marker must open the corresponding storefront.
+
+Support map/list synchronization.
+
+Provide desktop split-view and mobile map drawers.
+
+Implement geocoding and routing provider adapters.
+
+Do not hardcode fabricated travel times.
+
+When routing is unavailable, show clearly labeled estimates or unavailable states.
+
+Respect attribution, rate limits, caching rules and provider terms.
+
+Do not assume public OpenStreetMap infrastructure provides unlimited commercial capacity.
+
+Provide graceful fallback behavior.
+
+---
+
+# 12. DISCOVERY AND EXPERIENCE GRAPH
+
+Build a unified discovery system.
+
+Support:
+
+- NTRIP Today.
+- NTRIP Tonight.
+- NTRIP Weekend.
+- Last-minute offers.
+- Nearby.
+- Hidden gems.
+- Local experts.
+- Trending destinations.
+- Food trails.
+- Coffee trails.
+- Wellness journeys.
+- Road trips.
+- Family experiences.
+- Couple experiences.
+- Solo experiences.
+- Pet-friendly locations.
+- Accessible experiences.
+- Digital nomad experiences.
+- Long stays.
+
+Create an Experience Graph linking:
+
+- Destinations.
+- Locations.
+- Businesses.
+- Products.
+- Services.
+- Events.
+- Experiences.
+- Content.
+- Categories.
+- Itineraries.
+- Promotions.
+- Partners.
+
+Use PostgreSQL relational structures initially.
+
+Provide contextual cross-selling and recommendations.
+
+Recommendations must respect actual availability, location, user preferences and data provenance.
+
+Do not invent availability or verified merchant claims.
+
+---
+
+# 13. UNIVERSAL STOREFRONT 360
+
+Build dynamic storefronts for all supported industries.
+
+Each storefront may include:
+
+- Business identity.
+- Brand cover.
+- Photo gallery.
+- Video gallery.
+- Introduction.
+- Verified status.
+- Location.
+- Map.
+- Contact information.
+- Operating hours.
+- Amenities.
+- Accessibility information.
+- Products.
+- Services.
+- Menu.
+- Price list.
+- Rooms.
+- Tables.
+- Vehicles.
+- Staff.
+- Available appointments.
+- Events.
+- Workshops.
+- Tours.
+- Promotions.
+- Reviews.
+- Policies.
+- Booking.
+- Ordering.
+- Messaging.
+- Favorites.
+- Sharing.
+- Related experiences.
+
+Display only relevant modules according to business type.
+
+Support business-controlled content publishing and preview.
+
+Provide configurable layouts.
+
+Provide QR storefront links.
+
+Provide embeddable booking widgets.
+
+Prepare custom-domain storefront capability without requiring immediate paid infrastructure.
+
+---
+
+# 14. UNIVERSAL RESOURCE AND AVAILABILITY ENGINE
+
+Support resources including:
+
+- Rooms.
+- Room types.
+- Tables.
+- Seats.
+- Staff.
+- Service stations.
+- Treatment rooms.
+- Vehicles.
+- Equipment.
+- Sports courts.
+- Workshop seats.
+- Event capacity.
+- Tour capacity.
+- Shared facilities.
+- Virtual inventory.
+
+Implement:
+
+- Capacity management.
+- Time-slot availability.
+- Date-range availability.
+- Operating schedules.
+- Holidays.
+- Blackout dates.
+- Maintenance periods.
+- Staff shifts.
+- Resource dependencies.
+- Shared resources.
+- Buffer periods.
+- Preparation time.
+- Cleanup time.
+- Minimum duration.
+- Maximum duration.
+- Booking lead time.
+- Cutoff time.
+- Waitlists.
+- Temporary holds.
+- Hold expiration.
+- Concurrent booking protection.
+
+Use strict interval validation.
+
+Reject invalid dates instead of silently replacing them.
+
+Use consistent half-open interval semantics where applicable.
+
+Calculate peak concurrent resource consumption correctly.
+
+Enforce availability within database transactions.
+
+Client-side availability is advisory only.
+
+Prevent overselling and double booking under concurrent requests.
+
+---
+
+# 15. UNIVERSAL BOOKING ENGINE
+
+Support booking methods:
+
+- Instant booking.
+- Request booking.
+- Appointment.
+- Table reservation.
+- Room reservation.
+- Date-range rental.
+- Hourly rental.
+- Capacity reservation.
+- Staff-based reservation.
+- Seat reservation.
+- Event registration.
+- Tour booking.
+- Workshop registration.
+- Group booking.
+- Recurring booking.
+- Multi-service booking.
+- Package booking.
+- Waitlist.
+- Walk-in.
+- Quote request.
+
+Implement explicit state machines.
+
+Support:
+
+- Draft.
+- Held.
+- Pending confirmation.
+- Pending payment.
+- Confirmed.
+- Checked in.
+- In progress.
+- Completed.
+- Cancelled.
+- Expired.
+- No-show.
+- Refund requested.
+- Refunded.
+- Disputed.
+
+Use industry-specific transition rules.
+
+Validate actor, tenant, ownership and current state.
+
+Prevent customers from directly executing privileged fulfillment or refund operations.
+
+Support rescheduling, cancellation and partial fulfillment where appropriate.
+
+Provide immutable audit history.
+
+---
+
+# 16. SMART TRIP PLANNER
+
+Implement a complete trip planning system.
+
+Support:
+
+- Personal itineraries.
+- Multi-day itineraries.
+- Group trips.
+- Shared planning.
+- Invitations.
+- Voting.
+- Destination collections.
+- Budget planning.
+- Time planning.
+- Map planning.
+- Accommodation.
+- Transportation.
+- Food.
+- Activities.
+- Events.
+- Shopping.
+- Wellness.
+- Free time.
+- Booking integration.
+- Trip reminders.
+- Trip documents.
+- Offline itinerary access.
+- Travel journal.
+- Expense tracking.
+- Expense splitting calculations.
+
+Support conflict detection.
+
+Validate booking times against travel-time estimates.
+
+Support alternatives when resources are unavailable.
+
+Allow users to create itineraries manually or through NAVI.
+
+Multi-supplier bookings must preserve independent confirmation and cancellation policies.
+
+Do not represent a multi-supplier itinerary as fully confirmed until its required components are confirmed.
+
+---
+
+# 17. SMART COMMERCE
+
+Implement commerce models including:
+
+- Product purchase.
+- Service purchase.
+- Reservation.
+- Pre-order.
+- Deposit.
+- Pay at venue.
+- Full prepayment.
+- Quote-based order.
+- Group purchase.
+- Recurring service.
+- Membership.
+- Subscription.
+- Gift voucher.
+- Experience pass.
+- Multi-service package.
+- Flash deal.
+- Last-minute offer.
+- Time-based pricing.
+- Seasonal pricing.
+- Quantity pricing.
+- Corporate booking.
+
+Support:
+
+- Shopping cart.
+- Multi-merchant cart.
+- Parent order.
+- Merchant sub-orders.
+- Order items.
+- Discounts.
+- Tax.
+- Fees.
+- Shipping or pickup where applicable.
+- Fulfillment.
+- Order history.
+- Receipts.
+- Cancellation.
+- Refund workflow.
+- Customer support.
+
+Do not assume all merchants share the same payment, tax or cancellation policy.
+
+---
+
+# 18. NTRIP BUSINESS LOCAL OS
+
+Integrate NTrip Pro as the NTRIP Business operating system.
+
+## 18.01 Hospitality
+
+- PMS.
+- Front desk.
+- Room board.
+- Room inventory.
+- Reservations.
+- Check-in.
+- Check-out.
+- Guest profiles.
+- Folios.
+- Housekeeping.
+- Maintenance.
+- Rate plans.
+- Occupancy reports.
+- Owner reports.
+
+## 18.02 Food and beverage
+
+- Menu management.
+- Table management.
+- Table reservations.
+- Pre-orders.
+- QR ordering.
+- POS.
+- Kitchen order workflow.
+- Preparation status.
+- Service status.
+- Bills.
+- Split bill calculations.
+- Shift reports.
+- Inventory consumption.
+
+## 18.03 Spa and wellness
+
+- Service catalog.
+- Appointment calendar.
+- Staff availability.
+- Treatment rooms.
+- Service packages.
+- Customer preferences.
+- Visit history.
+- Follow-up reminders.
+- Membership.
+
+Protect sensitive information and avoid collecting unnecessary health data.
+
+## 18.04 Mobility
+
+- Fleet.
+- Vehicle availability.
+- Rental reservations.
+- Pickup.
+- Return.
+- Rental duration.
+- Deposits.
+- Inspection records.
+- Maintenance.
+- Transfer scheduling.
+
+## 18.05 Workshops, tours and events
+
+- Session scheduling.
+- Instructor or guide allocation.
+- Capacity.
+- Registration.
+- Tickets.
+- QR check-in.
+- Attendance.
+- Materials.
+- Event reports.
+
+## 18.06 Shared business capabilities
+
+- CRM.
+- Customer segmentation.
+- Staff scheduling.
+- Permissions.
+- Inventory.
+- Supplier records.
+- Purchasing.
+- Sales.
+- Finance.
+- Expenses.
+- Cash register.
+- Marketing.
+- Promotions.
+- Loyalty.
+- Branch management.
+- Reports.
+- Export.
+- Audit.
+
+Businesses must be able to use private management capabilities without publishing a public marketplace storefront.
+
+---
+
+# 19. PAYMENT, FINANCE AND PAYOS
+
+Reuse the existing authorized PayOS configuration where compatible.
+
+Inspect actual payment contracts before making changes.
+
+Implement:
+
+- Server-side payment creation.
+- Unique order references.
+- Payment links.
+- QR payment.
+- Webhook verification.
+- Idempotent webhook processing.
+- Payment status reconciliation.
+- Payment expiration.
+- Cancellation.
+- Refund request.
+- Manual reconciliation.
+- Financial ledger.
+- Merchant revenue.
+- Platform fees.
+- Commission calculation.
+- Settlement records.
+- Transaction reports.
+- Export.
+
+Never trust a client-side payment success message as proof of payment.
+
+Never expose PayOS secrets in browser code.
+
+Never create real payment requests automatically from synthetic seed data.
+
+Support controlled real-payment testing.
+
+Real test payments must require:
+
+- Authorized test account.
+- Explicit test-payment mode.
+- Confirmed amount.
+- Configurable maximum amount.
+- Valid order.
+- Server-side validation.
+- Audit logging.
+- Verified webhook or reconciliation.
+- Clear distinction from commercial transactions.
+
+Suggested trial amounts: VND 2,000, 5,000 and 10,000, subject to actual provider constraints and owner confirmation.
+
+Do not initiate real financial transactions without the required user authorization.
+
+Do not assume PayOS provides automated refunds, escrow, split settlements or regulated wallet services.
+
+Use documented supported workflows.
+
+Keep automated merchant payouts and unrestricted commercial payments disabled until separately approved.
+
+---
+
+# 20. NTRIP SOCIAL, REELS AND COMMUNITY
+
+Build integrated social experiences.
+
+Support:
+
+- User profiles.
+- Business profiles.
+- Posts.
+- Photos.
+- Short videos.
+- Comments.
+- Reactions.
+- Following.
+- Collections.
+- Hashtags.
+- Location tags.
+- Business tags.
+- Product tags.
+- Service tags.
+- Experience tags.
+- Sharing.
+- Reporting.
+- Blocking.
+- Moderation.
+- Privacy settings.
+
+Allow content to link directly to storefronts and bookable experiences.
+
+Support verified booking reviews.
+
+Clearly distinguish verified reviews from other community content.
+
+Synthetic reviews must never appear as authentic customer reviews in commercial mode.
+
+Provide media upload validation.
+
+Use licensed or authorized media.
+
+Provide video thumbnails and lazy loading.
+
+Do not depend on paid video infrastructure for core functionality.
+
+Prepare livestream integration contracts, but activate real livestreaming only when appropriate infrastructure and moderation are available.
+
+---
+
+# 21. NTRIP PASSPORT, REWARDS AND MEMBERSHIP
+
+Implement:
+
+- Customer experience profile.
+- Travel history.
+- Visited destinations.
+- Saved places.
+- Experience collections.
+- Achievement badges.
+- Challenges.
+- Loyalty points.
+- Membership tiers.
+- Merchant rewards.
+- Platform rewards.
+- Referral rewards.
+- Reward redemption.
+- Gift vouchers.
+- City passes.
+- Flexible passes.
+- Experience packages.
+
+Use auditable points ledgers.
+
+Prevent duplicate reward claims.
+
+Support configurable expiration.
+
+Do not represent loyalty points as regulated money or cryptocurrency.
+
+Keep sensitive location history private by default.
+
+Provide user-controlled sharing.
+
+---
+
+# 22. NTRIP PARTNER, CREATOR AND DISTRIBUTION
+
+Support:
+
+- Affiliate onboarding.
+- Creator onboarding.
+- Travel agencies.
+- Local guides.
+- Corporate partners.
+- Referral links.
+- Referral QR codes.
+- Campaign tracking.
+- Attribution rules.
+- Commission rules.
+- Commission ledger.
+- Reversal after cancellation or refund.
+- Partner reporting.
+- Partner disputes.
+- Distribution agreements.
+
+Build a Distribution Hub.
+
+Supported initial channels:
+
+- NTRIP marketplace.
+- Merchant storefront.
+- Booking widget.
+- QR at venue.
+- Affiliate links.
+- Partner links.
+- TIM ecosystem applications.
+
+Prepare adapters for external OTA and distribution platforms.
+
+Do not fabricate external API credentials, partnerships or approvals.
+
+Clearly mark external adapters as unavailable until configured and authorized.
+
+---
+
+# 23. NAVI INTELLIGENCE
+
+Implement NAVI Personal and NAVI Business.
+
+## NAVI Personal
+
+- Destination recommendations.
+- Nearby discovery.
+- Itinerary suggestions.
+- Budget planning.
+- Experience matching.
+- Alternative suggestions.
+- Booking guidance.
+- Trip reminders.
+- Multilingual assistance.
+
+## NAVI Business
+
+- Sales insights.
+- Occupancy insights.
+- Capacity insights.
+- Pricing suggestions.
+- Promotion suggestions.
+- Customer segmentation.
+- Staffing insights.
+- Operational alerts.
+- Business performance summaries.
+
+Use deterministic algorithms, business rules, PostgreSQL queries and available internal data as the default intelligence layer.
+
+External AI providers must be optional adapters.
+
+Do not require paid Gemini, OpenAI or other AI APIs.
+
+NAVI must distinguish:
+
+- Verified facts.
+- Estimates.
+- Recommendations.
+- Unavailable data.
+
+NAVI must not invent bookings, prices, transactions or financial reports.
+
+Require explicit authorization before consequential actions.
+
+Do not allow autonomous financial transactions or uncontrolled price changes.
+
+---
+
+# 24. TIM ECOSYSTEM CONNECT
+
+Implement a standardized integration layer.
+
+Prepare versioned integration contracts for:
+
+- TIM TECH HUB.
+- NEXO ERP.
+- VinaOffice.
+- SOCIVI.
+- NESTRA.
+- VIVORA.
+- BAKERA.
+- ROAR Coffee.
+- Malay House.
+- ViecAI.
+- Học Hành.
+- Other authorized ecosystem applications.
+
+Support:
+
+- Organization identity mapping.
+- Business identity mapping.
+- Catalog synchronization.
+- Service synchronization.
+- Booking events.
+- Order events.
+- Payment events.
+- Customer consent.
+- Inventory events.
+- Content publishing events.
+- Analytics events.
+- Webhooks.
+- API credentials.
+- Scoped authorization.
+- Integration logs.
+- Retry.
+- Idempotency.
+- Conflict resolution.
+
+Do not directly share databases across unrelated applications.
+
+Define ownership of each data entity.
+
+Use authorized APIs and event contracts.
+
+Prevent unauthorized cross-platform sharing of customer information.
+
+Provide connection health and configuration diagnostics.
+
+Do not claim an integration is connected until verified.
+
+---
+
+# 25. NTRIP MASTER DATA V1.0
+
+Create a rich, reproducible and relational synthetic data system.
+
+Target full dataset:
+
+- 50 countries.
+- 500 destinations.
+- 50+ industries.
+- 100+ business templates.
+- 1,000 synthetic businesses.
+- 2,000 locations and branches.
+- 2,000 storefronts.
+- 10,000 products.
+- 10,000 services.
+- 5,000 rooms and room types.
+- 5,000 tables.
+- 2,000 vehicles.
+- 2,000 tours and experiences.
+- 1,000 workshops.
+- 1,000 events.
+- 5,000 synthetic staff profiles.
+- 10,000 synthetic customer profiles.
+- 50,000 synthetic orders.
+- 50,000 synthetic financial transaction records.
+- 20,000 synthetic reviews.
+- 5,000 content records.
+- 500 short-video records.
+- 2,000 experience packages.
+- 2,000 vouchers and promotions.
+- 1,000 itineraries.
+- 1,000 synthetic partners.
+- 500+ business and testing scenarios.
+
+These are dataset generation targets, not a requirement to upload everything into a free database immediately.
+
+Implement four seed profiles:
+
+## MICRO
+
+For local development and rapid automated testing.
+
+## STANDARD
+
+For complete interactive experience across all supported industries.
+
+## RICH
+
+For extensive business workflows, reporting and cross-industry experiences.
+
+## STRESS
+
+For controlled performance testing in an isolated environment.
+
+Provide:
+
+- Deterministic generation.
+- Reproducible seed identifiers.
+- Referential integrity.
+- Realistic geographic distributions.
+- Realistic schedules.
+- Historical and future bookings.
+- Seasonal pricing.
+- Resource availability.
+- Customer journeys.
+- Financial consistency.
+- Cancellations.
+- Refunds.
+- Disputes.
+- No-shows.
+- Promotions.
+- Loyalty.
+- Affiliate activity.
+- Six-language content samples.
+
+Use fictional identities and non-deliverable test contact details.
+
+Do not create thousands of real authentication accounts.
+
+Do not send notifications to synthetic recipients.
+
+Do not create real PayOS transactions from seed data.
+
+Do not impersonate real businesses.
+
+Use properly licensed or generated media.
+
+Reuse optimized media assets to control storage usage.
+
+Measure actual database, storage and bandwidth requirements before loading larger datasets.
+
+Provide seed manifests, counts, checksums and validation reports.
+
+---
+
+# 26. EXPERIENCE DATA AND LIVE DATA ISOLATION
+
+Support one unified deployment with strict logical separation between:
+
+- Synthetic experience data.
+- Authorized live pilot data.
+- Commercial data.
+
+Implement server-enforced data scopes and permissions.
+
+Do not rely on a frontend mode switch.
+
+Provide:
+
+- Experience workspace.
+- Live workspace.
+- Synthetic data labels.
+- Test account labels.
+- Data provenance.
+- Data lifecycle controls.
+- Scoped search.
+- Scoped analytics.
+- Scoped notifications.
+- Scoped financial reporting.
+
+Synthetic orders must not appear in real financial statements.
+
+Synthetic reviews must not appear as genuine commercial reviews.
+
+Synthetic users must not access live tenant data.
+
+Live users must not gain test administrator permissions.
+
+Prevent synthetic events from triggering real payments, emails, payouts or external integrations.
+
+---
+
+# 27. NTRIP EXPERIENCE AND TESTING CENTER
+
+Build an administrative testing center.
+
+Modules:
+
+- Master Data Manager.
+- Seed Profile Manager.
+- Test Scenario Library.
+- Test Account Manager.
+- Industry Workflow Tester.
+- Booking Simulator.
+- Resource Conflict Tester.
+- Payment Testing.
+- Webhook Diagnostics.
+- Financial Reconciliation Tester.
+- Localization Tester.
+- Permission Diagnostics.
+- Integration Tester.
+- Storage Diagnostics.
+- System Health.
+- Performance Diagnostics.
+- Backup Manager.
+- Data Reset Manager.
+- Commercial Readiness.
+
+Provide at least 500 meaningful scenario definitions.
+
+Each scenario must specify:
+
+- Preconditions.
+- Actor.
+- Tenant.
+- Input data.
+- Actions.
+- Expected result.
+- Actual result.
+- Pass or fail.
+- Evidence.
+- Cleanup requirements.
+
+Distinguish authored scenarios from executed tests.
+
+Do not display fabricated test results.
+
+Do not execute destructive or high-load testing against live data.
+
+Require privileged authorization for data reset.
+
+Provide dry-run, scope preview and backup requirements before destructive operations.
+
+---
+
+# 28. NTRIP INTELLIGENCE CENTER
+
+Build platform-level and business-level analytics.
+
+Platform metrics:
+
+- Active customers.
+- Active businesses.
+- Active partners.
+- Completed experiences.
+- Booking conversion.
+- GMV.
+- Net transaction value.
+- Platform revenue.
+- Merchant revenue.
+- Cancellation rate.
+- Refund rate.
+- No-show rate.
+- Repeat purchase rate.
+- Geographic performance.
+- Category performance.
+- Content conversion.
+- Affiliate performance.
+- Customer retention.
+- Support cases.
+- Disputes.
+- System health.
+
+Business metrics:
+
+- Sales.
+- Revenue.
+- Orders.
+- Reservations.
+- Occupancy.
+- Capacity utilization.
+- Average order value.
+- Customer retention.
+- Staff utilization.
+- Product performance.
+- Service performance.
+- Promotion performance.
+- Expenses.
+- Cash flow indicators.
+
+Clearly define metric calculations.
+
+Separate synthetic and live analytics.
+
+Support date filters, tenant filters, branch filters and exports.
+
+Never substitute hardcoded statistics when real data is unavailable.
+
+---
+
+# 29. TRUST, SAFETY AND COMPLIANCE
+
+Implement:
+
+- Business verification.
+- Listing moderation.
+- Content moderation.
+- Verified reviews.
+- Fraud indicators.
+- Payment integrity.
+- Booking integrity.
+- User reporting.
+- Account suspension.
+- Business suspension.
+- Dispute management.
+- Support cases.
+- Audit trails.
+- Consent management.
+- Privacy settings.
+- Data access requests.
+- Account deletion requests.
+- Data retention policies.
+- Legal document management.
+- Merchant policy management.
+
+Provide legal readiness checklist covering relevant Vietnamese requirements for:
+
+- E-commerce.
+- Consumer protection.
+- Personal data protection.
+- Travel and tourism services.
+- Merchant verification.
+- Tax and invoicing.
+- Payments.
+- Advertising.
+- Content moderation.
+
+Do not claim legal compliance solely because a checklist exists.
+
+Require appropriate human review before commercial activation.
+
+Do not implement regulated wallets, escrow, insurance underwriting or financial services without the necessary legal and provider arrangements.
+
+---
+
+# 30. SUPABASE DATABASE AND STORAGE
+
+Reuse existing authorized Supabase resources.
+
+Do not create a new project unless explicitly approved.
+
+Prefer the existing NTrip Supabase project as canonical, subject to compatibility and verified owner approval.
+
+Inspect both existing database schemas.
+
+Create a non-destructive migration strategy.
+
+Requirements:
+
+- PostgreSQL.
+- Supabase Auth.
+- Row Level Security.
+- Foreign keys.
+- Unique constraints.
+- Check constraints.
+- Appropriate indexes.
+- Transactional functions.
+- Secure RPC.
+- Storage policies.
+- Signed URLs where appropriate.
+- Audit tables.
+- Migration history.
+- Backup procedures.
+
+Use PostGIS where available and appropriate.
+
+Provide fallback for environments without PostGIS.
+
+Migration requirements:
+
+- Schema inventory.
+- Dependency analysis.
+- Mapping of legacy identifiers.
+- Duplicate detection.
+- Identity mapping.
+- Dry-run.
+- Backup.
+- Migration checksum.
+- Validation.
+- Rollback strategy.
+
+Never blindly execute all migrations from both repositories.
+
+Never delete existing live data to resolve migration conflicts.
+
+Never expose database passwords or service-role credentials.
+
+Do not apply destructive production migrations without explicit approval.
+
+---
+
+# 31. SECURITY AND RELIABILITY
+
+Implement defense in depth.
+
+Requirements:
+
+- Server-side authorization.
+- Tenant isolation.
+- RLS.
+- Input validation.
+- Output encoding.
+- XSS prevention.
+- CSRF protection where applicable.
+- SQL injection prevention.
+- Rate limiting.
+- Secure session management.
+- Secure file upload.
+- MIME and file size validation.
+- Webhook signature verification.
+- Replay protection.
+- Idempotency.
+- Secret scanning.
+- Dependency scanning.
+- Security headers.
+- Content Security Policy.
+- Error redaction.
+- Audit logging.
+- Abuse prevention.
+- Resource quotas.
+- Concurrency control.
+- Backup and recovery.
+- Incident diagnostics.
+
+Test:
+
+- Unauthorized tenant access.
+- Unauthorized role escalation.
+- Forged ownership.
+- Forged verification.
+- Payment replay.
+- Duplicate webhook.
+- Duplicate booking.
+- Expired holds.
+- Invalid state transitions.
+- Unauthorized refunds.
+- Unauthorized data reset.
+- Synthetic-to-live data leakage.
+
+Fail closed for privileged operations.
+
+Do not weaken security to make tests pass.
+
+---
+
+# 32. PERFORMANCE, PWA AND SEO
+
+Optimize:
+
+- Initial load.
+- Route-based code splitting.
+- Lazy loading.
+- Image optimization.
+- Responsive images.
+- Database queries.
+- Pagination.
+- Virtualized lists.
+- Map clustering.
+- Search.
+- Cache strategy.
+- Bundle size.
+- Serverless execution.
+- Cold starts.
+
+Implement PWA capabilities:
+
+- Installable application.
+- Appropriate offline content.
+- Offline itinerary access.
+- Offline drafts.
+- Network status.
+- Safe synchronization.
+- Cache versioning.
+- Service worker updates.
+
+Do not cache sensitive authenticated content indiscriminately.
+
+Do not allow stale service worker caches to override critical updates.
+
+Implement:
+
+- SEO metadata.
+- Canonical URLs.
+- Sitemap.
+- Structured data.
+- Social sharing metadata.
+- Multilingual SEO.
+- Accessible headings.
+- Keyboard navigation.
+- Focus management.
+- Screen reader labels.
+- Color contrast.
+
+Keep non-commercial experience deployments protected from unintended search indexing.
+
+---
+
+# 33. ONE-TIME SETUP CENTER
+
+Build a centralized setup and integration experience for the Super Admin.
+
+Supported services:
+
+- GitHub.
+- Vercel.
+- Supabase.
+- Supabase Auth.
+- Supabase Storage.
+- PayOS.
+- SMTP.
+- Map providers.
+- TIM Ecosystem Connect.
+- Optional external adapters.
+
+Provide:
+
+- Existing resource detection where authorized.
+- Configuration validation.
+- Connection testing.
+- Environment variable manifest.
+- Required versus optional configuration.
+- Secret versus public configuration classification.
+- Integration status.
+- Exact missing configuration.
+- Setup instructions.
+- Health checks.
+- Migration status.
+- Readiness status.
+
+Use simple Vietnamese instructions suitable for a non-technical owner.
+
+Generate:
+
+.env.example
+
+docs/ENVIRONMENT_MATRIX.md
+
+docs/ONE_TIME_SETUP.md
+
+docs/OWNER_ACTIONS.md
+
+docs/INTEGRATION_STATUS.md
+
+Never include real secrets in generated files.
+
+Do not overwrite existing environment variables blindly.
+
+Reuse existing services.
+
+Do not create paid resources.
+
+Do not require paid Google Maps or paid AI APIs.
+
+Request owner action only when genuinely required for credentials, OAuth, OTP, permissions, financial actions, destructive operations or additional costs.
+
+---
+
+# 34. OPERATING MODES
+
+Implement explicit server-controlled operating modes.
+
+## EXPERIENCE
+
+Full functional experience with synthetic data and isolated workflows.
+
+## LIVE PILOT
+
+Real backend, real accounts, authorized real businesses and controlled real transactions.
+
+## COMMERCIAL
+
+Approved public commercial operation.
+
+## MAINTENANCE
+
+Controlled maintenance.
+
+## READ ONLY
+
+Emergency protection mode.
+
+The Vercel deployment should support EXPERIENCE and LIVE PILOT before official commercial activation.
+
+Do not create separate applications for each mode.
+
+Use server-enforced capabilities and data boundaries.
+
+Commercial activation must require explicit owner authorization.
+
+---
+
+# 35. COMMERCIAL ACTIVATION CENTER
+
+Build a controlled commercial transition workflow.
+
+Requirements:
+
+1. Verify system health.
+2. Verify database schema.
+3. Verify authentication.
+4. Verify storage.
+5. Verify security.
+6. Verify payment integration.
+7. Verify backup and recovery.
+8. Verify legal readiness.
+9. Review synthetic data inventory.
+10. Archive or remove synthetic data safely.
+11. Preserve authorized live data.
+12. Disable test privileges.
+13. Review business verification.
+14. Configure official domain.
+15. Configure authentication redirect URLs.
+16. Verify email configuration.
+17. Verify payment callback and webhook URLs.
+18. Verify SEO and indexing settings.
+19. Verify monitoring.
+20. Verify commercial feature flags.
+21. Obtain owner approval.
+22. Activate commercial mode.
+23. Execute post-activation smoke tests.
+24. Provide rollback procedure.
+
+Provide dry-run previews.
+
+Never execute destructive data cleanup automatically.
+
+Changing the domain must not require rebuilding the application architecture.
+
+---
+
+# 36. CUSTOMER ZERO
+
+Prepare real-world pilot workflows for authorized businesses in the TIM ecosystem.
+
+Potential pilot scenarios:
+
+## ROAR Coffee
+
+- Café storefront.
+- Coffee products.
+- Table reservations.
+- QR ordering.
+- Workshops.
+- Rewards.
+- Coffee trails.
+
+## Malay House
+
+- Restaurant storefront.
+- Table reservations.
+- Menu.
+- Pre-orders.
+- POS.
+- Kitchen workflow.
+
+## VIVORA
+
+- Spa and wellness services.
+- Appointment scheduling.
+- Staff availability.
+- Service packages.
+
+## BAKERA
+
+- Bakery products.
+- Gift packages.
+- Event orders.
+- Scheduled pickup.
+
+## NESTRA
+
+- Authorized accommodation supply integration.
+- Property discovery.
+- Availability synchronization.
+
+Use synthetic equivalents until actual business participation and data authorization are confirmed.
+
+Do not fabricate live partnerships or operating locations.
+
+---
+
+# 37. AUTOMATED TESTING
+
+Establish one coherent testing strategy.
+
+Include:
+
+- Unit tests.
+- Integration tests.
+- Database tests.
+- RLS tests.
+- API tests.
+- Contract tests.
+- End-to-end browser tests.
+- Mobile browser tests.
+- Desktop browser tests.
+- Accessibility tests.
+- Localization tests.
+- Concurrency tests.
+- Financial integrity tests.
+- Webhook tests.
+- Migration tests.
+- Regression tests.
+- Performance tests.
+- Production smoke tests.
+
+Inspect existing failing tests from both repositories.
+
+Preserve useful tests.
+
+Fix authentication fixtures without weakening authorization.
+
+Do not delete tests merely because they fail.
+
+Do not mark required tests as skipped to obtain a green build.
+
+Create meaningful authenticated workflows.
+
+Required end-to-end journeys include:
+
+1. Registration and verification.
+2. Login and logout.
+3. Password recovery.
+4. Customer profile.
+5. Business onboarding.
+6. Branch creation.
+7. Storefront publication.
+8. Map marker to storefront.
+9. Restaurant table booking.
+10. Café pre-order.
+11. Hotel booking.
+12. Spa appointment.
+13. Vehicle rental.
+14. Workshop booking.
+15. Event ticket.
+16. Sports reservation.
+17. Multi-service itinerary.
+18. Cart and checkout.
+19. Simulated payment.
+20. Authorized real-payment trial.
+21. Payment reconciliation.
+22. Booking cancellation.
+23. Refund workflow.
+24. QR check-in.
+25. Staff fulfillment.
+26. Business reporting.
+27. Affiliate attribution.
+28. Loyalty redemption.
+29. Social content to booking.
+30. Unauthorized tenant denial.
+31. Unauthorized role denial.
+32. Concurrent booking conflict.
+33. Synthetic data isolation.
+34. Six-language switching.
+35. Mobile responsive navigation.
+36. Persistent data across sessions.
+37. Storage upload and retrieval.
+38. Backup and restore rehearsal.
+39. Commercial activation dry-run.
+40. Integration diagnostics.
+
+Real-payment tests must be separately gated and must never run automatically in ordinary CI.
+
+---
+
+# 38. BUILD AND DEPLOYMENT
+
+Use the existing NTrip Vercel project.
+
+Do not create another Vercel project unless approved.
+
+Determine the canonical package manager from the repository and CI configuration.
+
+Resolve lockfile inconsistencies.
+
+Ensure reproducible dependency installation.
+
+Verify:
+
+- Dependency installation.
+- Type checking.
+- Lint.
+- Translation checks.
+- Unit tests.
+- Integration tests.
+- Security checks.
+- Production build.
+- Browser tests.
+- Vercel Preview.
+- Runtime smoke tests.
+
+Respect Vercel serverless constraints.
+
+Do not rely on persistent local filesystem storage.
+
+Do not rely on long-running background processes inside serverless requests.
+
+Use durable database-backed job processing and supported scheduling where available.
+
+Provide graceful degradation when optional services are not configured.
+
+Required capabilities must fail clearly rather than silently falling back to fake production behavior.
+
+Check service quotas and commercial usage terms.
+
+Do not incur additional charges without owner approval.
+
+---
+
+# 39. PRODUCTION HEALTH AND OBSERVABILITY
+
+Provide or consolidate existing endpoints for:
+
+- Application health.
+- Database health.
+- Authentication readiness.
+- Storage readiness.
+- Payment readiness.
+- Integration readiness.
+- Commercial readiness.
+- Version information.
+
+Use existing endpoint contracts where appropriate.
+
+Report:
+
+- Application version.
+- Deployment identifier.
+- Database status.
+- Migration status.
+- Authentication status.
+- Storage status.
+- Payment status.
+- Optional service status.
+- Operating mode.
+- Commercial activation status.
+
+Do not expose secrets, internal stack traces or sensitive infrastructure details through public endpoints.
+
+Detailed diagnostics must require authorized administrator access.
+
+Do not report READY when required dependencies are missing.
+
+---
+
+# 40. EXECUTION CHECKPOINTS
+
+Execute the entire Grand Master program through internal checkpoints.
+
+## CHECKPOINT 01 – SOURCE CONSOLIDATION
+
+- Repository audit.
+- Capability mapping.
+- Dependency reconciliation.
+- Integration branch.
+- Preserve existing functionality.
+
+## CHECKPOINT 02 – ONE CORE
+
+- Unified identity.
+- Unified data.
+- Unified authorization.
+- Unified booking.
+- Unified commerce.
+
+## CHECKPOINT 03 – CUSTOMER EXPERIENCE
+
+- Premium UI.
+- Map.
+- Discovery.
+- Storefronts.
+- Planner.
+- Six languages.
+
+## CHECKPOINT 04 – BUSINESS LOCAL OS
+
+- Integrate NTrip Pro.
+- Industry workflows.
+- Operations.
+- Finance.
+- Analytics.
+
+## CHECKPOINT 05 – ECOSYSTEM
+
+- Social.
+- Rewards.
+- Partner.
+- NAVI.
+- Connect.
+- Distribution.
+
+## CHECKPOINT 06 – MASTER DATA
+
+- Seed profiles.
+- Synthetic scenarios.
+- Experience isolation.
+- Testing center.
+
+## CHECKPOINT 07 – REAL INFRASTRUCTURE
+
+- Supabase.
+- Auth.
+- Storage.
+- PayOS.
+- Vercel.
+- One-Time Setup.
+
+## CHECKPOINT 08 – QUALITY AND SECURITY
+
+- Regression testing.
+- Security.
+- Concurrency.
+- Financial integrity.
+- Performance.
+- Localization.
+
+## CHECKPOINT 09 – LIVE EXPERIENCE
+
+- Vercel deployment.
+- Persistent data.
+- Authorized pilot workflows.
+- Controlled payment trial where approved.
+- Customer Zero readiness.
+
+## CHECKPOINT 10 – COMMERCIAL READY
+
+- Commercial activation center.
+- Domain transition plan.
+- Backup.
+- Legal readiness.
+- Owner approval requirements.
+- Final acceptance report.
+
+Do not require the owner to issue a separate prompt for every checkpoint.
+
+Continue through all safe and authorized implementation tasks.
+
+When a checkpoint is blocked, document the blocker, continue independent work and return to the blocked checkpoint when resolved.
+
+Do not bypass failed critical acceptance gates.
+
+---
+
+# 41. REQUIRED DOCUMENTATION
+
+Create or update:
+
+README.md
+
+CHANGELOG.md
+
+docs/GRAND_MASTER_PLAN.md
+
+docs/UNIFIED_SOURCE_AUDIT.md
+
+docs/UNIFIED_CAPABILITY_MATRIX.md
+
+docs/UNIFIED_ARCHITECTURE.md
+
+docs/UNIFIED_ROUTE_MATRIX.md
+
+docs/UNIFIED_DATA_MIGRATION_PLAN.md
+
+docs/UNIFIED_DEPENDENCY_MATRIX.md
+
+docs/INDUSTRY_TEMPLATE_REGISTRY.md
+
+docs/MASTER_DATA_MANIFEST.md
+
+docs/MASTER_DATA_VALIDATION.md
+
+docs/BOOKING_STATE_MACHINES.md
+
+docs/PAYMENT_AND_FINANCIAL_INTEGRITY.md
+
+docs/SECURITY_AND_RLS.md
+
+docs/LOCALIZATION_MATRIX.md
+
+docs/TIM_ECOSYSTEM_CONNECT.md
+
+docs/ENVIRONMENT_MATRIX.md
+
+docs/ONE_TIME_SETUP.md
+
+docs/OWNER_ACTIONS.md
+
+docs/INTEGRATION_STATUS.md
+
+docs/TEST_SCENARIO_REGISTRY.md
+
+docs/TEST_EXECUTION_REPORT.md
+
+docs/VERCEL_DEPLOYMENT_REPORT.md
+
+docs/CUSTOMER_ZERO_PLAYBOOK.md
+
+docs/COMMERCIAL_ACTIVATION.md
+
+docs/ROLLBACK_AND_RECOVERY.md
+
+docs/FINAL_ACCEPTANCE_REPORT.md
+
+Documentation must reflect actual implementation.
+
+Do not generate reports claiming features or tests that do not exist.
+
+---
+
+# 42. FINAL ACCEPTANCE CRITERIA
+
+NTRIP V8.0 Unified may be declared accepted only when applicable critical gates are verified.
+
+Required:
+
+- NTrip is the canonical repository.
+- NTrip Pro capabilities are integrated or explicitly mapped.
+- No unexplained loss of existing functionality.
+- Unified authentication.
+- Verified role and tenant isolation.
+- Functional customer workspace.
+- Functional business workspace.
+- Functional partner workspace.
+- Functional administration workspace.
+- Six complete language dictionaries.
+- Dynamic industry templates.
+- Functional storefronts.
+- Functional map-to-storefront navigation.
+- Functional booking workflows.
+- Transactional resource availability.
+- Functional commerce.
+- Verified financial calculations.
+- Safe payment integration.
+- Rich reproducible synthetic data.
+- Synthetic and live data isolation.
+- Persistent backend storage.
+- Functional testing center.
+- One-Time Setup.
+- Commercial activation controls.
+- Successful production build.
+- Verified critical automated tests.
+- Verified browser workflows.
+- Successful Vercel runtime verification.
+- Documented remaining limitations.
+- No unresolved critical security defects.
+
+External integrations may remain configuration-required when access is genuinely unavailable, but must not be represented as working.
+
+Do not declare full commercial readiness if critical infrastructure or acceptance gates remain unverified.
+
+---
+
+# 43. FINAL EXECUTION REPORT
+
+At completion, provide a concise Vietnamese report containing:
+
+## A. Repository
+
+- Canonical repository.
+- Source commit.
+- Integration branch.
+- Final commit.
+- Pull request.
+- Files changed.
+- Modules integrated.
+
+## B. Product
+
+- Implemented capabilities.
+- Preserved capabilities.
+- Repaired capabilities.
+- New capabilities.
+- Remaining capabilities.
+
+## C. Master Data
+
+- Actual generated counts.
+- Actual loaded counts.
+- Seed profile.
+- Validation results.
+- Database usage.
+- Storage usage.
+
+## D. Testing
+
+- Tests authored.
+- Tests executed.
+- Passed.
+- Failed.
+- Skipped.
+- Blocked.
+- Evidence links.
+
+## E. Infrastructure
+
+- Vercel deployment.
+- Supabase status.
+- Auth status.
+- Storage status.
+- PayOS status.
+- Integration status.
+
+## F. Security
+
+- Tenant isolation.
+- RLS.
+- Authentication.
+- Authorization.
+- Payment integrity.
+- Data isolation.
+- Remaining risks.
+
+## G. Owner Actions
+
+List only genuinely required owner actions.
+
+For each action provide:
+
+- Exact service.
+- Exact screen.
+- Exact field.
+- What to enter.
+- Why it is required.
+- How to verify success.
+
+## H. Final Status
+
+Use only evidence-supported statuses:
+
+- IMPLEMENTED.
+- VERIFIED.
+- CONFIGURATION REQUIRED.
+- BLOCKED.
+- PARTIALLY COMPLETE.
+- EXPERIENCE READY.
+- LIVE PILOT READY.
+- COMMERCIAL READY.
+
+Do not fabricate completion percentages.
+
+Do not declare commercial activation without owner authorization.
+
+---
+
+# 44. NON-NEGOTIABLE RULES
+
+- One NTRIP platform.
+- NTrip is the canonical repository.
+- NTrip Pro becomes NTRIP Business.
+- Preserve existing valuable functionality.
+- Six pure languages.
+- Premium compact UI/UX.
+- Real backend.
+- Real authentication.
+- Controlled real payment capability.
+- Rich synthetic experience data.
+- Strict synthetic and live data isolation.
+- No fake production data.
+- No fake test results.
+- No placeholder commercial workflows.
+- No exposed secrets.
+- No unauthorized financial transactions.
+- No unauthorized destructive migrations.
+- No paid services without approval.
+- No unnecessary new projects.
+- No unnecessary new repositories.
+- No unnecessary microservices.
+- No weakening of security.
+- No forced commercial activation.
+- No unnecessary repeated owner configuration.
+- No stopping after documentation when implementation is possible.
+
+# FINAL COMMAND
+
+BEGIN NTRIP V8.0 UNIFIED ULTRA GRAND MASTER IMPLEMENTATION.
+
+Fetch and inspect the latest authorized source code from NTrip and NTrip Pro.
+
+Consolidate both platforms into the existing NTrip application.
+
+Complete all supported customer, business, partner and administration capabilities.
+
+Implement the six-language experience.
+
+Generate rich, realistic and isolated master data.
+
+Integrate real infrastructure using existing authorized services.
+
+Enable controlled real-world pilot workflows.
+
+Execute comprehensive automated and browser testing.
+
+Repair discovered defects.
+
+Deploy verified code through the existing NTrip Vercel workflow after applicable approval.
+
+Prepare NTRIP for official domain transition and commercial activation.
+
+Do not stop at a proposal.
+
+Implement, validate, document and report actual evidence.
+
+NTRIP – ONE PLATFORM. ENDLESS EXPERIENCES.
