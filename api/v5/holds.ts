@@ -5,7 +5,7 @@ import { CreateHoldSchema } from '../../server/lib/pricingAndInventory.js';
 import { readJsonBody, sendJson, withApiHandler } from '../_utils.js';
 
 export default withApiHandler(['POST', 'DELETE'], async ({ req, res, config, correlationId }) => {
-  if (config.flags.enableRealAuth) {
+  if (config.flags.enableRealAuth || config.isProduction) {
     const token = extractBearerToken(req.headers.authorization);
     const principal = token ? await verifySupabaseBearerToken(token, config) : null;
     assertAuthorized(principal, ['customer', 'partner_owner', 'admin', 'super_admin']);

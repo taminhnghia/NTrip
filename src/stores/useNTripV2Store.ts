@@ -7,6 +7,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { safeStorage } from '@/utils/safeStorage';
+import { APP_CONFIG } from '@/config/appConfig';
 import { canTransitionHandover } from '@/services/mobilityEngine';
 import {
   buildReferralUrl,
@@ -164,22 +165,24 @@ export const useNTripV2Store = create<NTripV2StoreState>()(
       workshopEnrollments: [],
       groupTrips: [],
       eventLog: [],
-      v2Notifications: SEED_NOTIFICATIONS,
+      v2Notifications: APP_CONFIG.allowDemoData ? SEED_NOTIFICATIONS : [],
       notificationPrefs: DEFAULT_NOTIF_PREFS,
       affiliateProfile: null,
       referralLinks: [],
       attributionClicks: [],
       commissions: [],
-      pointsLedger: [
-        {
-          id: 'pts-welcome',
-          idempotencyKey: 'welcome-bonus-v2',
-          kind: 'BONUS',
-          points: 500,
-          description: 'NTrip V2 Demo welcome bonus points',
-          createdAt: new Date().toISOString(),
-        },
-      ],
+      pointsLedger: APP_CONFIG.allowDemoData
+        ? [
+            {
+              id: 'pts-welcome',
+              idempotencyKey: 'welcome-bonus-v2',
+              kind: 'BONUS',
+              points: 500,
+              description: 'NTrip V2 Demo welcome bonus points',
+              createdAt: new Date().toISOString(),
+            },
+          ]
+        : [],
       redeemedVoucherCodes: [],
       searchHistory: [],
 
@@ -563,7 +566,8 @@ export const useNTripV2Store = create<NTripV2StoreState>()(
 
       clearSearchHistory: () => set({ searchHistory: [] }),
 
-      resetV2: () =>
+      resetV2: () => {
+        if (!APP_CONFIG.allowDemoData) return;
         set({
           vehicleHandovers: [],
           transferReservations: [],
@@ -591,7 +595,8 @@ export const useNTripV2Store = create<NTripV2StoreState>()(
           ],
           redeemedVoucherCodes: [],
           searchHistory: [],
-        }),
+        });
+      },
     }),
     {
       name: 'ntrip-v2-store-v1',
@@ -606,7 +611,11 @@ export const useNTripV2Store = create<NTripV2StoreState>()(
             ...DEFAULT_NOTIF_PREFS,
             ...(prev.notificationPrefs ?? {}),
           },
-          v2Notifications: Array.isArray(prev.v2Notifications) ? prev.v2Notifications : SEED_NOTIFICATIONS,
+          v2Notifications: Array.isArray(prev.v2Notifications)
+            ? prev.v2Notifications
+            : APP_CONFIG.allowDemoData
+              ? SEED_NOTIFICATIONS
+              : [],
           searchHistory: Array.isArray(prev.searchHistory) ? prev.searchHistory : [],
         } as NTripV2StoreState;
       },

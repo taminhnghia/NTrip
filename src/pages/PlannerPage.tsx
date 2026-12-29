@@ -17,6 +17,7 @@ import { computeTripBudget, generateSmartItinerary } from '@/services/tripBudget
 import { useI18n } from '@/hooks/useI18n';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { getDefaultStayDates } from '@/utils/date';
+import { ItineraryMapView } from '@/components/maps/ItineraryMapView';
 
 const CATEGORY_LABEL_KEYS: Record<string, string> = {
   accommodation: 'plannerCat.accommodation',
@@ -42,7 +43,7 @@ export function PlannerPage() {
   const initialDest = DESTINATIONS.some((d) => d.slug === destParam) ? destParam : 'da-lat';
 
   const [selectedId, setSelectedId] = useState<string>(itineraries[0]?.id ?? '');
-  const [viewMode, setViewMode] = useState<'list' | 'timeline' | 'budget'>('list');
+  const [viewMode, setViewMode] = useState<'list' | 'timeline' | 'budget' | 'map'>('list');
   const [contingencyPct, setContingencyPct] = useState(10);
   const [showSmartBuilder, setShowSmartBuilder] = useState(false);
   const [smartDest, setSmartDest] = useState(initialDest);
@@ -372,6 +373,7 @@ export function PlannerPage() {
                 {[
                   { id: 'list' as const, label: t('plannerUi.tabList') },
                   { id: 'timeline' as const, label: t('plannerUi.tabTimeline') },
+                  { id: 'map' as const, label: t('v732.tabMap') },
                   { id: 'budget' as const, label: t('plannerUi.tabBudget') },
                 ].map((tab) => (
                   <button
@@ -388,7 +390,9 @@ export function PlannerPage() {
               </div>
             </div>
 
-            {viewMode === 'budget' ? (
+            {viewMode === 'map' ? (
+              <ItineraryMapView trip={activeTrip} />
+            ) : viewMode === 'budget' ? (
               <div className="bg-white rounded-2xl border border-[#E2E8F0] p-6 space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h2 className="text-base font-bold text-[#10233F]">{t('plannerUi.budgetAnalysisTitle')}</h2>

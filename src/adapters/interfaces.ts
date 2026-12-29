@@ -35,7 +35,7 @@ export interface StorageProviderAdapter {
 }
 
 export interface MapProviderAdapter {
-  kind: 'demo_svg_map' | 'google_maps' | 'mapbox';
+  kind: 'maplibre_openfreemap' | 'leaflet_osm' | 'self_hosted_tiles' | 'demo_svg_map';
   isLiveEnabled(): boolean;
 }
 

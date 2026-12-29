@@ -9,6 +9,8 @@ import { getDiscountedNightlyPrice } from '@/services/pricingService';
 import { useI18n } from '@/hooks/useI18n';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { useNTripV6Store } from '@/stores/useNTripV6Store';
+import { APP_CONFIG } from '@/config/appConfig';
+import { signOutSession } from '@/services/supabaseAuthClient';
 import { PropertyCard } from '@/components/property/PropertyCard';
 import { SmartImage } from '@/components/common/SmartImage';
 
@@ -94,7 +96,7 @@ export function ProfilePage() {
   const recentlyViewedIds = useNTripStore((s) => s.recentlyViewedIds);
   const itineraries = useNTripStore((s) => s.itineraries);
   const switchDemoRole = useNTripStore((s) => s.switchDemoRole);
-  const toggleSignIn = useNTripStore((s) => s.toggleSignIn);
+  const clearAuthenticatedUser = useNTripStore((s) => s.clearAuthenticatedUser);
   const resetAllDemoData = useNTripStore((s) => s.resetAllDemoData);
   const showToast = useNTripStore((s) => s.showToast);
 
@@ -102,78 +104,122 @@ export function ProfilePage() {
     .map((id) => PROPERTIES.find((p) => p.id === id))
     .filter(Boolean) as typeof PROPERTIES;
 
+  const handleSignOut = async () => {
+    await signOutSession();
+    clearAuthenticatedUser();
+    showToast(t('v73.msgSignedOut'));
+  };
+
+  const accountLinks = [
+    { path: '/trips', label: t('v73.myTrips') },
+    { path: '/my-tickets', label: t('v73.myTickets') },
+    { path: '/vouchers', label: t('v73.myVouchers') },
+    { path: '/bookings', label: t('v73.myOrders') },
+    { path: '/messages', label: t('v73.myMessages') },
+    { path: '/rewards', label: t('v73.myRewards') },
+    { path: '/notifications', label: t('v73.myNotifications') },
+    { path: '/account/settings', label: t('v73.accountSettings') },
+    { path: '/account/security', label: t('v73.accountSecurity') },
+    { path: '/support', label: t('v73.supportCenter') },
+  ];
+
+  const onboardingLinks = [
+    { path: '/partner?type=stay', label: t('v73.onboardingPartnerStay') },
+    { path: '/partner?type=tour', label: t('v73.onboardingPartnerTour') },
+    { path: '/partner?type=food', label: t('v73.onboardingPartnerFood') },
+    { path: '/partner?type=transport', label: t('v73.onboardingPartnerTransport') },
+    { path: '/partner?type=service', label: t('v73.onboardingPartnerService') },
+    { path: '/creator', label: t('v73.onboardingCreator') },
+    { path: '/affiliate/register', label: t('v73.onboardingAffiliate') },
+  ];
+
   return (
     <div className="max-w-[1440px] mx-auto px-4 sm:px-6 py-8 space-y-8">
       <div className="bg-white rounded-3xl border border-[#E2E8F0] p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div className="flex items-center gap-4">
           <div className="h-16 w-16 rounded-2xl bg-[#0066FF] text-white flex items-center justify-center text-2xl font-bold shrink-0">
-            {user.isSignedIn ? user.name.slice(0, 1) : 'G'}
+            {user.isSignedIn ? (user.name || user.email || 'U').slice(0, 1).toUpperCase() : 'G'}
           </div>
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-[#10233F]">
-              {user.isSignedIn ? user.name : 'Guest'}
+              {user.isSignedIn ? user.name || user.email : t('v73.guestLabel')}
             </h1>
-            <p className="text-xs text-[#64748B] mt-0.5">{user.email} · {user.role}</p>
-            <p className="text-xs text-[#00B8A9] font-semibold mt-1 inline-flex items-center gap-1 tabular-nums">
-              <Award className="h-3.5 w-3.5" />
-              {t('account.rewardsPoints')}: {user.rewardsPoints}
+            <p className="text-xs text-[#64748B] mt-0.5">
+              {user.isSignedIn ? `${user.email} · ${user.role}` : t('v73.loginSubtitle')}
             </p>
+            {user.isSignedIn && (
+              <p className="text-xs text-[#00B8A9] font-semibold mt-1 inline-flex items-center gap-1 tabular-nums">
+                <Award className="h-3.5 w-3.5" />
+                {t('account.rewardsPoints')}: {user.rewardsPoints}
+              </p>
+            )}
           </div>
         </div>
 
         <div className="flex flex-wrap gap-2.5 items-center">
-          <select
-            aria-label={t('account.roleSelector')}
-            value={user.role}
-            onChange={(e) => switchDemoRole(e.target.value as UserRole)}
-            className="rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2 text-xs font-semibold"
-          >
-            {DEMO_ROLES.map((r) => (
-              <option key={r} value={r}>{r}</option>
-            ))}
-          </select>
+          {APP_CONFIG.allowDemoData && (
+            <select
+              aria-label={t('account.roleSelector')}
+              value={user.role}
+              onChange={(e) => switchDemoRole(e.target.value as UserRole)}
+              className="rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2 text-xs font-semibold"
+            >
+              {DEMO_ROLES.map((r) => (
+                <option key={r} value={r}>{r}</option>
+              ))}
+            </select>
+          )}
 
           {user.isSignedIn ? (
             <button
               type="button"
-              onClick={() => toggleSignIn(false)}
+              onClick={() => void handleSignOut()}
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] px-4 py-2 text-xs font-semibold hover:bg-[#F6F8FC]"
             >
               <LogOut className="h-3.5 w-3.5" />
-              {t('account.signOut')}
+              {t('v73.signOut')}
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={() => toggleSignIn(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0066FF] text-white px-4 py-2 text-xs font-semibold"
-            >
-              <LogIn className="h-3.5 w-3.5" />
-              {t('account.signInDemo')}
-            </button>
+            <>
+              <Link
+                to={lp('/login')}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBD5E1] px-4 py-2 text-xs font-semibold hover:bg-[#F6F8FC]"
+              >
+                <LogIn className="h-3.5 w-3.5" />
+                {t('v73.signIn')}
+              </Link>
+              <Link
+                to={lp('/register')}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#0066FF] text-white px-4 py-2 text-xs font-semibold"
+              >
+                {t('v73.signUp')}
+              </Link>
+            </>
           )}
 
-          <button
-            type="button"
-            onClick={() => {
-              resetAllDemoData();
-              showToast(t('common.resetConfirmed'));
-            }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] px-4 py-2 text-xs font-semibold text-[#DC2626] hover:bg-red-50"
-          >
-            <RotateCcw className="h-3.5 w-3.5" />
-            {t('nav.resetDemo')}
-          </button>
+          {APP_CONFIG.allowDemoData && (
+            <button
+              type="button"
+              onClick={() => {
+                resetAllDemoData();
+                showToast(t('common.resetConfirmed'));
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#E2E8F0] px-4 py-2 text-xs font-semibold text-[#DC2626] hover:bg-red-50"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              {t('nav.resetDemo')}
+            </button>
+          )}
         </div>
       </div>
 
       {/* Quick account grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         {[
-          { label: t('nav.trips'), count: bookings.length, to: '/trips' },
+          { label: t('v73.myTrips'), count: bookings.length, to: '/trips' },
           { label: t('account.wishlistTitle'), count: wishlistIds.length, to: '/wishlist' },
           { label: t('account.myItineraries'), count: itineraries.length, to: '/planner' },
-          { label: t('account.rewardsPoints'), count: user.rewardsPoints, to: '/rewards' },
+          { label: t('v73.myRewards'), count: user.rewardsPoints, to: '/rewards' },
         ].map((card) => (
           <Link key={card.to} to={lp(card.to)} className="bg-white rounded-2xl border border-[#E2E8F0] p-5 hover:border-[#0066FF] transition-colors">
             <div className="text-xs text-[#64748B] mb-1">{card.label}</div>
@@ -191,16 +237,31 @@ export function ProfilePage() {
         </section>
       )}
 
-      {/* Useful account links */}
+      {/* Localized account links — zero (VI)/(EN)/(ZH)/(JA) suffixes */}
       <div className="flex flex-wrap gap-3 text-xs font-semibold">
-        {['/trips', '/my-tickets', '/vouchers', '/bookings', '/messages', '/rewards', '/notifications', '/creator', '/affiliate', '/partner', '/support'].map((path) => (
-          <Link key={path} to={lp(path)} className="rounded-xl bg-white border border-[#E2E8F0] px-4 py-2.5 hover:border-[#0066FF] capitalize">
-            {path.slice(1)} ({locale.toUpperCase()})
+        {accountLinks.map((item) => (
+          <Link key={item.path} to={lp(item.path)} className="rounded-xl bg-white border border-[#E2E8F0] px-4 py-2.5 hover:border-[#0066FF]">
+            {item.label}
           </Link>
         ))}
       </div>
 
-      {/* V6.0 Customer Travel Super App Modules */}
+      {/* Unified Partner, Creator & Affiliate Onboarding */}
+      <section className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-3">
+        <div>
+          <h2 className="text-base font-bold text-[#10233F]">{t('v73.onboardingTitle')}</h2>
+          <p className="text-xs text-[#64748B] mt-0.5">{t('v73.onboardingSubtitle')}</p>
+        </div>
+        <div className="flex flex-wrap gap-2.5 text-xs font-semibold">
+          {onboardingLinks.map((item) => (
+            <Link key={item.path} to={lp(item.path)} className="rounded-xl bg-[#F6F8FC] border border-[#E2E8F0] px-3.5 py-2 hover:border-[#0066FF] hover:text-[#0066FF]">
+              {item.label}
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* Customer Travel Preferences & Privacy Panel */}
       <CustomerSuperAppPanel />
     </div>
   );
@@ -230,7 +291,7 @@ function CustomerSuperAppPanel() {
   const handleExportMyData = () => {
     const payload = {
       exportedAtIso: new Date().toISOString(),
-      mode: 'PUBLIC_DEMO',
+      mode: APP_CONFIG.mode,
       profile: { name: user.name, email: user.email, role: user.role },
       savedDestinations,
       companions,
@@ -548,7 +609,7 @@ export function BookingDetailPage() {
       <div className="bg-white rounded-3xl border border-[#E2E8F0] p-6 sm:p-8 space-y-6">
         <div>
           <div className="text-xs text-[#64748B] tabular-nums">
-            #{booking.reference} · {booking.bookingStatus} · {booking.paymentStatus} · Demo Transaction
+            #{booking.reference} · {booking.bookingStatus} · {booking.paymentStatus} · {APP_CONFIG.allowDemoData ? t('v73.demoTxLabel') : t('v73.recordTxLabel')}
           </div>
           <h1 className="text-2xl font-bold text-[#10233F] mt-1">{booking.propertyName[locale]}</h1>
           <p className="text-sm text-[#64748B] tabular-nums mt-1">

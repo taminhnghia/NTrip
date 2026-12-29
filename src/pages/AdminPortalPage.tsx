@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Activity, BarChart3, CheckCircle2, Database, Download, RefreshCw, ShieldCheck, TriangleAlert, XCircle } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { Activity, BarChart3, CheckCircle2, Database, Download, LogOut, RefreshCw, ShieldCheck, TriangleAlert, XCircle } from 'lucide-react';
 import { APP_CONFIG } from '@/config/appConfig';
+import { getInMemoryAccessToken, signOutSession } from '@/services/supabaseAuthClient';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { useFlexibleStayStore } from '@/stores/useFlexibleStayStore';
 import { useMarketplaceStore } from '@/stores/useMarketplaceStore';
@@ -59,8 +61,8 @@ function buildLocalControlCenterFallback(): ControlCenterData {
     commercialMode: APP_CONFIG.capabilityFlags.ENABLE_REAL_PAYMENTS ? 'COMMERCIAL_ACTIVE' : 'COMMERCIAL_DISABLED',
     featureFlags: { ...APP_CONFIG.capabilityFlags },
     integrations: [
-      { key: 'database', label: 'Supabase PostgreSQL', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_DATABASE ? 'configured' : 'implemented', configStatus: APP_CONFIG.capabilityFlags.ENABLE_REAL_DATABASE ? 'CONFIGURED_UNVERIFIED' : 'NOT_CONFIGURED', detail: 'Migrations 0001–0007 ready; inactive in PUBLIC_DEMO.' },
-      { key: 'auth', label: 'Authentication (Supabase Auth)', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_AUTH ? 'configured' : 'implemented', configStatus: APP_CONFIG.capabilityFlags.ENABLE_REAL_AUTH ? 'CONFIGURED_UNVERIFIED' : 'NOT_CONFIGURED', detail: 'Demo role switcher active; JWT verification ready server-side.' },
+      { key: 'database', label: 'Supabase PostgreSQL', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_DATABASE ? 'configured' : 'implemented', configStatus: APP_CONFIG.capabilityFlags.ENABLE_REAL_DATABASE ? 'CONFIGURED_UNVERIFIED' : 'NOT_CONFIGURED', detail: APP_CONFIG.allowDemoData ? 'Migrations 0001–0008 ready; inactive in PUBLIC_DEMO.' : 'Migrations 0001–0008 ready; waiting for live server probe.' },
+      { key: 'auth', label: 'Authentication (Supabase Auth)', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_AUTH ? 'configured' : 'implemented', configStatus: APP_CONFIG.capabilityFlags.ENABLE_REAL_AUTH ? 'CONFIGURED_UNVERIFIED' : 'NOT_CONFIGURED', detail: APP_CONFIG.allowDemoData ? 'Demo role switcher active (PUBLIC_DEMO only); JWT verification ready server-side.' : 'Live Supabase Auth mode; server-side JWT & RBAC enforced.' },
       { key: 'payments', label: 'Payment Provider (PayOS)', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_PAYMENTS ? 'configured' : 'unavailable', configStatus: APP_CONFIG.capabilityFlags.ENABLE_REAL_PAYMENTS ? 'CONFIGURED_UNVERIFIED' : 'NOT_CONFIGURED', detail: 'DB-authoritative webhook verifier ready; live payments disabled.' },
       { key: 'email', label: 'Transactional Email (Resend)', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_EMAIL ? 'configured' : 'implemented', configStatus: APP_CONFIG.capabilityFlags.ENABLE_REAL_EMAIL ? 'CONFIGURED_UNVERIFIED' : 'NOT_CONFIGURED', detail: '10 escaped multilingual templates + Idempotency-Key ready; sending disabled.' },
       { key: 'maps', label: 'Smart Map 3.0 (OpenFreeMap / Leaflet OSM)', state: APP_CONFIG.capabilityFlags.ENABLE_REAL_MAPS ? 'configured' : 'implemented', configStatus: APP_CONFIG.capabilityFlags.ENABLE_REAL_MAPS ? 'CONFIGURED_UNVERIFIED' : 'OPTIONAL_DISABLED', detail: 'MapLibre GL JS + OpenFreeMap primary with Leaflet + OSM raster fallback; zero paid key required.' },
@@ -82,12 +84,23 @@ function buildLocalControlCenterFallback(): ControlCenterData {
 }
 
 export function AdminPortalPage() {
-  const { t } = useI18n();
+  const { t, lp } = useI18n();
+  const navigate = useNavigate();
   const { format: fmt } = useCurrency();
+  const clearAuthenticatedUser = useNTripStore((s) => s.clearAuthenticatedUser);
+  const showToast = useNTripStore((s) => s.showToast);
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [ccData, setCcData] = useState<ControlCenterData>(() => buildLocalControlCenterFallback());
+  const [liveApiError, setLiveApiError] = useState<string | null>(null);
   const [probing, setProbing] = useState(false);
   const [envGroupFilter, setEnvGroupFilter] = useState<string>('ALL');
+
+  const handleAdminSignOut = async () => {
+    await signOutSession();
+    clearAuthenticatedUser();
+    showToast(t('v73.msgSignedOut'));
+    navigate(lp('/login'), { replace: true });
+  };
 
   const bookings = useNTripStore((s) => s.bookings);
   const flexBookings = useFlexibleStayStore((s) => s.flexBookings);
@@ -109,8 +122,12 @@ export function AdminPortalPage() {
 
   const probeControlCenter = async () => {
     setProbing(true);
+    setLiveApiError(null);
     try {
-      const resp = await fetch('/api/v6/control-center', { headers: { Accept: 'application/json' } });
+      const token = getInMemoryAccessToken();
+      const headers: Record<string, string> = { Accept: 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const resp = await fetch('/api/v6/control-center', { headers });
       if (resp.ok) {
         const json = (await resp.json()) as ControlCenterData;
         if (json && Array.isArray(json.integrations)) {
@@ -118,8 +135,16 @@ export function AdminPortalPage() {
           return;
         }
       }
+      if (!APP_CONFIG.allowDemoData) {
+        setLiveApiError(t('v73.errProdApiDown'));
+        return;
+      }
       setCcData(buildLocalControlCenterFallback());
     } catch {
+      if (!APP_CONFIG.allowDemoData) {
+        setLiveApiError(t('v73.errProdApiDown'));
+        return;
+      }
       setCcData(buildLocalControlCenterFallback());
     } finally {
       setProbing(false);
@@ -256,15 +281,39 @@ export function AdminPortalPage() {
           <p className="text-sm text-[#64748B] max-w-2xl">{t('v35.adminSubtitle')}</p>
         </div>
 
-        <button
-          type="button"
-          onClick={handleExportCsv}
-          className="inline-flex items-center gap-2 rounded-xl bg-[#10233F] hover:bg-[#172B4D] text-white px-4 py-2.5 text-xs font-semibold"
-        >
-          <Download className="h-4 w-4" />
-          {t('v35.adminExportCsv')}
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            to={lp('/admin/service-health')}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBD5E1] hover:bg-[#F0FDFA] text-[#0F766E] px-3.5 py-2.5 text-xs font-semibold"
+          >
+            <Activity className="h-4 w-4" />
+            {t('v732.healthLinkLabel')}
+          </Link>
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex items-center gap-2 rounded-xl bg-[#10233F] hover:bg-[#172B4D] text-white px-4 py-2.5 text-xs font-semibold"
+          >
+            <Download className="h-4 w-4" />
+            {t('v35.adminExportCsv')}
+          </button>
+          <button
+            type="button"
+            onClick={() => void handleAdminSignOut()}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#CBD5E1] hover:bg-[#F8FAFC] text-[#172B4D] px-3.5 py-2.5 text-xs font-semibold"
+          >
+            <LogOut className="h-4 w-4" />
+            {t('v73.signOut')}
+          </button>
+        </div>
       </div>
+
+      {liveApiError && (
+        <div role="alert" className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-800 flex items-center gap-2">
+          <TriangleAlert className="h-4 w-4 shrink-0" />
+          <span>{liveApiError}</span>
+        </div>
+      )}
 
       {/* Tabs */}
       <div className="flex flex-wrap gap-2 border-b border-[#E2E8F0] pb-3">

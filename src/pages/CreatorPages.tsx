@@ -28,6 +28,7 @@ import {
 import { getTranscriptionAdapterStatus, parseWebVtt } from '@/utils/vttParser';
 import { useI18n } from '@/hooks/useI18n';
 import { useNTripStore } from '@/stores/useNTripStore';
+import { APP_CONFIG } from '@/config/appConfig';
 import { SmartImage } from '@/components/common/SmartImage';
 import { RelatedReelsSection } from '@/components/reels/RelatedReelsSection';
 
@@ -242,7 +243,7 @@ export function CreatorStudioPage() {
             <ShieldCheck className="h-5 w-5 text-[#0066FF]" />
             <h2 className="text-base font-bold text-[#10233F]">{t('moderation.queueTitle')}</h2>
           </div>
-          {!canModerate && (
+          {APP_CONFIG.allowDemoData && !canModerate && (
             <button
               type="button"
               onClick={() => switchDemoRole('moderator')}

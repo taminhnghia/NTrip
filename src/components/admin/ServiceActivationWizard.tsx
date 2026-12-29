@@ -8,6 +8,7 @@ import {
   Wifi,
   XCircle,
 } from 'lucide-react';
+import { APP_CONFIG } from '@/config/appConfig';
 import { ENV_WIZARD_ENTRIES } from '@/config/envWizard';
 
 export type WizardServiceStatus =
@@ -344,37 +345,39 @@ export function ServiceActivationWizard({
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
-          {!confirmReset ? (
-            <button
-              type="button"
-              data-testid="admin-demo-reset-btn"
-              onClick={() => setConfirmReset(true)}
-              className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-xs font-semibold hover:bg-amber-100"
-            >
-              <RotateCcw className="h-3.5 w-3.5" /> Reset Demo Data
-            </button>
-          ) : (
-            <div className="flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1">
-              <span className="text-[11px] font-semibold text-rose-800">Clear local demo state?</span>
+        {APP_CONFIG.allowDemoData && (
+          <div className="flex items-center gap-2">
+            {!confirmReset ? (
               <button
                 type="button"
-                data-testid="admin-demo-reset-confirm"
-                onClick={executeDemoReset}
-                className="h-7 px-2.5 rounded-lg bg-rose-600 text-white text-[11px] font-semibold"
+                data-testid="admin-demo-reset-btn"
+                onClick={() => setConfirmReset(true)}
+                className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 text-xs font-semibold hover:bg-amber-100"
               >
-                Confirm
+                <RotateCcw className="h-3.5 w-3.5" /> Reset Demo Data
               </button>
-              <button
-                type="button"
-                onClick={() => setConfirmReset(false)}
-                className="h-7 px-2 rounded-lg text-[11px] font-semibold text-[#475569]"
-              >
-                Cancel
-              </button>
-            </div>
-          )}
-        </div>
+            ) : (
+              <div className="flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1">
+                <span className="text-[11px] font-semibold text-rose-800">Clear local demo state?</span>
+                <button
+                  type="button"
+                  data-testid="admin-demo-reset-confirm"
+                  onClick={executeDemoReset}
+                  className="h-7 px-2.5 rounded-lg bg-rose-600 text-white text-[11px] font-semibold"
+                >
+                  Confirm
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(false)}
+                  className="h-7 px-2 rounded-lg text-[11px] font-semibold text-[#475569]"
+                >
+                  Cancel
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {resetDone && (

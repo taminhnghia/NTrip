@@ -52,6 +52,8 @@ export interface NTripSmartMapCanvasProps {
   onGeolocationError?: (msg: string) => void;
   radiusKm?: number | null;
   userCenter?: { lat: number; lng: number } | null;
+  routeCoordinates?: Array<{ lat: number; lng: number }> | null;
+  routeColor?: string;
   ariaLabel?: string;
 }
 
@@ -173,6 +175,26 @@ function buildCircleGeoJson(
   };
 }
 
+function buildRouteGeoJson(coords: Array<{ lat: number; lng: number }> | null | undefined) {
+  const valid = (coords ?? []).filter((c) => validateLatLng(c.lat, c.lng).valid);
+  if (valid.length < 2) {
+    return { type: 'FeatureCollection' as const, features: [] };
+  }
+  return {
+    type: 'FeatureCollection' as const,
+    features: [
+      {
+        type: 'Feature' as const,
+        properties: {},
+        geometry: {
+          type: 'LineString' as const,
+          coordinates: valid.map((c) => [c.lng, c.lat]),
+        },
+      },
+    ],
+  };
+}
+
 function formatErrorMessage(err: unknown): string {
   if (!err) return 'Unknown map error';
   if (typeof err === 'string') return err;
@@ -231,6 +253,8 @@ export function NTripSmartMapCanvas({
   onGeolocationError,
   radiusKm = null,
   userCenter = null,
+  routeCoordinates = null,
+  routeColor = '#0F766E',
   ariaLabel = 'NTrip Interactive Map',
 }: NTripSmartMapCanvasProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -279,6 +303,10 @@ export function NTripSmartMapCanvas({
   userCenterRef.current = userCenter;
   const radiusKmRef = useRef(radiusKm);
   radiusKmRef.current = radiusKm;
+  const routeCoordsRef = useRef(routeCoordinates);
+  routeCoordsRef.current = routeCoordinates;
+  const routeColorRef = useRef(routeColor);
+  routeColorRef.current = routeColor;
   const centerRef = useRef(center);
   centerRef.current = center;
   const zoomRef = useRef(zoom);
@@ -678,7 +706,8 @@ export function NTripSmartMapCanvas({
             ev?.isSourceLoaded &&
             ev?.sourceId &&
             ev.sourceId !== 'ntrip-places' &&
-            ev.sourceId !== 'ntrip-radius'
+            ev.sourceId !== 'ntrip-radius' &&
+            ev.sourceId !== 'ntrip-route'
           ) {
             basemapSourceReadyFlag = true;
             vectorTileCount += 1;
@@ -760,6 +789,25 @@ export function NTripSmartMapCanvas({
               'line-color': '#0066FF',
               'line-width': 1.5,
               'line-opacity': 0.85,
+            },
+          });
+
+          map.addSource('ntrip-route', {
+            type: 'geojson',
+            data: buildRouteGeoJson(routeCoordsRef.current),
+          });
+          map.addLayer({
+            id: 'ntrip-route-line',
+            type: 'line',
+            source: 'ntrip-route',
+            layout: {
+              'line-join': 'round',
+              'line-cap': 'round',
+            },
+            paint: {
+              'line-color': routeColorRef.current,
+              'line-width': 4,
+              'line-opacity': 0.9,
             },
           });
 
@@ -941,6 +989,8 @@ export function NTripSmartMapCanvas({
       }
       const radiusSrc = mapLibreRef.current.getSource('ntrip-radius');
       if (radiusSrc?.setData) radiusSrc.setData(buildCircleGeoJson(userCenter, radiusKm));
+      const routeSrc = mapLibreRef.current.getSource('ntrip-route');
+      if (routeSrc?.setData) routeSrc.setData(buildRouteGeoJson(routeCoordinates));
     } else if (engine === 'leaflet' && leafletRef.current && leafletLayerRef.current) {
       void (async () => {
         const Lmod = await import('leaflet');
@@ -948,6 +998,13 @@ export function NTripSmartMapCanvas({
         const L = (Lmod as any).default ?? Lmod;
         const group = leafletLayerRef.current;
         group.clearLayers();
+        const validRoute = (routeCoordinates ?? []).filter((c) => validateLatLng(c.lat, c.lng).valid);
+        if (validRoute.length >= 2) {
+          L.polyline(
+            validRoute.map((c) => [c.lat, c.lng]),
+            { color: routeColor, weight: 4, opacity: 0.9 }
+          ).addTo(group);
+        }
         for (const m of markers) {
           if (!validateLatLng(m.lat, m.lng).valid) continue;
           const isSelected = m.id === selectedId;
@@ -974,7 +1031,7 @@ export function NTripSmartMapCanvas({
         setDiagnostics((prev) => (prev.markersRendered ? prev : { ...prev, markersRendered: true }));
       })();
     }
-  }, [engine, markers, selectedId, userCenter, radiusKm]);
+  }, [engine, markers, selectedId, userCenter, radiusKm, routeCoordinates, routeColor]);
 
   const handleZoom = (delta: number) => {
     if (engine === 'maplibre' && mapLibreRef.current) {

@@ -31,8 +31,10 @@ export const MAP_CONFIG = {
   radiusOptionsKm: [0.5, 1, 2, 5, 10, 20] as const,
   providerLoadTimeoutMs: 6500,
   attributionHtml:
-    '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors · Tiles via OpenFreeMap',
-  attributionText: '© OpenStreetMap contributors · OpenFreeMap',
+    '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">OpenStreetMap</a> contributors · Tiles via OpenFreeMap · Routing via OSRM',
+  attributionText: '© OpenStreetMap contributors · OpenFreeMap · OSRM',
+  nominatimBaseUrl: (env.VITE_MAP_NOMINATIM_URL || 'https://nominatim.openstreetmap.org').replace(/\/+$/, ''),
+  osrmBaseUrl: (env.VITE_MAP_OSRM_URL || 'https://router.project-osrm.org').replace(/\/+$/, ''),
   osmRasterTileUrl:
     env.VITE_MAP_OSM_TILE_URL || 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
   styles: [
@@ -94,12 +96,18 @@ export function computeStraightLineDistanceKm(
   return 2 * R * Math.asin(Math.min(1, Math.sqrt(h)));
 }
 
-/** Safe external directions link without claiming embedded routing or live traffic ETA */
+/** Safe external OpenStreetMap directions link (zero Google Maps / Mapbox dependency) */
 export function buildExternalDirectionsUrl(lat: number, lng: number, label?: string): string {
-  const encodedLabel = label ? `&query_place_id=&destination_label=${encodeURIComponent(label)}` : '';
+  const encodedLabel = label ? `&destination_label=${encodeURIComponent(label)}` : '';
   return `https://www.openstreetmap.org/directions?to=${lat.toFixed(6)}%2C${lng.toFixed(6)}${encodedLabel}`;
 }
 
-export function buildGoogleMapsDirectionsUrl(lat: number, lng: number): string {
-  return `https://www.google.com/maps/dir/?api=1&destination=${lat.toFixed(6)},${lng.toFixed(6)}`;
+/** Build an external OpenStreetMap OSRM route link between two WGS-84 points */
+export function buildExternalRouteUrl(
+  origin: { lat: number; lng: number },
+  destination: { lat: number; lng: number },
+  mode: 'car' | 'bike' | 'foot' = 'car'
+): string {
+  const engine = mode === 'bike' ? 'fossgis_osrm_bike' : mode === 'foot' ? 'fossgis_osrm_foot' : 'fossgis_osrm_car';
+  return `https://www.openstreetmap.org/directions?engine=${engine}&route=${origin.lat.toFixed(6)}%2C${origin.lng.toFixed(6)}%3B${destination.lat.toFixed(6)}%2C${destination.lng.toFixed(6)}`;
 }

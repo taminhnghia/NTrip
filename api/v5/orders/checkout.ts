@@ -43,6 +43,9 @@ export default withApiHandler(['POST'], async ({ req, res, config, correlationId
   if (config.isProduction && !config.flags.enableRealDatabase) {
     throw new ApiError(503, 'SERVICE_NOT_CONFIGURED', 'Database required for production checkout.');
   }
+  if (config.isProduction && !config.security.voucherSigningSecret) {
+    throw new ApiError(503, 'SERVICE_NOT_CONFIGURED', 'Voucher signing secret required in production.');
+  }
 
   const bookingRef = generateBookingReference();
   const initialOrderStatus = parsed.data.paymentMethod === 'payos' ? 'PENDING_PAYMENT' : 'CONFIRMED';

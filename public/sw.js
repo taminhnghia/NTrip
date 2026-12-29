@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ntrip-static-v712';
+const CACHE_NAME = 'ntrip-static-v730';
 const STATIC_ASSETS = [
   '/manifest.webmanifest',
   '/icon.svg',

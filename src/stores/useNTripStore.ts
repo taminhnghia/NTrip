@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { safeStorage } from '@/utils/safeStorage';
+import { APP_CONFIG } from '@/config/appConfig';
 import type {
   AttributionRecord,
   AvailabilityResult,
@@ -80,16 +81,29 @@ export const DEFAULT_SEARCH: SearchState = {
   page: 1,
 };
 
-const INITIAL_USER: DemoUserProfile = {
-  id: 'demo-user-1',
-  name: 'Minh Anh (Demo)',
-  email: 'minhanh.demo@ntrip.example',
-  role: 'traveller',
-  travelInterests: ['nature', 'beach', 'healing'],
-  rewardsPoints: 1250,
-  joinedYear: 2026,
-  isSignedIn: true,
+const GUEST_USER: DemoUserProfile = {
+  id: '',
+  name: '',
+  email: '',
+  role: 'guest',
+  travelInterests: [],
+  rewardsPoints: 0,
+  joinedYear: new Date().getFullYear(),
+  isSignedIn: false,
 };
+
+const INITIAL_USER: DemoUserProfile = APP_CONFIG.allowDemoData
+  ? {
+      id: 'demo-user-1',
+      name: 'Minh Anh (Demo)',
+      email: 'minhanh.demo@ntrip.example',
+      role: 'traveller',
+      travelInterests: ['nature', 'beach', 'healing'],
+      rewardsPoints: 1250,
+      joinedYear: 2026,
+      isSignedIn: true,
+    }
+  : GUEST_USER;
 
 const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   {
@@ -417,6 +431,14 @@ interface NTripStoreState {
   addPartnerApplication: (app: PartnerApplication) => void;
   switchDemoRole: (role: UserRole) => void;
   toggleSignIn: (signedIn: boolean) => void;
+  setAuthenticatedUser: (profile: {
+    id: string;
+    name: string;
+    email: string;
+    role: UserRole;
+    rewardsPoints?: number;
+  }) => void;
+  clearAuthenticatedUser: () => void;
   showToast: (message: string | null) => void;
   resetAllDemoData: () => void;
 }
@@ -433,14 +455,14 @@ export const useNTripStore = create<NTripStoreState>()(
       inventoryMap: INITIAL_INVENTORY_MAP,
       holds: [],
       inventoryAdjustments: [],
-      wishlistIds: INITIAL_WISHLIST_IDS,
-      wishlistCollections: makeDefaultWishlistCollections(INITIAL_WISHLIST_IDS),
+      wishlistIds: APP_CONFIG.allowDemoData ? INITIAL_WISHLIST_IDS : [],
+      wishlistCollections: APP_CONFIG.allowDemoData ? makeDefaultWishlistCollections(INITIAL_WISHLIST_IDS) : [],
       savedCollectionIds: [],
       travelDNA: null,
       compareIds: [],
       recentlyViewedIds: [],
       bookings: [],
-      itineraries: [INITIAL_ITINERARY],
+      itineraries: APP_CONFIG.allowDemoData ? [INITIAL_ITINERARY] : [],
       naviMessages: [],
       likedReelIds: [],
       savedReelIds: [],
@@ -459,7 +481,7 @@ export const useNTripStore = create<NTripStoreState>()(
       reelAnalyticsEvents: [],
       lastActiveReelSlug: null,
       analyticsSessionId: `sess-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
-      notifications: INITIAL_NOTIFICATIONS,
+      notifications: APP_CONFIG.allowDemoData ? INITIAL_NOTIFICATIONS : [],
       partnerApplications: [],
       user: INITIAL_USER,
       checkoutDraft: null,
@@ -912,23 +934,27 @@ export const useNTripStore = create<NTripStoreState>()(
             attributionRecords: nextAttributions,
             reelAnalyticsEvents: nextAnalytics,
             checkoutDraft: null,
-            user: { ...s.user, rewardsPoints: s.user.rewardsPoints + 150 },
-            notifications: [
-              {
-                id: `notif-${nowMs}`,
-                title: {
-                  vi: `Đã xác nhận đặt phòng Demo #${authoritativeBooking.reference}`,
-                  en: `Demo booking confirmed #${authoritativeBooking.reference}`,
-                  zh: `演示预订已确认 #${authoritativeBooking.reference}`,
-                  ja: `デモ予約確定 #${authoritativeBooking.reference}`,
-                },
-                body: authoritativeBooking.propertyName,
-                createdAt: nowIso,
-                read: false,
-                link: `/bookings/${authoritativeBooking.id}`,
-              },
-              ...s.notifications,
-            ],
+            user: APP_CONFIG.allowDemoData
+              ? { ...s.user, rewardsPoints: s.user.rewardsPoints + 150 }
+              : s.user,
+            notifications: APP_CONFIG.allowDemoData
+              ? [
+                  {
+                    id: `notif-${nowMs}`,
+                    title: {
+                      vi: `Đã xác nhận đặt phòng Demo #${authoritativeBooking.reference}`,
+                      en: `Demo booking confirmed #${authoritativeBooking.reference}`,
+                      zh: `演示预订已确认 #${authoritativeBooking.reference}`,
+                      ja: `デモ予約確定 #${authoritativeBooking.reference}`,
+                    },
+                    body: authoritativeBooking.propertyName,
+                    createdAt: nowIso,
+                    read: false,
+                    link: `/bookings/${authoritativeBooking.id}`,
+                  },
+                  ...s.notifications,
+                ]
+              : s.notifications,
           };
         });
 
@@ -1258,11 +1284,36 @@ export const useNTripStore = create<NTripStoreState>()(
         set((s) => ({
           partnerApplications: [app, ...s.partnerApplications],
         })),
-      switchDemoRole: (role) => set((s) => ({ user: { ...s.user, role, isSignedIn: role !== 'guest' } })),
-      toggleSignIn: (isSignedIn) =>
+      switchDemoRole: (role) => {
+        if (!APP_CONFIG.allowDemoData) return;
+        set((s) => ({ user: { ...s.user, role, isSignedIn: role !== 'guest' } }));
+      },
+      toggleSignIn: (isSignedIn) => {
+        if (!APP_CONFIG.allowDemoData) return;
         set((s) => ({
           user: { ...s.user, isSignedIn, role: isSignedIn ? (s.user.role === 'guest' ? 'traveller' : s.user.role) : 'guest' },
-        })),
+        }));
+      },
+      setAuthenticatedUser: (profile) =>
+        set({
+          user: {
+            id: profile.id,
+            name: profile.name,
+            email: profile.email,
+            role: profile.role,
+            travelInterests: [],
+            rewardsPoints: typeof profile.rewardsPoints === 'number' ? profile.rewardsPoints : 0,
+            joinedYear: new Date().getFullYear(),
+            isSignedIn: true,
+          },
+        }),
+      clearAuthenticatedUser: () =>
+        set({
+          user: GUEST_USER,
+          bookings: [],
+          holds: [],
+          checkoutDraft: null,
+        }),
       showToast: (toastMessage) => {
         set({ toastMessage });
         if (toastMessage) {
@@ -1272,6 +1323,7 @@ export const useNTripStore = create<NTripStoreState>()(
         }
       },
       resetAllDemoData: () => {
+        if (!APP_CONFIG.allowDemoData) return;
         const freshDates = getDefaultStayDates();
         set({
           search: { ...DEFAULT_SEARCH, checkIn: freshDates.checkIn, checkOut: freshDates.checkOut },
@@ -1357,42 +1409,53 @@ export const useNTripStore = create<NTripStoreState>()(
             : [],
         };
       },
-      partialize: (state) => ({
-        locale: state.locale,
-        currency: state.currency,
-        search: state.search,
-        holds: state.holds,
-        inventoryAdjustments: state.inventoryAdjustments,
-        wishlistIds: state.wishlistIds,
-        wishlistCollections: state.wishlistCollections,
-        savedCollectionIds: state.savedCollectionIds,
-        travelDNA: state.travelDNA,
-        compareIds: state.compareIds,
-        recentlyViewedIds: state.recentlyViewedIds,
-        bookings: state.bookings,
-        itineraries: state.itineraries,
-        naviMessages: state.naviMessages,
-        likedReelIds: state.likedReelIds,
-        savedReelIds: state.savedReelIds,
-        followedCreatorIds: state.followedCreatorIds,
-        reelComments: state.reelComments,
-        hiddenReelIds: state.hiddenReelIds,
-        notInterestedReelIds: state.notInterestedReelIds,
-        hiddenCreatorIds: state.hiddenCreatorIds,
-        watchedReelHistory: state.watchedReelHistory,
-        reelPersonalizationEnabled: state.reelPersonalizationEnabled,
-        reelReports: state.reelReports,
-        customReels: state.customReels,
-        moderationOverrides: state.moderationOverrides,
-        moderationEvents: state.moderationEvents,
-        attributionRecords: state.attributionRecords,
-        reelAnalyticsEvents: state.reelAnalyticsEvents,
-        lastActiveReelSlug: state.lastActiveReelSlug,
-        notifications: state.notifications,
-        partnerApplications: state.partnerApplications,
-        user: state.user,
-        checkoutDraft: state.checkoutDraft,
-      }),
+      partialize: (state) =>
+        APP_CONFIG.allowDemoData
+          ? {
+              locale: state.locale,
+              currency: state.currency,
+              search: state.search,
+              holds: state.holds,
+              inventoryAdjustments: state.inventoryAdjustments,
+              wishlistIds: state.wishlistIds,
+              wishlistCollections: state.wishlistCollections,
+              savedCollectionIds: state.savedCollectionIds,
+              travelDNA: state.travelDNA,
+              compareIds: state.compareIds,
+              recentlyViewedIds: state.recentlyViewedIds,
+              bookings: state.bookings,
+              itineraries: state.itineraries,
+              naviMessages: state.naviMessages,
+              likedReelIds: state.likedReelIds,
+              savedReelIds: state.savedReelIds,
+              followedCreatorIds: state.followedCreatorIds,
+              reelComments: state.reelComments,
+              hiddenReelIds: state.hiddenReelIds,
+              notInterestedReelIds: state.notInterestedReelIds,
+              hiddenCreatorIds: state.hiddenCreatorIds,
+              watchedReelHistory: state.watchedReelHistory,
+              reelPersonalizationEnabled: state.reelPersonalizationEnabled,
+              reelReports: state.reelReports,
+              customReels: state.customReels,
+              moderationOverrides: state.moderationOverrides,
+              moderationEvents: state.moderationEvents,
+              attributionRecords: state.attributionRecords,
+              reelAnalyticsEvents: state.reelAnalyticsEvents,
+              lastActiveReelSlug: state.lastActiveReelSlug,
+              notifications: state.notifications,
+              partnerApplications: state.partnerApplications,
+              user: state.user,
+              checkoutDraft: state.checkoutDraft,
+            }
+          : {
+              // Production/live mode: NEVER persist user role or synthetic demo state in localStorage
+              locale: state.locale,
+              currency: state.currency,
+              search: state.search,
+              compareIds: state.compareIds,
+              recentlyViewedIds: state.recentlyViewedIds,
+              reelPersonalizationEnabled: state.reelPersonalizationEnabled,
+            },
     }
   )
 );

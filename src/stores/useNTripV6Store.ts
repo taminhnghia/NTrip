@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import { APP_CONFIG } from '@/config/appConfig';
 
 export type SupportTicketCategory =
   | 'booking'
@@ -77,7 +78,7 @@ export interface PersonalTravelPreferences {
 }
 
 interface NTripV6State {
-  isDemo: true;
+  isDemo: boolean;
   tickets: SupportTicketRecord[];
   surveys: SatisfactionSurveyRecord[];
   companions: TravelCompanionRecord[];
@@ -133,13 +134,13 @@ const DEFAULT_GIFT_CARDS: GiftCardRecord[] = [
 ];
 
 const INITIAL_DATA = {
-  isDemo: true as const,
+  isDemo: APP_CONFIG.allowDemoData,
   tickets: [] as SupportTicketRecord[],
   surveys: [] as SatisfactionSurveyRecord[],
   companions: [] as TravelCompanionRecord[],
-  savedDestinations: ['da-lat', 'da-nang'] as string[],
+  savedDestinations: APP_CONFIG.allowDemoData ? (['da-lat', 'da-nang'] as string[]) : ([] as string[]),
   favoriteServices: [] as string[],
-  giftCards: DEFAULT_GIFT_CARDS,
+  giftCards: APP_CONFIG.allowDemoData ? DEFAULT_GIFT_CARDS : ([] as GiftCardRecord[]),
   settlementRequests: [] as AffiliateSettlementRequest[],
   marketingPrefs: {
     emailBooking: true,
@@ -274,7 +275,10 @@ export const useNTripV6Store = create<NTripV6State>()(
       recordDeletionRequest: () => set({ deletionRequestedAtIso: new Date().toISOString() }),
       clearDeletionRequest: () => set({ deletionRequestedAtIso: null }),
 
-      resetV6: () => set(INITIAL_DATA),
+      resetV6: () => {
+        if (!APP_CONFIG.allowDemoData) return;
+        set(INITIAL_DATA);
+      },
     }),
     {
       name: 'ntrip-v6-commercial-demo',

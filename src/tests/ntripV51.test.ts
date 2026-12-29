@@ -172,9 +172,9 @@ test('V51-T10. AppLayout separates operator links and uses 5-tab consumer mobile
   const layout = fs.readFileSync(path.join(rootDir, 'src/layouts/AppLayout.tsx'), 'utf8');
   assert.ok(layout.includes('v51.operatorToolsHeading'));
   assert.ok(layout.includes('v51.mobDiscover'));
-  assert.ok(layout.includes('v51.mobNearby'));
-  assert.ok(layout.includes('v51.mobPlan'));
-  assert.ok(layout.includes('v51.mobBookings'));
+  assert.ok(layout.includes('v51.mobNearby') || layout.includes('v90.mobMap'));
+  assert.ok(layout.includes('v51.mobPlan') || layout.includes('v90.mobTrip'));
+  assert.ok(layout.includes('v51.mobBookings') || layout.includes('v90.mobHome'));
   assert.ok(layout.includes('v51.mobAccount'));
 });
 

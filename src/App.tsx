@@ -3,7 +3,8 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from '
 import { AppLayout } from '@/layouts/AppLayout';
 import { ErrorBoundary, RouteErrorBoundary } from '@/components/common/ErrorBoundary';
 import { PageSkeleton } from '@/components/common/PageSkeleton';
-import { isValidLocale } from '@/hooks/useI18n';
+import { useI18n, isValidLocale } from '@/hooks/useI18n';
+import { APP_CONFIG } from '@/config/appConfig';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { HomePage } from '@/pages/HomePage';
 
@@ -146,7 +147,22 @@ const PoliciesPage = lazy(() => import('@/pages/PoliciesPage').then((m) => ({ de
 // V6.4 canonical identity detail route
 const CatalogItemDetailPage = lazy(() => import('@/pages/CatalogItemDetailPage').then((m) => ({ default: m.CatalogItemDetailPage })));
 
+// V7.3.1 Real Auth & Account Experience routes
+const LoginPage = lazy(() => import('@/pages/AuthPages').then((m) => ({ default: m.LoginPage })));
+const RegisterPage = lazy(() => import('@/pages/AuthPages').then((m) => ({ default: m.RegisterPage })));
+const ForgotPasswordPage = lazy(() => import('@/pages/AuthPages').then((m) => ({ default: m.ForgotPasswordPage })));
+const ResetPasswordPage = lazy(() => import('@/pages/AuthPages').then((m) => ({ default: m.ResetPasswordPage })));
+const AuthCallbackPage = lazy(() => import('@/pages/AuthPages').then((m) => ({ default: m.AuthCallbackPage })));
+const AccountSettingsPage = lazy(() => import('@/pages/AuthPages').then((m) => ({ default: m.AccountSettingsPage })));
+const AccountSecurityPage = lazy(() => import('@/pages/AuthPages').then((m) => ({ default: m.AccountSecurityPage })));
+const AdminRouteGuard = lazy(() => import('@/pages/AuthPages').then((m) => ({ default: m.AdminRouteGuard })));
+
+// V7.3.2 Zero-Cost Open Map & Service Health routes
+const OpenMapExplorerPage = lazy(() => import('@/pages/OpenMapExplorerPage').then((m) => ({ default: m.OpenMapExplorerPage })));
+const ServiceHealthPage = lazy(() => import('@/pages/ServiceHealthPage').then((m) => ({ default: m.ServiceHealthPage })));
+
 function LocaleShell() {
+  const { t } = useI18n();
   const { locale } = useParams<{ locale: string }>();
   const location = useLocation();
   const setLocale = useNTripStore((s) => s.setLocale);
@@ -179,7 +195,9 @@ function LocaleShell() {
           <Route path="personal-day" element={<PersonalDayPage />} />
           <Route path="v5" element={<SuperPlatformV5Page />} />
           <Route path="center" element={<ExperienceCenterPage />} />
-          <Route path="admin" element={<AdminPortalPage />} />
+          <Route path="admin" element={<AdminRouteGuard><AdminPortalPage /></AdminRouteGuard>} />
+          <Route path="admin/service-health" element={<AdminRouteGuard><ServiceHealthPage /></AdminRouteGuard>} />
+          <Route path="map" element={<OpenMapExplorerPage />} />
           <Route path="stays" element={<StaysPage />} />
           <Route path="stays/search" element={<FlexibleStaysPage theme="search" />} />
           <Route path="stays/near-me" element={<NearMePage />} />
@@ -205,7 +223,6 @@ function LocaleShell() {
           <Route path="reels/saved" element={<ReelsPage mode="saved" />} />
           <Route path="reels/:slug" element={<ReelsPage mode="detail" />} />
           <Route path="creators/:slug" element={<CreatorProfilePage />} />
-          <Route path="map" element={<StaysPage forceMap />} />
           <Route path="ai" element={<NaviAIPage />} />
           <Route path="planner" element={<PlannerPage />} />
           <Route path="trips" element={<TripsPage />} />
@@ -261,6 +278,7 @@ function LocaleShell() {
           <Route path="trip-wallet" element={<TripWalletV2Page />} />
           <Route path="partners/:slug/services/:serviceSlug" element={<PartnerServiceDetailV2Page />} />
           <Route path="partners/:slug" element={<PartnerDetailPage />} />
+          <Route path="store/:slug" element={<PartnerDetailPage />} />
           <Route path="cart" element={<SmartCartPage />} />
           <Route path="service-checkout" element={<ServiceCheckoutPage />} />
           <Route path="service-bookings" element={<ServiceBookingsPage />} />
@@ -285,7 +303,7 @@ function LocaleShell() {
           <Route path="checkout" element={<CheckoutPage />} />
           <Route path="bookings" element={<TripsPage />} />
           <Route path="bookings/:id" element={<BookingDetailPage />} />
-          <Route path="messages" element={<InfoPage title="Tin nhắn trải nghiệm" body="Tính năng nhắn tin trực tiếp với chủ nhà và đối tác đang hoạt động ở chế độ mô phỏng trong phiên bản trải nghiệm." />} />
+          <Route path="messages" element={<InfoPage title={t('v73.messagesTitle')} body={APP_CONFIG.allowDemoData ? t('v73.messagesBodyDemo') : t('v73.messagesBodyLive')} />} />
           <Route path="rewards" element={<RewardsV2Page tab="overview" />} />
           <Route path="rewards/history" element={<RewardsV2Page tab="history" />} />
           <Route path="rewards/tiers" element={<RewardsV2Page tab="tiers" />} />
@@ -307,11 +325,19 @@ function LocaleShell() {
           <Route path="partner" element={<PartnerPage />} />
           <Route path="directory" element={<ServicesDirectoryPage />} />
           <Route path="diagnostics" element={<DiagnosticsPage />} />
+          <Route path="login" element={<LoginPage />} />
+          <Route path="register" element={<RegisterPage />} />
+          <Route path="forgot-password" element={<ForgotPasswordPage />} />
+          <Route path="reset-password" element={<ResetPasswordPage />} />
+          <Route path="auth/callback" element={<AuthCallbackPage />} />
+          <Route path="account" element={<ProfilePage />} />
+          <Route path="account/settings" element={<AccountSettingsPage />} />
+          <Route path="account/security" element={<AccountSecurityPage />} />
           <Route path="profile" element={<ProfilePage />} />
           <Route path="notifications" element={<NotificationsV2Page />} />
           <Route path="support" element={<SupportCenterPage />} />
-          <Route path="about" element={<InfoPage title="Về NTrip" body="NTrip là nền tảng du lịch thông minh giúp bạn khám phá điểm đến, xem trải nghiệm thực tế, lên lịch trình và đặt dịch vụ thuận tiện. Xem là thích. Thích là đi." showAppMeta />} />
-          <Route path="contact" element={<InfoPage title="Liên hệ NTrip" body="Đây là phiên bản trải nghiệm công khai. Kênh hỗ trợ khách hàng và đối tác chính thức sẽ được công bố khi triển khai thương mại." />} />
+          <Route path="about" element={<InfoPage title={t('v73.aboutTitle')} body={t('v73.aboutBody')} showAppMeta />} />
+          <Route path="contact" element={<InfoPage title={t('v73.contactTitle')} body={t('v73.contactBody')} />} />
           <Route path="privacy" element={<PoliciesPage />} />
           <Route path="terms" element={<PoliciesPage />} />
           <Route path="policies" element={<PoliciesPage />} />

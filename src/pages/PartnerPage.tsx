@@ -9,6 +9,7 @@ import { useCurrency } from '@/hooks/useCurrency';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { useNTripV35Store } from '@/stores/useNTripV35Store';
 import { getCanonicalCatalogSummary } from '@/services/canonicalCatalogService';
+import { PropertyLocationPicker } from '@/components/maps/PropertyLocationPicker';
 
 const PARTNER_CATEGORIES: PartnerCategoryV35[] = [
   'accommodation',
@@ -74,6 +75,10 @@ export function PartnerPage() {
   const [expectedOpeningDate, setExpectedOpeningDate] = useState('2027-01-15');
   const [existingSoftware, setExistingSoftware] = useState('');
   const [notes, setNotes] = useState('');
+  const [pickedCoords, setPickedCoords] = useState<{ lat: number; lng: number; address?: string }>({
+    lat: DESTINATIONS[3]?.coordinates?.lat ?? 11.9404,
+    lng: DESTINATIONS[3]?.coordinates?.lng ?? 108.4583,
+  });
   const [submitted, setSubmitted] = useState(false);
 
   const incomingSubOrders = useMemo(
@@ -113,7 +118,7 @@ export function PartnerPage() {
       roomCount,
       expectedOpeningDate,
       existingSoftware,
-      notes,
+      notes: `${notes ? `${notes} | ` : ''}GPS: ${pickedCoords.lat.toFixed(6)},${pickedCoords.lng.toFixed(6)}${pickedCoords.address ? ` (${pickedCoords.address})` : ''}`,
       submittedAt: new Date().toISOString(),
       status: 'demo_received',
     });
@@ -281,6 +286,12 @@ export function PartnerPage() {
                   <label className="block text-xs font-semibold text-[#64748B] mb-1">{t('partner.notes')}</label>
                   <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} className="w-full rounded-xl border border-[#E2E8F0] bg-[#F6F8FC] px-3 py-2.5 text-sm" />
                 </div>
+                <PropertyLocationPicker
+                  initialLat={pickedCoords.lat}
+                  initialLng={pickedCoords.lng}
+                  label={t('v732.partnerLocationTitle')}
+                  onChange={setPickedCoords}
+                />
                 <button data-testid="partner-submit-btn" type="submit" className="w-full h-12 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white text-sm font-semibold">
                   {t('v35.partnerRegisterBtn')}
                 </button>

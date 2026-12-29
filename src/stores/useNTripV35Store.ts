@@ -14,6 +14,7 @@
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 import { safeStorage } from '@/utils/safeStorage';
+import { APP_CONFIG } from '@/config/appConfig';
 import { DEMO_VENUES } from '@/data/diningWellnessData';
 import { PROPERTIES } from '@/data/propertiesSeed';
 import {
@@ -1722,6 +1723,9 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
       },
 
       signInDemoCustomer: (name = 'Minh Nguyen (Demo)', email = 'demo@ntrip.local') => {
+        if (!APP_CONFIG.allowDemoData) {
+          throw new Error('DEMO_AUTH_DISABLED_IN_PRODUCTION');
+        }
         const profile: DemoCustomerProfileV50 = {
           customerId: 'cust-demo-v5',
           displayName: name,
@@ -2012,7 +2016,8 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
           }),
         })),
 
-      resetV35: () =>
+      resetV35: () => {
+        if (!APP_CONFIG.allowDemoData) return;
         set({
           schemaVersion: V50_SCHEMA_VERSION,
           resourceInventory: buildInitialResources(),
@@ -2049,7 +2054,8 @@ export const useNTripV35Store = create<NTripV35StoreState>()(
           giftPasses: [],
           demoCustomer: null,
           quoteIntentMap: {},
-        }),
+        });
+      },
     }),
     {
       name: V35_PERSIST_KEY,

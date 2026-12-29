@@ -16,7 +16,7 @@ const SendNotificationSchema = z.object({
 export default withApiHandler(['POST'], async ({ req, res, config, correlationId }) => {
   // Require authenticated privileged role when real email sending is enabled to prevent open relay abuse.
   let principal: AuthenticatedPrincipal | null = null;
-  if (config.flags.enableRealEmail || config.flags.enableRealAuth) {
+  if (config.flags.enableRealEmail || config.flags.enableRealAuth || config.isProduction) {
     const token = extractBearerToken(req.headers.authorization);
     principal = token ? await verifySupabaseBearerToken(token, config) : null;
     assertAuthorized(principal, ['partner_owner', 'support', 'finance', 'admin', 'super_admin']);

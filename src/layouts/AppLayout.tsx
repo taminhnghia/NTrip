@@ -1,16 +1,22 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import {
   Bell,
   Briefcase,
   CalendarCheck,
+  ChevronDown,
   Compass,
   Download,
   Globe,
   Heart,
+  Home,
+  LogOut,
   MapPin,
+  MessageCircle,
   RotateCcw,
   Search,
+  Settings,
+  ShieldCheck,
   ShoppingBag,
   Sparkles,
   User,
@@ -19,6 +25,7 @@ import {
 } from 'lucide-react';
 import type { CurrencyCode, Locale } from '@/types';
 import { APP_CONFIG, LOCALE_META } from '@/config/appConfig';
+import { signOutSession } from '@/services/supabaseAuthClient';
 import { useI18n } from '@/hooks/useI18n';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { useMarketplaceStore } from '@/stores/useMarketplaceStore';
@@ -33,6 +40,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const { locale, currency, t, lp, switchLocale } = useI18n();
   useRouteSeo(locale);
   const location = useLocation();
+  const navigate = useNavigate();
+  const user = useNTripStore((s) => s.user);
+  const clearAuthenticatedUser = useNTripStore((s) => s.clearAuthenticatedUser);
   const setCurrency = useNTripStore((s) => s.setCurrency);
   const notifications = useNTripStore((s) => s.notifications);
   const wishlistIds = useNTripStore((s) => s.wishlistIds);
@@ -53,9 +63,18 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const [scrolled, setScrolled] = useState(false);
   const [showIOSGuide, setShowIOSGuide] = useState(false);
   const [showResetModal, setShowResetModal] = useState(false);
+  const [showAccountMenu, setShowAccountMenu] = useState(false);
   const [resetScope, setResetScope] = useState<'search' | 'bookings' | 'all'>('bookings');
   const clearSearchHistory = useNTripV2Store((s) => s.clearSearchHistory);
   const resetSearchFilters = useNTripStore((s) => s.resetSearchFilters);
+
+  const handleHeaderSignOut = async () => {
+    setShowAccountMenu(false);
+    await signOutSession();
+    clearAuthenticatedUser();
+    showToast(t('v73.msgSignedOut'));
+    navigate(lp('/'), { replace: true });
+  };
 
   const handleConfirmedReset = () => {
     if (resetScope === 'search') {
@@ -216,10 +235,21 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
             <Link
               to={lp('/partner')}
-              className="hidden xl:inline-flex items-center text-xs font-semibold text-[#10233F] hover:text-[#0066FF] whitespace-nowrap shrink-0 px-2"
+              className="hidden md:inline-flex items-center text-xs font-semibold text-[#10233F] hover:text-[#0066FF] whitespace-nowrap shrink-0 px-2"
             >
               {t('nav.partner')}
             </Link>
+
+            {user.isSignedIn && (
+              <Link
+                to={lp('/messages')}
+                className="hidden sm:flex relative h-9 w-9 rounded-xl hover:bg-[#F6F8FC] items-center justify-center text-[#172B4D] shrink-0"
+                aria-label={t('v90.messagesNavLabel')}
+                title={t('v90.messagesNavLabel')}
+              >
+                <MessageCircle className="h-4 w-4" />
+              </Link>
+            )}
 
             <Link
               to={lp('/notifications')}
@@ -258,13 +288,71 @@ export function AppLayout({ children }: { children: ReactNode }) {
               )}
             </Link>
 
-            <Link
-              to={lp('/profile')}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#10233F] hover:bg-[#172B4D] text-white px-3 h-9 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
-            >
-              <User className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">{t('nav.profile')}</span>
-            </Link>
+            {!user.isSignedIn ? (
+              <div className="flex items-center gap-1.5 shrink-0">
+                <Link
+                  to={lp('/login')}
+                  className="inline-flex items-center rounded-xl border border-[#CBD5E1] hover:bg-[#F8FAFC] text-[#10233F] px-2.5 sm:px-3 h-9 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
+                >
+                  {t('v73.signIn')}
+                </Link>
+                <Link
+                  to={lp('/register')}
+                  className="inline-flex items-center rounded-xl bg-[#0066FF] hover:bg-[#0052CC] text-white px-2.5 sm:px-3.5 h-9 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
+                >
+                  {t('v73.signUp')}
+                </Link>
+              </div>
+            ) : (
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setShowAccountMenu((v) => !v)}
+                  aria-expanded={showAccountMenu}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#10233F] hover:bg-[#172B4D] text-white px-2.5 sm:px-3 h-9 text-xs font-semibold whitespace-nowrap shrink-0 transition-colors"
+                >
+                  <span className="inline-flex h-5 w-5 rounded-md bg-white/20 items-center justify-center text-[11px] font-bold">
+                    {(user.name || user.email || 'U').slice(0, 1).toUpperCase()}
+                  </span>
+                  <span className="hidden sm:inline max-w-[110px] truncate">
+                    {user.name || user.email.split('@')[0] || t('nav.profile')}
+                  </span>
+                  <ChevronDown className="h-3.5 w-3.5 opacity-80" />
+                </button>
+                {showAccountMenu && (
+                  <div
+                    role="menu"
+                    className="absolute right-0 mt-2 w-56 rounded-2xl bg-white border border-[#E2E8F0] shadow-xl py-2 z-50 text-xs"
+                  >
+                    <div className="px-4 py-2 border-b border-[#F1F5F9]">
+                      <div className="font-bold text-[#10233F] truncate">{user.name || user.email}</div>
+                      <div className="text-[11px] text-[#64748B] truncate">{user.email}</div>
+                    </div>
+                    <Link to={lp('/account')} onClick={() => setShowAccountMenu(false)} className="flex items-center gap-2 px-4 py-2 hover:bg-[#F6F8FC] text-[#172B4D]">
+                      <User className="h-3.5 w-3.5" /> {t('v73.accountCenter')}
+                    </Link>
+                    <Link to={lp('/trips')} onClick={() => setShowAccountMenu(false)} className="flex items-center gap-2 px-4 py-2 hover:bg-[#F6F8FC] text-[#172B4D]">
+                      <Briefcase className="h-3.5 w-3.5" /> {t('v73.myTrips')}
+                    </Link>
+                    <Link to={lp('/account/settings')} onClick={() => setShowAccountMenu(false)} className="flex items-center gap-2 px-4 py-2 hover:bg-[#F6F8FC] text-[#172B4D]">
+                      <Settings className="h-3.5 w-3.5" /> {t('v73.accountSettings')}
+                    </Link>
+                    <Link to={lp('/account/security')} onClick={() => setShowAccountMenu(false)} className="flex items-center gap-2 px-4 py-2 hover:bg-[#F6F8FC] text-[#172B4D]">
+                      <ShieldCheck className="h-3.5 w-3.5" /> {t('v73.accountSecurity')}
+                    </Link>
+                    <div className="border-t border-[#F1F5F9] mt-1 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => void handleHeaderSignOut()}
+                        className="w-full flex items-center gap-2 px-4 py-2 text-left text-rose-600 hover:bg-rose-50 font-semibold"
+                      >
+                        <LogOut className="h-3.5 w-3.5" /> {t('v73.signOut')}
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
       </header>
@@ -311,13 +399,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
           role="status"
           className="fixed bottom-24 md:bottom-6 left-4 right-4 md:left-auto md:right-20 z-50 flex items-center justify-between gap-3 rounded-2xl bg-[#10233F] text-white px-4 py-3 text-xs shadow-xl"
         >
-          <span>Đã có phiên bản mới của NTrip. Tải lại để cập nhật.</span>
+          <span>{t('v73.pwaUpdateBanner')}</span>
           <button
             type="button"
             onClick={applyUpdate}
             className="shrink-0 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] px-3 py-1.5 font-semibold text-white"
           >
-            Cập nhật
+            {t('v73.pwaUpdateAction')}
           </button>
         </div>
       )}
@@ -350,7 +438,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <div className="col-span-2 md:col-span-1 space-y-3">
                 <NTripLogo variant="horizontal" theme="dark" />
                 <p className="text-sm text-white/70 max-w-xs">{LOCALE_META[locale].tagline}</p>
-                <p className="text-xs text-white/50">{t('brand.demoNotice')}</p>
+                {APP_CONFIG.allowDemoData && <p className="text-xs text-white/50">{t('brand.demoNotice')}</p>}
                 {!isInstalled && (isInstallable || isIOS) && (
                   <button
                     type="button"
@@ -428,16 +516,18 @@ export function AppLayout({ children }: { children: ReactNode }) {
                   <li><Link to={lp('/admin')} className="hover:text-white">{t('v35.adminNavLabel')}</Link></li>
                   <li><Link to={lp('/diagnostics')} className="hover:text-white">{t('v21.diagnosticsLabel')}</Link></li>
                   <li><Link to={lp('/v5')} className="hover:text-white">{t('v51.capabilityShowcaseLabel')}</Link></li>
-                  <li>
-                    <button
-                      type="button"
-                      onClick={() => setShowResetModal(true)}
-                      className="inline-flex items-center gap-1.5 text-white/70 hover:text-white"
-                    >
-                      <RotateCcw className="h-3.5 w-3.5" />
-                      {t('nav.resetDemo')}
-                    </button>
-                  </li>
+                  {APP_CONFIG.allowDemoData && (
+                    <li>
+                      <button
+                        type="button"
+                        onClick={() => setShowResetModal(true)}
+                        className="inline-flex items-center gap-1.5 text-white/70 hover:text-white"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        {t('nav.resetDemo')}
+                      </button>
+                    </li>
+                  )}
                 </ul>
               </div>
             </div>
@@ -445,7 +535,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <div className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-xs text-white/60">
               <span>{t('common.allRights')}</span>
               <span className="tabular-nums font-medium text-white/80">
-                NTrip v{APP_CONFIG.version} · {t('v21.experienceBadge')} · {t('v21.demoFooterNote')}
+                NTrip v{APP_CONFIG.version}{APP_CONFIG.allowDemoData ? ` · ${t('v21.experienceBadge')} · ${t('v21.demoFooterNote')}` : ''}
               </span>
             </div>
           </div>
@@ -458,11 +548,11 @@ export function AppLayout({ children }: { children: ReactNode }) {
         aria-label="Mobile navigation"
       >
         {[
+          { to: '/', label: t('v90.mobHome'), icon: Home },
           { to: '/discover', label: t('v51.mobDiscover'), icon: Compass },
-          { to: '/near-me', label: t('v51.mobNearby'), icon: MapPin },
-          { to: '/planner', label: t('v51.mobPlan'), icon: CalendarCheck },
-          { to: '/center', label: t('v51.mobBookings'), icon: Briefcase },
-          { to: '/profile', label: t('v51.mobAccount'), icon: User },
+          { to: '/map', label: t('v90.mobMap'), icon: MapPin },
+          { to: '/planner', label: t('v90.mobTrip'), icon: CalendarCheck },
+          { to: '/account', label: t('v51.mobAccount'), icon: User },
         ].map(({ to, label, icon: Icon }) => (
           <NavLink
             key={to}
@@ -499,7 +589,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </div>
       )}
       {/* Controlled Granular Demo Reset Confirmation Modal */}
-      {showResetModal && (
+      {APP_CONFIG.allowDemoData && showResetModal && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
           role="dialog"

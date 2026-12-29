@@ -40,7 +40,7 @@ function assertAllowedRedirectUrl(rawUrl: string, allowedOrigins: readonly strin
 
 export default withApiHandler(['POST'], async ({ req, res, config, correlationId, ip }) => {
   let principal: AuthenticatedPrincipal | null = null;
-  if (config.flags.enableRealAuth || config.payos.enabled) {
+  if (config.flags.enableRealAuth || config.payos.enabled || config.isProduction) {
     const token = extractBearerToken(req.headers.authorization);
     principal = token ? await verifySupabaseBearerToken(token, config) : null;
     assertAuthorized(principal, ['customer', 'partner_owner', 'finance', 'admin', 'super_admin']);

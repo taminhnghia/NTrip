@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Link, Navigate, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { addDays, format } from 'date-fns';
-import { ArrowLeft, Check, Coffee, ExternalLink, Map as MapIcon, List as ListIcon, Sparkles, Utensils } from 'lucide-react';
+import { ArrowLeft, Check, Coffee, ExternalLink, Map as MapIcon, List as ListIcon, Share2, ShieldCheck, Sparkles, Utensils } from 'lucide-react';
+import { APP_CONFIG } from '@/config/appConfig';
 import { DEMO_VENUES, DEMO_LOCAL_PRODUCTS, getVenueBySlug, getLocalProductBySlug } from '@/data/diningWellnessData';
 import { DEMO_PACKAGES, getPackageBySlug } from '@/data/packagesData';
 import { getPartnerById, getPartnerBySlug } from '@/data/partnersData';
@@ -1006,50 +1007,160 @@ export function PartnerDetailPage() {
     DEMO_PACKAGES.find((x) => x.supplierId === partner.id)?.destinationSlug ??
     'da-lat';
 
+  const showToast = useNTripStore((s) => s.showToast);
+  const destRecord = DESTINATIONS.find((d) => d.slug === primaryDestSlug);
+  const storeCoords = destRecord?.coordinates ?? { lat: 11.9404, lng: 108.4583 };
+
+  const handleShareStorefront = () => {
+    const url = typeof window !== 'undefined' ? `${window.location.origin}${lp(`/store/${partner.slug}`)}` : `/store/${partner.slug}`;
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(url).catch(() => {});
+    }
+    showToast(t('v90.storeLinkCopied'));
+  };
+
   return (
     <div className="max-w-[1280px] mx-auto px-4 sm:px-6 py-8 space-y-8">
-      <div className="rounded-2xl border border-[#E2E8F0] bg-white p-6 space-y-3">
-        <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
-          <span className="text-[#B45309]">{t('mkt.demoSupplierNotice')}</span>
-          <span className="text-[#CBD5E1]" aria-hidden="true">·</span>
-          <span className="text-[#0F766E]">{t('localServicesUi.affiliatedPartner')}</span>
-          <span className="text-[#CBD5E1]" aria-hidden="true">·</span>
-          <span className="text-[#0066FF]">{t('localServicesUi.openForAllGuests')}</span>
-        </div>
-        <h1 className="text-2xl sm:text-3xl font-bold text-[#172B4D]">{partner.name}</h1>
-        <p className="text-sm text-[#64748B] max-w-2xl">{partner.description[locale]}</p>
-        <div className="text-xs text-[#64748B] pt-2 border-t border-[#E2E8F0]">
-          {partner.rating.toFixed(1)} ({partner.reviewCount}) · {partner.responseTimeLabel[locale]} · {partner.policies[locale]}
-        </div>
-        <p className="text-[11px] text-[#64748B]">
-          {t('localServicesUi.partnerDemoDisclaimer')}
-        </p>
-        {moduleGroups.length > 0 && (
-          <div className="flex flex-wrap gap-2 pt-3">
+      <div className="rounded-3xl border border-[#E2E8F0] bg-white overflow-hidden">
+        <div className="h-32 sm:h-40 bg-gradient-to-r from-[#10233F] via-[#0F4C81] to-[#0066FF] px-6 py-5 flex items-end justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="h-14 w-14 rounded-2xl bg-white text-[#10233F] font-bold text-xl flex items-center justify-center shadow-lg shrink-0">
+              {partner.name.slice(0, 1).toUpperCase()}
+            </div>
+            <div className="min-w-0 text-white">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-semibold text-white/90">
+                <ShieldCheck className="h-3.5 w-3.5 text-[#5EEAD4]" />
+                {APP_CONFIG.allowDemoData ? t('mkt.demoSupplierNotice') : t('v90.verifiedPartner')}
+              </div>
+              <h1 className="text-xl sm:text-3xl font-bold truncate">{partner.name}</h1>
+            </div>
+          </div>
+          <div className="hidden sm:flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => setActiveTab('all')}
-              className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
-                activeTab === 'all' ? 'border-[#0066FF] bg-[#EFF6FF] text-[#0066FF]' : 'border-[#E2E8F0] bg-white text-[#64748B]'
-              }`}
+              onClick={handleShareStorefront}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white/15 hover:bg-white/25 backdrop-blur-sm border border-white/20 px-3.5 py-2 text-xs font-semibold text-white"
             >
-              All ({allItems.length})
+              <Share2 className="h-3.5 w-3.5" />
+              {t('v90.shareStorefront')}
             </button>
-            {moduleGroups.map(([modKey, grp]) => (
+            <Link
+              to={lp('/map')}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white text-[#10233F] hover:bg-[#F8FAFC] px-3.5 py-2 text-xs font-semibold"
+            >
+              <MapIcon className="h-3.5 w-3.5 text-[#0066FF]" />
+              {t('v90.viewOnMap')}
+            </Link>
+          </div>
+        </div>
+
+        <div className="p-6 space-y-4">
+          <div className="flex flex-wrap items-center gap-2 text-[11px] font-semibold">
+            <span className="text-[#0F766E]">{t('localServicesUi.affiliatedPartner')}</span>
+            <span className="text-[#CBD5E1]" aria-hidden="true">·</span>
+            <span className="text-[#0066FF]">{t('localServicesUi.openForAllGuests')}</span>
+            <span className="text-[#CBD5E1]" aria-hidden="true">·</span>
+            <span className="text-[#64748B]">{partner.responseTimeLabel[locale]}</span>
+          </div>
+          <p className="text-sm text-[#475569] max-w-3xl leading-relaxed">{partner.description[locale]}</p>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs pt-3 border-t border-[#E2E8F0]">
+            <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
+              <div className="text-[11px] text-[#64748B]">{t('v90.storeRatingLabel')}</div>
+              <div className="font-bold text-[#10233F] mt-0.5 tabular-nums">
+                {partner.rating.toFixed(1)} ({partner.reviewCount})
+              </div>
+            </div>
+            <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3">
+              <div className="text-[11px] text-[#64748B]">{t('v90.storePolicyLabel')}</div>
+              <div className="font-medium text-[#10233F] mt-0.5">{partner.policies[locale]}</div>
+            </div>
+            <div className="rounded-xl bg-[#F8FAFC] border border-[#E2E8F0] p-3 flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[11px] text-[#64748B]">{t('v90.storeBranchLabel')}</div>
+                <div className="font-semibold text-[#10233F] truncate mt-0.5">
+                  {destRecord ? destRecord.name[locale] : primaryDestSlug}
+                </div>
+              </div>
+              <a
+                href={buildExternalDirectionsUrl(storeCoords.lat, storeCoords.lng, partner.name)}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 rounded-lg border border-[#CBD5E1] px-2.5 py-1.5 text-[11px] font-semibold text-[#0F766E] hover:bg-white shrink-0"
+              >
+                {t('v732.directionsBtn')} <ExternalLink className="h-3 w-3" />
+              </a>
+            </div>
+          </div>
+
+          <div className="flex sm:hidden items-center gap-2">
+            <button
+              type="button"
+              onClick={handleShareStorefront}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-[#CBD5E1] px-3 py-2 text-xs font-semibold text-[#10233F]"
+            >
+              <Share2 className="h-3.5 w-3.5" />
+              {t('v90.shareStorefront')}
+            </button>
+            <Link
+              to={lp('/map')}
+              className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#0066FF] px-3 py-2 text-xs font-semibold text-white"
+            >
+              <MapIcon className="h-3.5 w-3.5" />
+              {t('v90.viewOnMap')}
+            </Link>
+          </div>
+
+          {APP_CONFIG.allowDemoData && (
+            <p className="text-[11px] text-[#64748B]">{t('localServicesUi.partnerDemoDisclaimer')}</p>
+          )}
+
+          {moduleGroups.length > 0 && (
+            <div className="flex flex-wrap gap-2 pt-2">
               <button
-                key={modKey}
                 type="button"
-                onClick={() => setActiveTab(modKey)}
+                onClick={() => setActiveTab('all')}
                 className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
-                  activeTab === modKey ? 'border-[#0066FF] bg-[#EFF6FF] text-[#0066FF]' : 'border-[#E2E8F0] bg-white text-[#64748B]'
+                  activeTab === 'all' ? 'border-[#0066FF] bg-[#EFF6FF] text-[#0066FF]' : 'border-[#E2E8F0] bg-white text-[#64748B]'
                 }`}
               >
-                {grp.label} ({grp.items.length})
+                {t('v90.allServices')} ({allItems.length})
               </button>
-            ))}
-          </div>
-        )}
+              {moduleGroups.map(([modKey, grp]) => (
+                <button
+                  key={modKey}
+                  type="button"
+                  onClick={() => setActiveTab(modKey)}
+                  className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+                    activeTab === modKey ? 'border-[#0066FF] bg-[#EFF6FF] text-[#0066FF]' : 'border-[#E2E8F0] bg-white text-[#64748B]'
+                  }`}
+                >
+                  {grp.label} ({grp.items.length})
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
+
+      {/* Storefront Location Map */}
+      <section className="rounded-3xl border border-[#E2E8F0] bg-white overflow-hidden">
+        <div className="px-5 py-3.5 border-b border-[#E2E8F0] flex items-center justify-between gap-3">
+          <div className="text-sm font-bold text-[#10233F]">{t('v90.storeMapHeading')}</div>
+          <Link to={lp('/map')} className="text-xs font-semibold text-[#0066FF] hover:underline">
+            {t('v90.openFullMap')}
+          </Link>
+        </div>
+        <NTripSmartMapCanvas
+          markers={[{ id: partner.id, lat: storeCoords.lat, lng: storeCoords.lng, label: partner.name }]}
+          selectedId={partner.id}
+          center={storeCoords}
+          zoom={12}
+          heightClassName="h-[260px]"
+          showStyleSwitcher={false}
+          ariaLabel={partner.name}
+        />
+      </section>
 
       {visibleItems.length > 0 && (
         <section className="space-y-4">

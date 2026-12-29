@@ -2,6 +2,7 @@ import type { Locale } from '@/types';
 import { RELEASE_VERSION_FALLBACK } from './releaseMeta';
 
 export type AppMode = 'DEMO' | 'PUBLIC_DEMO' | 'DEVELOPMENT' | 'STAGING' | 'PRODUCTION';
+export type DataMode = 'demo' | 'live';
 
 const VALID_APP_MODES: readonly AppMode[] = [
   'DEMO',
@@ -32,17 +33,26 @@ export function resolveAppMode(raw?: string | null): { mode: AppMode; warning?: 
   };
 }
 
-function resolveBoolFlag(key: string, fallback: boolean, forceFalseInDemo = false, mode: AppMode = 'PUBLIC_DEMO'): boolean {
-  if (forceFalseInDemo && (mode === 'DEMO' || mode === 'PUBLIC_DEMO')) {
-    return false;
-  }
-  const raw = env[key];
-  if (raw === undefined || raw === null || raw === '') return fallback;
+function parseExplicitBool(raw: string | boolean | undefined | null): boolean | undefined {
+  if (raw === undefined || raw === null || raw === '') return undefined;
   if (typeof raw === 'boolean') return raw;
   const val = String(raw).trim().toLowerCase();
-  if (val === 'true' || val === '1') return true;
-  if (val === 'false' || val === '0') return false;
-  envWarnings.push(`Invalid boolean env "${key}"; using default ${fallback}.`);
+  if (val === 'true' || val === '1' || val === 'yes') return true;
+  if (val === 'false' || val === '0' || val === 'no') return false;
+  return undefined;
+}
+
+function resolveBoolFlag(
+  key: string,
+  fallback: boolean,
+  options: { forceFalse?: boolean } = {}
+): boolean {
+  if (options.forceFalse) return false;
+  const parsed = parseExplicitBool(env[key]);
+  if (parsed !== undefined) return parsed;
+  if (env[key] !== undefined && env[key] !== null && env[key] !== '') {
+    envWarnings.push(`Invalid boolean env "${key}"; using default ${fallback}.`);
+  }
   return fallback;
 }
 
@@ -51,7 +61,31 @@ const resolvedMode = resolveAppMode(rawMode);
 if (resolvedMode.warning) envWarnings.push(resolvedMode.warning);
 
 const appMode: AppMode = resolvedMode.mode;
-const isDemoLike = appMode === 'DEMO' || appMode === 'PUBLIC_DEMO';
+const isProduction = appMode === 'PRODUCTION';
+const isDemoModeFlag = appMode === 'DEMO' || appMode === 'PUBLIC_DEMO';
+
+const rawDataMode = typeof env.VITE_DATA_MODE === 'string' ? env.VITE_DATA_MODE.trim().toLowerCase() : '';
+const explicitAllowDemo = parseExplicitBool(env.VITE_ALLOW_DEMO_DATA ?? env.ALLOW_DEMO_DATA);
+
+// Unified V7.3 policy:
+// - PRODUCTION NEVER allows demo data, regardless of VITE_DATA_MODE or VITE_ALLOW_DEMO_DATA.
+// - Explicit VITE_DATA_MODE=live or VITE_ALLOW_DEMO_DATA=false disables demo data in ANY mode.
+// - Demo data is active ONLY in DEMO/PUBLIC_DEMO (or DEVELOPMENT when explicitly enabled).
+const allowDemoData =
+  !isProduction &&
+  rawDataMode !== 'live' &&
+  explicitAllowDemo !== false &&
+  (isDemoModeFlag || (appMode === 'DEVELOPMENT' && explicitAllowDemo === true));
+
+const dataMode: DataMode = allowDemoData ? 'demo' : 'live';
+const isDemoLike = isDemoModeFlag && allowDemoData;
+
+if (isProduction && rawDataMode === 'demo') {
+  envWarnings.push('VITE_DATA_MODE=demo is ignored in PRODUCTION; live mode is strictly enforced.');
+}
+if (isProduction && explicitAllowDemo === true) {
+  envWarnings.push('VITE_ALLOW_DEMO_DATA=true is ignored in PRODUCTION; demo data is strictly disabled.');
+}
 
 const compiledVersion =
   typeof __APP_VERSION__ !== 'undefined' && __APP_VERSION__ ? __APP_VERSION__ : RELEASE_VERSION_FALLBACK;
@@ -59,34 +93,88 @@ const compiledBuildId = typeof __BUILD_ID__ !== 'undefined' && __BUILD_ID__ ? __
 const compiledBuildTime =
   typeof __BUILD_TIME__ !== 'undefined' && __BUILD_TIME__ ? __BUILD_TIME__ : new Date().toISOString();
 
-const siteUrl =
-  typeof env.VITE_SITE_URL === 'string' && env.VITE_SITE_URL.trim().startsWith('https://')
-    ? env.VITE_SITE_URL.trim().replace(/\/+$/, '')
-    : 'https://ntrip-virid.vercel.app';
+function resolveSiteUrl(): string {
+  const configured = typeof env.VITE_SITE_URL === 'string' ? env.VITE_SITE_URL.trim() : '';
+  if (configured.startsWith('https://') || (!isProduction && configured.startsWith('http://'))) {
+    return configured.replace(/\/+$/, '');
+  }
+  if (typeof window !== 'undefined' && window.location?.origin) {
+    return window.location.origin.replace(/\/+$/, '');
+  }
+  return '';
+}
+
+const siteUrl = resolveSiteUrl();
 
 const ntripProUrl =
   typeof env.VITE_NTRIP_PRO_URL === 'string' && env.VITE_NTRIP_PRO_URL.trim().startsWith('https://')
     ? env.VITE_NTRIP_PRO_URL.trim()
     : '';
 
+const hasClientSupabaseEnv = Boolean(
+  typeof env.VITE_SUPABASE_URL === 'string' &&
+    env.VITE_SUPABASE_URL.trim() &&
+    typeof env.VITE_SUPABASE_ANON_KEY === 'string' &&
+    env.VITE_SUPABASE_ANON_KEY.trim()
+);
+
+// Exported helper for unit testing unified mode resolution without mutating module state
+export function evaluateUnifiedClientMode(input: {
+  viteAppMode?: string;
+  viteDataMode?: string;
+  viteAllowDemoData?: string;
+}): {
+  mode: AppMode;
+  dataMode: DataMode;
+  isProduction: boolean;
+  allowDemoData: boolean;
+  isDemoLike: boolean;
+  enableDemoFlags: boolean;
+} {
+  const m = resolveAppMode(input.viteAppMode).mode;
+  const prod = m === 'PRODUCTION';
+  const dmRaw = (input.viteDataMode || '').trim().toLowerCase();
+  const explicitDemo = parseExplicitBool(input.viteAllowDemoData);
+  const demoMode = m === 'DEMO' || m === 'PUBLIC_DEMO';
+  const allowDemo =
+    !prod && dmRaw !== 'live' && explicitDemo !== false && (demoMode || (m === 'DEVELOPMENT' && explicitDemo === true));
+  return {
+    mode: m,
+    dataMode: allowDemo ? 'demo' : 'live',
+    isProduction: prod,
+    allowDemoData: allowDemo,
+    isDemoLike: demoMode && allowDemo,
+    enableDemoFlags: allowDemo,
+  };
+}
+
 export const CAPABILITY_FLAGS = {
-  // Demo / Experience flags (enabled safely in DEMO & PUBLIC_DEMO)
-  ENABLE_DEMO_BOOKING: resolveBoolFlag('VITE_ENABLE_DEMO_BOOKING', true),
-  ENABLE_DEMO_PAYMENT: resolveBoolFlag('VITE_ENABLE_DEMO_PAYMENT', true),
-  ENABLE_DEMO_LOYALTY: resolveBoolFlag('VITE_ENABLE_DEMO_LOYALTY', true),
-  ENABLE_DEMO_AFFILIATE: resolveBoolFlag('VITE_ENABLE_DEMO_AFFILIATE', true),
-  ENABLE_DEMO_CREATOR_STUDIO: resolveBoolFlag('VITE_ENABLE_DEMO_CREATOR_STUDIO', true),
-  ENABLE_DEMO_PARTNER_PORTAL: resolveBoolFlag('VITE_ENABLE_DEMO_PARTNER_PORTAL', true),
-  // Real transactional / external flags (always false in DEMO & PUBLIC_DEMO)
-  ENABLE_REAL_PAYMENTS: resolveBoolFlag('VITE_ENABLE_REAL_PAYMENTS', false, true, appMode),
-  ENABLE_REAL_AUTH: resolveBoolFlag('VITE_ENABLE_REAL_AUTH', false, true, appMode),
-  ENABLE_REAL_DATABASE: resolveBoolFlag('VITE_ENABLE_REAL_DATABASE', false, true, appMode),
-  ENABLE_REAL_AI: resolveBoolFlag('VITE_ENABLE_REAL_AI', false, true, appMode),
-  ENABLE_REAL_VIDEO_STREAMING: resolveBoolFlag('VITE_ENABLE_REAL_VIDEO_STREAMING', false, true, appMode),
-  ENABLE_REAL_MAPS: resolveBoolFlag('VITE_ENABLE_REAL_MAPS', false, true, appMode),
-  ENABLE_REAL_EMAIL: resolveBoolFlag('VITE_ENABLE_REAL_EMAIL', false, true, appMode),
-  ENABLE_REAL_SMS: resolveBoolFlag('VITE_ENABLE_REAL_SMS', false, true, appMode),
-  ENABLE_REAL_PUSH: resolveBoolFlag('VITE_ENABLE_REAL_PUSH', false, true, appMode),
+  // Demo / Experience flags — ALWAYS false in PRODUCTION, live data mode, or when ALLOW_DEMO_DATA=false
+  ENABLE_DEMO_BOOKING: resolveBoolFlag('VITE_ENABLE_DEMO_BOOKING', allowDemoData, { forceFalse: !allowDemoData }),
+  ENABLE_DEMO_PAYMENT: resolveBoolFlag('VITE_ENABLE_DEMO_PAYMENT', allowDemoData, { forceFalse: !allowDemoData }),
+  ENABLE_DEMO_LOYALTY: resolveBoolFlag('VITE_ENABLE_DEMO_LOYALTY', allowDemoData, { forceFalse: !allowDemoData }),
+  ENABLE_DEMO_AFFILIATE: resolveBoolFlag('VITE_ENABLE_DEMO_AFFILIATE', allowDemoData, { forceFalse: !allowDemoData }),
+  ENABLE_DEMO_CREATOR_STUDIO: resolveBoolFlag('VITE_ENABLE_DEMO_CREATOR_STUDIO', allowDemoData, {
+    forceFalse: !allowDemoData,
+  }),
+  ENABLE_DEMO_PARTNER_PORTAL: resolveBoolFlag('VITE_ENABLE_DEMO_PARTNER_PORTAL', allowDemoData, {
+    forceFalse: !allowDemoData,
+  }),
+  // Real transactional / external flags — ALWAYS false in isolated Demo mode
+  // In PRODUCTION / live mode, Auth & Database default to true when Supabase public env is configured
+  ENABLE_REAL_PAYMENTS: resolveBoolFlag('VITE_ENABLE_REAL_PAYMENTS', false, { forceFalse: isDemoLike }),
+  ENABLE_REAL_AUTH: resolveBoolFlag('VITE_ENABLE_REAL_AUTH', !isDemoLike && hasClientSupabaseEnv, {
+    forceFalse: isDemoLike,
+  }),
+  ENABLE_REAL_DATABASE: resolveBoolFlag('VITE_ENABLE_REAL_DATABASE', !isDemoLike && hasClientSupabaseEnv, {
+    forceFalse: isDemoLike,
+  }),
+  ENABLE_REAL_AI: resolveBoolFlag('VITE_ENABLE_REAL_AI', false, { forceFalse: isDemoLike }),
+  ENABLE_REAL_VIDEO_STREAMING: resolveBoolFlag('VITE_ENABLE_REAL_VIDEO_STREAMING', false, { forceFalse: isDemoLike }),
+  ENABLE_REAL_MAPS: resolveBoolFlag('VITE_ENABLE_REAL_MAPS', false, { forceFalse: isDemoLike }),
+  ENABLE_REAL_EMAIL: resolveBoolFlag('VITE_ENABLE_REAL_EMAIL', false, { forceFalse: isDemoLike }),
+  ENABLE_REAL_SMS: resolveBoolFlag('VITE_ENABLE_REAL_SMS', false, { forceFalse: isDemoLike }),
+  ENABLE_REAL_PUSH: resolveBoolFlag('VITE_ENABLE_REAL_PUSH', false, { forceFalse: isDemoLike }),
 } as const;
 
 export const APP_CONFIG = {
@@ -96,15 +184,19 @@ export const APP_CONFIG = {
   buildId: compiledBuildId,
   buildTime: compiledBuildTime,
   mode: appMode,
-  isPublicDemo: appMode === 'PUBLIC_DEMO',
+  dataMode,
+  isProduction,
+  allowDemoData,
+  isPublicDemo: appMode === 'PUBLIC_DEMO' && allowDemoData,
   isDemoLike,
+  hasClientSupabaseEnv,
   siteUrl,
   defaultLocale: 'vi' as Locale,
   supportedLocales: ['vi', 'en', 'zh', 'ja'] as const,
   baseCurrency: 'VND' as const,
   supportedCurrencies: ['VND', 'USD', 'CNY', 'JPY'] as const,
   ntripProUrl,
-  enableIndexing: isDemoLike ? false : env.VITE_ENABLE_INDEXING === 'true',
+  enableIndexing: isDemoLike || isProduction ? env.VITE_ENABLE_INDEXING === 'true' && !isDemoLike : env.VITE_ENABLE_INDEXING === 'true',
   envWarnings: [...envWarnings],
   capabilityFlags: CAPABILITY_FLAGS,
   featureFlags: {

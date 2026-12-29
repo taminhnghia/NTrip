@@ -10,12 +10,14 @@ import {
   Dna,
   Heart,
   Home,
+  MapPin,
   Mountain,
   Palmtree,
   Play,
   Search,
   ShieldCheck,
   Sparkles,
+  Store,
   Tent,
   Trees,
   Utensils,
@@ -638,7 +640,47 @@ export function HomePage() {
 
       case 'partnerCreator':
         return (
-          <section key={id} className="max-w-[1440px] mx-auto px-4 sm:px-6 pt-16 grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <section key={id} className="max-w-[1440px] mx-auto px-4 sm:px-6 pt-16 space-y-6">
+            <div className="rounded-2xl bg-[#10233F] text-white p-6 sm:p-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
+              <div className="max-w-2xl space-y-2">
+                <h2 className="text-xl sm:text-2xl font-bold tracking-tight">
+                  {t('v90.homeSuperStripTitle')}
+                </h2>
+                <p className="text-sm text-white/75 leading-relaxed">
+                  {t('v90.homeSuperStripDesc')}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2.5 shrink-0">
+                <Link
+                  to={lp('/map')}
+                  className="inline-flex items-center gap-2 rounded-xl bg-[#0066FF] hover:bg-[#0052CC] px-4 py-2.5 text-sm font-semibold text-white transition-colors"
+                >
+                  <MapPin className="h-4 w-4" />
+                  {t('v90.homeExploreMapBtn')}
+                </Link>
+                <Link
+                  to={lp('/directory')}
+                  className="inline-flex items-center gap-2 rounded-xl bg-white/10 hover:bg-white/20 px-4 py-2.5 text-sm font-semibold text-white transition-colors"
+                >
+                  <Store className="h-4 w-4" />
+                  {t('v90.homeExploreDirectoryBtn')}
+                </Link>
+                <Link
+                  to={lp('/planner')}
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/20 hover:bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition-colors"
+                >
+                  <Compass className="h-4 w-4" />
+                  {t('v90.homePlanTripBtn')}
+                </Link>
+                <Link
+                  to={lp('/partner')}
+                  className="inline-flex items-center gap-2 rounded-xl border border-white/20 hover:bg-white/10 px-4 py-2.5 text-sm font-semibold text-white transition-colors"
+                >
+                  {t('v90.homePartnerBtn')}
+                </Link>
+              </div>
+            </div>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <div className="bg-white rounded-2xl border border-[#E2E8F0] p-8 flex flex-col justify-between gap-6">
               <div>
                 <h2 className="text-xl font-bold text-[#10233F] mb-2">{t('sections.partnerTitle')}</h2>
@@ -662,6 +704,7 @@ export function HomePage() {
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
+            </div>
             </div>
           </section>
         );

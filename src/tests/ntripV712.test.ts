@@ -73,15 +73,15 @@ async function invokeHandler(
 }
 
 (async () => {
-  await test('1. Release version and SW cache match 7.1.2 / ntrip-static-v712', () => {
+  await test('1. Release version and SW cache match 7.1.2+ / ntrip-static-v7xx', () => {
     const meta = readReleaseMetadata(root);
     const swSrc = fs.readFileSync(path.resolve(root, 'public/sw.js'), 'utf8');
     const relMetaSrc = fs.readFileSync(path.resolve(root, 'src/config/releaseMeta.ts'), 'utf8');
-    assert.equal(meta.version, '7.1.2');
-    assert.equal(meta.swCacheName, 'ntrip-static-v712');
-    assert.ok(swSrc.includes("CACHE_NAME = 'ntrip-static-v712'"));
-    assert.ok(relMetaSrc.includes("RELEASE_VERSION_FALLBACK = '7.1.2'"));
-    assert.ok(relMetaSrc.includes("RELEASE_SW_CACHE_NAME = 'ntrip-static-v712'"));
+    assert.match(meta.version, /^7\.(1\.2|2\.\d+|3\.\d+)$/);
+    assert.match(meta.swCacheName, /^ntrip-static-v7(12|2\d|3\d)$/);
+    assert.ok(swSrc.includes(`CACHE_NAME = '${meta.swCacheName}'`));
+    assert.ok(relMetaSrc.includes(`RELEASE_VERSION_FALLBACK = '${meta.version}'`));
+    assert.ok(relMetaSrc.includes(`RELEASE_SW_CACHE_NAME = '${meta.swCacheName}'`));
   });
 
   await test('2. Explicit .js ESM imports remain clean across api/ and server/', () => {
@@ -102,7 +102,7 @@ async function invokeHandler(
     const h = await invokeHandler(healthHandler, 'GET', '/api/v5/health');
     assert.equal(h.status, 200);
     assert.equal(h.json.status, 'ok');
-    assert.equal(h.json.version, '7.1.2');
+    assert.match(String(h.json.version), /^7\.(1\.2|2\.\d+|3\.\d+)$/);
 
     const cc = await invokeHandler(controlCenterHandler, 'GET', '/api/v6/control-center');
     assert.equal(cc.status, 200);

@@ -1,7 +1,8 @@
 /**
- * NTrip V5.4–V5.5 — Isolated Server-Side Environment Architecture
+ * NTrip V7.3 — Isolated Server-Side Environment Architecture
  * Enforces strict separation between PUBLIC_DEMO, DEVELOPMENT, STAGING, and PRODUCTION.
  * Server-only secrets are read exclusively from process.env and NEVER exposed to client bundles.
+ * Domain-agnostic: reads SITE_URL / APP_URL / ALLOWED_ORIGINS / VERCEL_URL with no hardcoded preview host.
  */
 
 export type ServerEnvironment = 'PUBLIC_DEMO' | 'DEVELOPMENT' | 'STAGING' | 'PRODUCTION';
@@ -80,7 +81,9 @@ export interface ServerConfig {
 function parseBool(value: string | undefined, fallback = false): boolean {
   if (!value) return fallback;
   const v = value.trim().toLowerCase();
-  return v === 'true' || v === '1' || v === 'yes';
+  if (v === 'true' || v === '1' || v === 'yes') return true;
+  if (v === 'false' || v === '0' || v === 'no') return false;
+  return fallback;
 }
 
 export function resolveServerEnvironment(raw?: string): ServerEnvironment {
@@ -93,10 +96,37 @@ export function resolveServerEnvironment(raw?: string): ServerEnvironment {
   return 'PUBLIC_DEMO';
 }
 
+function resolveAppUrl(env: NodeJS.ProcessEnv): string {
+  const explicit = (env.SITE_URL || env.APP_URL || env.VITE_SITE_URL || '').trim().replace(/\/+$/, '');
+  if (explicit) return explicit;
+  const vercelProd = (env.VERCEL_PROJECT_PRODUCTION_URL || env.VERCEL_URL || '').trim();
+  if (vercelProd) {
+    return vercelProd.startsWith('http') ? vercelProd.replace(/\/+$/, '') : `https://${vercelProd.replace(/\/+$/, '')}`;
+  }
+  return 'http://localhost:3000';
+}
+
 export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
-  const environment = resolveServerEnvironment(env.NTRIP_ENV || env.VITE_APP_MODE);
-  const isDemoLike = environment === 'PUBLIC_DEMO';
+  const hasServerEnv = Boolean(env.NTRIP_ENV?.trim());
+  const hasClientEnv = Boolean(env.VITE_APP_MODE?.trim());
+  const serverEnv = resolveServerEnvironment(env.NTRIP_ENV || env.VITE_APP_MODE);
+  const clientEnv = hasClientEnv ? resolveServerEnvironment(env.VITE_APP_MODE) : serverEnv;
+
+  const environment = serverEnv;
   const isProduction = environment === 'PRODUCTION';
+  const explicitAllowDemo = env.ALLOW_DEMO_DATA !== undefined ? parseBool(env.ALLOW_DEMO_DATA, false) : undefined;
+  const isLiveDataMode = (env.VITE_DATA_MODE || '').trim().toLowerCase() === 'live';
+
+  // Strict V7.3 policy:
+  // - PRODUCTION NEVER allows demo data.
+  // - Explicit ALLOW_DEMO_DATA=false or VITE_DATA_MODE=live disables demo data in ALL environments.
+  const allowDemoData =
+    !isProduction &&
+    !isLiveDataMode &&
+    explicitAllowDemo !== false &&
+    (environment === 'PUBLIC_DEMO' || (environment === 'DEVELOPMENT' && explicitAllowDemo === true));
+
+  const isDemoLike = environment === 'PUBLIC_DEMO' && allowDemoData;
 
   const supabaseUrl = (env.SUPABASE_URL || '').trim().replace(/\/+$/, '');
   const supabaseAnonKey = (env.SUPABASE_ANON_KEY || '').trim();
@@ -125,7 +155,7 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
   const googleMapsServerKey = (env.GOOGLE_MAPS_SERVER_API_KEY || '').trim();
   const aiConfigured = Boolean((env.GEMINI_API_KEY || '').trim());
 
-  // Strict server-side flag enforcement: real integrations are ALWAYS false in PUBLIC_DEMO
+  // Strict server-side flag enforcement: real integrations are ALWAYS false in isolated PUBLIC_DEMO
   const enableRealDatabase = !isDemoLike && supabaseConfigured && parseBool(env.ENABLE_REAL_DATABASE, true);
   const enableRealAuth = !isDemoLike && Boolean(supabaseUrl && supabaseAnonKey) && parseBool(env.ENABLE_REAL_AUTH, true);
   const enableRealPayments = !isDemoLike && payosConfigured && parseBool(env.ENABLE_REAL_PAYMENTS, false);
@@ -137,18 +167,24 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
   const enableAutoAffiliatePayouts = !isDemoLike && parseBool(env.ENABLE_AUTO_AFFILIATE_PAYOUTS, false);
 
   const validationErrors: string[] = [];
+  if (hasServerEnv && hasClientEnv && serverEnv !== clientEnv) {
+    validationErrors.push('ENVIRONMENT_MODE_MISMATCH');
+  }
   if (isProduction) {
     if (!supabaseConfigured) validationErrors.push('MISSING_SUPABASE_CREDENTIALS_IN_PRODUCTION');
     if (!env.VOUCHER_SIGNING_SECRET?.trim()) validationErrors.push('MISSING_VOUCHER_SIGNING_SECRET_IN_PRODUCTION');
     if (parseBool(env.ALLOW_DEMO_DATA, false)) validationErrors.push('DEMO_DATA_FORBIDDEN_IN_PRODUCTION');
-    if (env.VITE_DATA_MODE === 'demo') validationErrors.push('DEMO_DATA_MODE_FORBIDDEN_IN_PRODUCTION');
+    if ((env.VITE_DATA_MODE || '').trim().toLowerCase() === 'demo') {
+      validationErrors.push('DEMO_DATA_MODE_FORBIDDEN_IN_PRODUCTION');
+    }
     if (enableRealPayments && !payosConfigured) validationErrors.push('PAYOS_FLAG_ON_WITHOUT_CREDENTIALS');
   }
 
   const rawRate = Number(env.API_RATE_LIMIT_PER_MINUTE || 60);
   const rateLimitPerMinute = Number.isFinite(rawRate) && rawRate >= 10 && rawRate <= 2000 ? Math.floor(rawRate) : 60;
 
-  const allowedOrigins = (env.ALLOWED_ORIGINS || env.APP_URL || 'https://ntrip-virid.vercel.app')
+  const appUrl = resolveAppUrl(env);
+  const allowedOrigins = (env.ALLOWED_ORIGINS || appUrl)
     .split(',')
     .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);
@@ -157,8 +193,8 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     environment,
     isDemoLike,
     isProduction,
-    appUrl: (env.APP_URL || 'https://ntrip-virid.vercel.app').trim().replace(/\/+$/, ''),
-    allowDemoData: !isProduction && (isDemoLike || parseBool(env.ALLOW_DEMO_DATA, true)),
+    appUrl,
+    allowDemoData,
     supabase: {
       url: supabaseUrl,
       anonKey: supabaseAnonKey,

@@ -15,7 +15,7 @@ const PreviewMarketingSchema = z.object({
 });
 
 export default withApiHandler(['POST'], async ({ req, res, config, correlationId }) => {
-  if (config.flags.enableRealAuth) {
+  if (config.flags.enableRealAuth || config.isProduction) {
     const token = extractBearerToken(req.headers.authorization);
     const principal = token ? await verifySupabaseBearerToken(token, config) : null;
     assertAuthorized(principal, ['admin', 'super_admin']);
