@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
 import { purgeDemoStorageIfDisallowed } from '@/utils/demoStorageGuard';
+import { detectInitialUiLocale, loadLocaleAsync, UI_LOCALE_META } from '@/locales/loader';
 import App from './App.tsx';
 import './index.css';
 
@@ -14,4 +15,11 @@ if ('serviceWorker' in navigator && import.meta.env.PROD) {
   });
 }
 
-createRoot(document.getElementById('root')!).render(<App />);
+async function bootstrap() {
+  const initialLocale = detectInitialUiLocale();
+  document.documentElement.lang = UI_LOCALE_META[initialLocale].htmlLang;
+  await loadLocaleAsync(initialLocale);
+  createRoot(document.getElementById('root')!).render(<App />);
+}
+
+void bootstrap();

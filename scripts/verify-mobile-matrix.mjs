@@ -12,6 +12,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { chromium } from 'playwright-core';
 
 const DIST_DIR = path.resolve(process.cwd(), 'dist');
@@ -48,8 +49,17 @@ function startStaticServer() {
         filePath = path.join(DIST_DIR, 'index.html');
       }
       const ext = path.extname(filePath).toLowerCase();
-      res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
-      fs.createReadStream(filePath).pipe(res);
+      const body = fs.readFileSync(filePath);
+      const acceptGzip = String(req.headers['accept-encoding'] || '').includes('gzip');
+      const compressible = ['.html', '.js', '.mjs', '.css', '.json', '.svg', '.webmanifest'].includes(ext);
+      if (acceptGzip && compressible) {
+        const gz = zlib.gzipSync(body);
+        res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Content-Encoding': 'gzip' });
+        res.end(gz);
+      } else {
+        res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream' });
+        res.end(body);
+      }
     });
     server.listen(0, '127.0.0.1', () => {
       const addr = server.address();
@@ -233,26 +243,93 @@ async function main() {
       if (!ok) failures.push(`Locale switch failed for ${loc}: ${JSON.stringify(state)}`);
     }
 
-    // 4. Local Chromium performance timing sample (NOT Lighthouse / NOT field CrUX)
+    // 4. True lazy locale isolation + 6-locale global route check (/ko, /es)
+    console.log('\n=== [4] Six-Locale Global Routing & Lazy Chunk Isolation ===');
+    for (const check of [
+      { route: '/vi', expectedLang: 'vi', expectedChunk: 'locale-vi-' },
+      { route: '/ko', expectedLang: 'ko-KR', expectedChunk: 'locale-ko-' },
+      { route: '/es', expectedLang: 'es-419', expectedChunk: 'locale-es-' },
+      { route: '/ko/stays', expectedLang: 'ko-KR', expectedChunk: 'locale-ko-' },
+      { route: '/es/business', expectedLang: 'es-419', expectedChunk: 'locale-es-' },
+    ]) {
+      const freshCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+      const freshPage = await freshCtx.newPage();
+      await freshPage.route('**/*', (route) => {
+        const url = route.request().url();
+        if (url.startsWith(baseUrl) || url.startsWith('data:') || url.startsWith('blob:')) return route.continue();
+        return route.abort();
+      });
+      await freshPage.goto(`${baseUrl}${check.route}`, { waitUntil: 'load' });
+      await freshPage.waitForSelector('main h1', { timeout: 6000 });
+      await freshPage.waitForTimeout(200);
+      const res = await freshPage.evaluate(() => {
+        const resEntries = performance.getEntriesByType('resource').filter((r) => r.name.endsWith('.js'));
+        const localeChunks = resEntries.map((r) => r.name.split('/').pop() || '').filter((n) => n.startsWith('locale-'));
+        const rawKb = Math.round(resEntries.reduce((a, r) => a + (r.decodedBodySize || 0), 0) / 1024);
+        const gzKb = Math.round(resEntries.reduce((a, r) => a + (r.encodedBodySize || 0), 0) / 1024);
+        const navText = document.querySelector('header')?.innerText?.replace(/\s+/g, ' ').trim().slice(0, 50) || '';
+        const h1 = document.querySelector('main h1')?.textContent?.trim().slice(0, 45) || '';
+        const overflow = document.documentElement.scrollWidth - window.innerWidth;
+        return { lang: document.documentElement.lang, localeChunks, rawKb, gzKb, navText, h1, overflow };
+      });
+      const ok =
+        res.lang === check.expectedLang &&
+        res.localeChunks.length === 1 &&
+        res.localeChunks[0].startsWith(check.expectedChunk) &&
+        res.overflow <= 1 &&
+        res.h1.length > 3;
+      console.log(
+        `  ${ok ? 'PASS' : 'FAIL'}  ${check.route.padEnd(13)} lang=${res.lang.padEnd(6)} chunks=[${res.localeChunks.join(',')}] raw=${res.rawKb}KB gz=${res.gzKb}KB h1="${res.h1}"`
+      );
+      if (!ok) failures.push(`Locale routing/isolation failed for ${check.route}: ${JSON.stringify(res)}`);
+      await freshCtx.close();
+    }
+
+    // 5. Global header language switcher preserves route & query string
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(`${baseUrl}/vi`, { waitUntil: 'load' });
-    const timing = await page.evaluate(() => {
+    await page.goto(`${baseUrl}/vi/stays?tab=hourly`, { waitUntil: 'load' });
+    await page.waitForTimeout(250);
+    await page.selectOption('#ntrip-lang-select', 'ko');
+    await page.waitForTimeout(350);
+    const switchedKo = await page.evaluate(() => ({
+      path: window.location.pathname + window.location.search,
+      lang: document.documentElement.lang,
+      h1: document.querySelector('main h1')?.textContent?.trim() || '',
+    }));
+    const switchOk = switchedKo.path === '/ko/stays?tab=hourly' && switchedKo.lang === 'ko-KR';
+    console.log(`\n  ${switchOk ? 'PASS' : 'FAIL'}  Global switcher /vi/stays?tab=hourly -> ${switchedKo.path} lang=${switchedKo.lang} h1="${switchedKo.h1.slice(0, 35)}"`);
+    if (!switchOk) failures.push(`Global locale switch lost route/query: ${JSON.stringify(switchedKo)}`);
+
+    // 6. Local Chromium performance timing sample (NOT Lighthouse / NOT field CrUX)
+    const freshPerfCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    const perfPage = await freshPerfCtx.newPage();
+    await perfPage.route('**/*', (route) => {
+      const url = route.request().url();
+      if (url.startsWith(baseUrl) || url.startsWith('data:') || url.startsWith('blob:')) return route.continue();
+      return route.abort();
+    });
+    await perfPage.goto(`${baseUrl}/vi`, { waitUntil: 'load' });
+    await perfPage.waitForTimeout(200);
+    const timing = await perfPage.evaluate(() => {
       const nav = performance.getEntriesByType('navigation')[0];
       const fcp = performance.getEntriesByName('first-contentful-paint')[0];
+      const jsRes = performance.getEntriesByType('resource').filter((r) => r.name.endsWith('.js'));
+      const cssRes = performance.getEntriesByType('resource').filter((r) => r.name.endsWith('.css'));
       return {
         domContentLoadedMs: nav ? Math.round(nav.domContentLoadedEventEnd) : null,
         loadEventMs: nav ? Math.round(nav.loadEventEnd) : null,
         fcpMs: fcp ? Math.round(fcp.startTime) : null,
-        jsTransferKb: Math.round(
-          performance
-            .getEntriesByType('resource')
-            .filter((r) => r.name.endsWith('.js'))
-            .reduce((acc, r) => acc + (r.encodedBodySize || 0), 0) / 1024
-        ),
+        jsRawKb: Math.round(jsRes.reduce((acc, r) => acc + (r.decodedBodySize || 0), 0) / 1024),
+        jsGzKb: Math.round(jsRes.reduce((acc, r) => acc + (r.encodedBodySize || 0), 0) / 1024),
+        cssRawKb: Math.round(cssRes.reduce((acc, r) => acc + (r.decodedBodySize || 0), 0) / 1024),
+        cssGzKb: Math.round(cssRes.reduce((acc, r) => acc + (r.encodedBodySize || 0), 0) / 1024),
       };
     });
-    console.log('\n=== [4] Local Headless Chromium Timing (Offline Dist) ===');
-    console.log(`  DCL=${timing.domContentLoadedMs}ms  Load=${timing.loadEventMs}ms  FCP=${timing.fcpMs}ms  JS=${timing.jsTransferKb}KB`);
+    await freshPerfCtx.close();
+    console.log('\n=== [5] Local Headless Chromium Initial Transfer & Timing (Offline Gzipped Dist) ===');
+    console.log(
+      `  DCL=${timing.domContentLoadedMs}ms  Load=${timing.loadEventMs}ms  FCP=${timing.fcpMs}ms  JS=${timing.jsRawKb}KB raw / ${timing.jsGzKb}KB gz  CSS=${timing.cssRawKb}KB raw / ${timing.cssGzKb}KB gz`
+    );
     console.log(`  Screenshots saved to ${SHOT_DIR}`);
 
     if (pageErrors.length > 0) {

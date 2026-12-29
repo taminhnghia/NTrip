@@ -23,8 +23,9 @@ import {
   WifiOff,
   X,
 } from 'lucide-react';
-import type { CurrencyCode, Locale } from '@/types';
-import { APP_CONFIG, LOCALE_META } from '@/config/appConfig';
+import type { CurrencyCode } from '@/types';
+import { APP_CONFIG } from '@/config/appConfig';
+import { UI_LOCALES, UI_LOCALE_META, type UiLocale } from '@/locales/loader';
 import { signOutSession } from '@/services/supabaseAuthClient';
 import { useI18n } from '@/hooks/useI18n';
 import { useNTripStore } from '@/stores/useNTripStore';
@@ -37,8 +38,8 @@ import { useRouteSeo } from '@/hooks/useRouteSeo';
 import { NTripLogo } from '@/components/common/NTripLogo';
 
 export function AppLayout({ children }: { children: ReactNode }) {
-  const { locale, currency, t, lp, switchLocale } = useI18n();
-  useRouteSeo(locale);
+  const { uiLocale, currency, t, lp, switchLocale } = useI18n();
+  useRouteSeo(uiLocale);
   const location = useLocation();
   const navigate = useNavigate();
   const user = useNTripStore((s) => s.user);
@@ -120,8 +121,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
-    document.documentElement.lang = LOCALE_META[locale].htmlLang;
-  }, [locale]);
+    document.documentElement.lang = UI_LOCALE_META[uiLocale].htmlLang;
+  }, [uiLocale]);
 
   const navLinks = [
     { to: '/stays', label: t('nav.stays') },
@@ -209,13 +210,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
               <Globe className="h-3.5 w-3.5 text-[#64748B] hidden sm:block shrink-0" />
               <select
                 id="ntrip-lang-select"
-                value={locale}
-                onChange={(e) => switchLocale(e.target.value as Locale)}
+                value={uiLocale}
+                onChange={(e) => switchLocale(e.target.value as UiLocale)}
                 className="bg-transparent py-1 pr-0.5 text-[11px] sm:text-xs font-medium text-[#172B4D] cursor-pointer focus:outline-none w-full"
               >
-                {APP_CONFIG.supportedLocales.map((loc) => (
+                {UI_LOCALES.map((loc) => (
                   <option key={loc} value={loc}>
-                    {LOCALE_META[loc].label}
+                    {UI_LOCALE_META[loc].label}
                   </option>
                 ))}
               </select>
@@ -439,7 +440,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-8 pb-10 border-b border-white/10">
               <div className="col-span-2 md:col-span-1 space-y-3">
                 <NTripLogo variant="horizontal" theme="dark" />
-                <p className="text-sm text-white/70 max-w-xs">{LOCALE_META[locale].tagline}</p>
+                <p className="text-sm text-white/70 max-w-xs">{t('brand.tagline')}</p>
                 {APP_CONFIG.allowDemoData && <p className="text-xs text-white/50">{t('brand.demoNotice')}</p>}
                 {!isInstalled && (isInstallable || isIOS) && (
                   <button
@@ -587,7 +588,9 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 en: '1. Tap the Share icon in Safari. 2. Choose Add to Home Screen.',
                 zh: '1. 点击 Safari 中的“分享”图标。2. 选择“添加到主屏幕”。',
                 ja: '1. Safari の「共有」アイコンをタップします。2. 「ホーム画面に追加」を選択します。',
-              } as Record<Locale, string>)[locale]}
+                ko: '1. Safari에서 공유 아이콘을 탭하세요. 2. 홈 화면에 추가를 선택하세요.',
+                es: '1. Toca el ícono Compartir en Safari. 2. Elige Agregar a pantalla de inicio.',
+              } as Record<UiLocale, string>)[uiLocale]}
             </p>
             <button
               type="button"

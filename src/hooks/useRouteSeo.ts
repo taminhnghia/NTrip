@@ -6,10 +6,10 @@
 
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { APP_CONFIG, LOCALE_META } from '@/config/appConfig';
-import type { Locale } from '@/types';
+import { APP_CONFIG } from '@/config/appConfig';
+import { UI_LOCALES, UI_LOCALE_META, type UiLocale } from '@/locales/loader';
 
-const LOCALES: readonly Locale[] = ['vi', 'en', 'zh', 'ja'];
+const LOCALES: readonly UiLocale[] = UI_LOCALES;
 
 export const NOINDEX_ROUTE_PREFIXES = [
   '/admin',
@@ -41,7 +41,7 @@ export const NOINDEX_ROUTE_PREFIXES = [
 ] as const;
 
 export function isPrivateNoindexRoute(pathname: string): boolean {
-  const withoutLocale = pathname.replace(/^\/(vi|en|zh|ja)(?=\/|$)/, '') || '/';
+  const withoutLocale = pathname.replace(/^\/(vi|en|zh|ja|ko|es)(?=\/|$)/, '') || '/';
   return NOINDEX_ROUTE_PREFIXES.some(
     (prefix) => withoutLocale === prefix || withoutLocale.startsWith(`${prefix}/`)
   );
@@ -74,21 +74,22 @@ export function buildCanonicalUrl(pathname: string, baseUrl = APP_CONFIG.siteUrl
 }
 
 export function buildHreflangMap(pathname: string, baseUrl = APP_CONFIG.siteUrl): Record<string, string> {
-  const stripped = pathname.replace(/^\/(vi|en|zh|ja)(?=\/|$)/, '') || '';
+  const stripped = pathname.replace(/^\/(vi|en|zh|ja|ko|es)(?=\/|$)/, '') || '';
   const map: Record<string, string> = {};
   for (const loc of LOCALES) {
-    map[LOCALE_META[loc].htmlLang] = buildCanonicalUrl(`/${loc}${stripped}`, baseUrl);
+    const langTag = loc === 'ko' ? 'ko-KR' : loc === 'es' ? 'es-419' : loc === 'zh' ? 'zh-CN' : loc;
+    map[langTag] = buildCanonicalUrl(`/${loc}${stripped}`, baseUrl);
   }
   map['x-default'] = buildCanonicalUrl(`/vi${stripped}`, baseUrl);
   return map;
 }
 
-export function useRouteSeo(locale: Locale) {
+export function useRouteSeo(locale: UiLocale) {
   const location = useLocation();
 
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    document.documentElement.lang = LOCALE_META[locale].htmlLang;
+    document.documentElement.lang = UI_LOCALE_META[locale].htmlLang;
 
     const canonical = buildCanonicalUrl(location.pathname);
     upsertLink('canonical', canonical);

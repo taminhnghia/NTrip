@@ -60,7 +60,7 @@ jobs:
         run: |
           npm run check:i18n
           npm run check:hardcoded-i18n
-          npx tsx scripts/check-i18n-six.ts
+          npx tsx scripts/check-i18n-six.ts --strict-six
           npx tsx scripts/report-six-locale-coverage.ts
 
       - name: Validate ecosystem master data quality

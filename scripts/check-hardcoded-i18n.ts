@@ -93,8 +93,8 @@ function scanFile(filePath: string): ScanResult {
         continue;
       }
 
-      // Single-line `vi: '...'` property (or `{ vi: '...', en: '...', zh: '...', ja: '...' }`)
-      if (/^\s*vi\s*:/.test(noLineComment)) {
+      // Single-line `vi:` / `ko:` / `es:` property inside structured multi-locale dict files
+      if (/^\s*(vi|ko|es)\s*:/.test(noLineComment)) {
         if (VI_DIACRITIC_RE.test(noLineComment)) structuredDictLines += 1;
         continue;
       }

@@ -1,16 +1,16 @@
 /**
  * NTRIP V8.0 UNIFIED — Honest Six-Language Coverage Report Generator
- * Reports exact factual counts across:
+ * Reports exact factual counts across all 6 canonical dictionaries:
  *  1. V8.0 Unified & Business Local OS (vi-VN, en, zh-CN, ja-JP, ko-KR, es-419)
- *  2. Core App 4-Workspace Dictionary (vi, en, zh, ja)
- *  3. Core App ko-KR & es-419 Overlay vs remaining keys needing human translation
+ *  2. Core App 4-Workspace Canonical Dictionaries (vi, en, zh, ja, ko, es)
  */
 import { vi } from '../src/locales/vi';
 import { en } from '../src/locales/en';
 import { zh } from '../src/locales/zh';
 import { ja } from '../src/locales/ja';
+import { ko } from '../src/locales/ko';
+import { es } from '../src/locales/es';
 import { UNIFIED_LOCALES_6, V8_I18N } from '../src/core/v8/i18nV8';
-import { CORE_OVERLAY_KO_ES } from '../src/core/v8/coreSixLocaleOverlay';
 
 function countLeaves(obj: Record<string, unknown>): number {
   let total = 0;
@@ -30,8 +30,8 @@ const coreCounts = {
   en: countLeaves(en as unknown as Record<string, unknown>),
   'zh-CN': countLeaves(zh as unknown as Record<string, unknown>),
   'ja-JP': countLeaves(ja as unknown as Record<string, unknown>),
-  'ko-KR': Object.keys(CORE_OVERLAY_KO_ES['ko-KR']).length,
-  'es-419': Object.keys(CORE_OVERLAY_KO_ES['es-419']).length,
+  'ko-KR': countLeaves(ko as unknown as Record<string, unknown>),
+  'es-419': countLeaves(es as unknown as Record<string, unknown>),
 };
 
 const v8RefCount = Object.keys(V8_I18N['vi-VN']).length;
@@ -47,7 +47,7 @@ for (const loc of UNIFIED_LOCALES_6) {
   console.log(`  - ${loc.code.padEnd(6)}: ${n}/${v8RefCount} (${pct}%) missing=${v8RefCount - n}`);
 }
 
-console.log(`\n[B] Core 4-Workspace Dictionary (ref=${coreTotal} keys):`);
+console.log(`\n[B] Core 4-Workspace Canonical Dictionary (ref=${coreTotal} keys):`);
 for (const loc of UNIFIED_LOCALES_6) {
   const n = coreCounts[loc.code];
   const pct = ((n / coreTotal) * 100).toFixed(1);

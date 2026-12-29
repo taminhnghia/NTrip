@@ -74,6 +74,8 @@ export default defineConfig(() => {
             if (id.includes('/src/locales/en.')) return 'locale-en';
             if (id.includes('/src/locales/zh.')) return 'locale-zh';
             if (id.includes('/src/locales/ja.')) return 'locale-ja';
+            if (id.includes('/src/locales/ko')) return 'locale-ko';
+            if (id.includes('/src/locales/es')) return 'locale-es';
             if (id.includes('/src/data/')) return 'catalog-data';
             if (id.includes('/src/core/v8/')) return 'v8-core';
           },

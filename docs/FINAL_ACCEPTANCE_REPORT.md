@@ -61,27 +61,40 @@
 - **Đối soát migration không phá hủy**: Đã hoàn thiện `supabase/MIGRATION_RECONCILIATION_0008_0011.sql` (chỉ `SELECT`, bổ sung truy vấn RLS bảng public & `storage.buckets`) và gói phê duyệt một lần `docs/ONE_TIME_SETUP.md` (dự án `owocufgyidzxssqkwyad`, sao lưu, thứ tự chạy `0008`–`0011`, danh sách biến môi trường không kèm secret, thứ tự ký HMAC v1.2.0, cấu hình tên miền & rollback).
 - **Trạng thái khóa an toàn**: Thanh toán thật (`ENABLE_REAL_PAYMENTS=false`), email thật (`ENABLE_REAL_EMAIL=false`), SEO indexing (`noindex, nofollow`), chi trả đối tác và kích hoạt thương mại vẫn **ĐANG KHÓA**.
 
-## Bằng chứng Grand Final Closure – Release Candidate
+## Bằng chứng Grand Final Closure – Release Candidate (Đã cập nhật mới nhất)
+- **Remote HEAD mới nhất kiểm tra qua `git ls-remote`**: `fb39d805fcbf1cfe902ecc69b39d77a530d846d1` (sau mốc `6541262669138c40a9ed2c11b59e66e04ca2b9ec`, CI `52506532475`).
 - **HMAC-SHA256 v1.2.0 gia cố envelope (`api/v8/integration/v1-2.ts`)**: Ràng buộc đầy đủ 7 trường bảo mật vào chuỗi ký: `timestampEpochSec.nonce.eventId.sourceSystem.idempotencyKey.tenantId.canonicalJsonPayload`.
 - **Kiểm thử chống replay & giả mạo (`src/tests/ntripV80ApiTransactions.test.ts` — 4/4 PASS)**:
   - Chặn giả mạo `sourceSystem`, `tenantId`, `idempotencyKey` → `401 PAYMENT_SIGNATURE_INVALID`.
   - **5 yêu cầu replay nonce đồng thời** vào store nguyên tử giả lập → đúng **1× `200`, 4× `409`**.
   - **Giả lập khởi động lại server** (`__resetDemoReplayCacheForTests()`) vẫn chặn replay qua store bền vững → `409`.
   - Lỗi Supabase RPC `500` → `503` fail-closed.
-- **Nạp ngôn ngữ động & cổng chống dịch giả**:
-  - Thêm `src/locales/loader.ts` nạp chunk theo yêu cầu (`vi`, `en`, `zh`, `ja`) có cache.
-  - Thêm `scripts/check-i18n-six.ts` (hỗ trợ `--strict-six`): xác minh `V8_I18N` 6 ngôn ngữ `51/51`, phát hiện và chặn bản dịch sao chép tiếng Anh giả (**`0` bản sao giả** trên `ko-KR` và `es-419`; `es-419` `mkt.tabTour` chuẩn hóa thành `'Recorridos'`, miễn trừ duy nhất nhãn sản phẩm `NAVI`, `Business Local OS`, `NTRIP V8.0 Unified`, `Reels`).
-  - Độ phủ trung thực: `V8_I18N` **51/51 (100%)** cả 6 ngôn ngữ; từ điển cốt lõi 4 workspace: `vi/en/zh/ja` **2.462/2.462 (100%)**, `ko-KR` & `es-419` **144/2.462 (5,8%, còn thiếu 2.318 khóa/ngôn ngữ)**.
-- **Số đo raw & gzip mới nhất (`dist/assets`)**:
-  - `index-DcSkPmXE.js`: **`563.1KB raw / 123.0KB gz`** (từ `~1.228KB` ban đầu, giảm >53%).
-  - `index-C5yVikW1.css`: `105.8KB raw / 15.9KB gz`
-  - Chunk tách cache: `catalog-data` `382.2KB / 114.1KB gz`, `leaflet-vendor` `236.6KB / 53.2KB gz`, `v8-core` `58.5KB / 19.6KB gz`, `locale-vi` `124.9KB / 39.0KB gz`, `locale-ja` `119.9KB / 40.2KB gz`, `locale-en` `104.5KB / 35.1KB gz`, `locale-zh` `101.9KB / 38.7KB gz`.
-  - Lazy map engine: `maplibre-gl` `1237.2KB raw / 289.6KB gz` (+ worker `.mjs` `495.0KB raw / 141.9KB gz`).
-  - Tổng toàn bộ `dist/assets`: **`6498.9KB raw / 1524.5KB gz`**.
-- **Kết quả kiểm tra cục bộ mới nhất (exit code `0`)**: `npm run lint` (`tsc --noEmit`), `compile_applet` (build Vite), `check-i18n-six.ts`, `report-six-locale-coverage.ts`, `check:secrets`, `check:version`, `check:i18n`, `check:hardcoded-i18n`, `check:data`, và **42/42 test suite** (`ntripV80Unified.test.ts` 12/12, `ntripV80ApiTransactions.test.ts` 4/4).
+- **HOÀN TẤT 100% SÁU NGÔN NGỮ (`scripts/check-i18n-six.ts --strict-six` PASS)**:
+  - Đã tạo đầy đủ từ điển chuẩn **`src/locales/ko.ts`** (`src/locales/ko/part1..4.ts`) và **`src/locales/es.ts`** (`src/locales/es/part1..4.ts`) — **KHÔNG** dùng overlay cục bộ hay fallback tiếng Anh.
+  - **`V8_I18N` (51 khóa)**: `vi-VN`, `en`, `zh-CN`, `ja-JP`, `ko-KR`, `es-419` đạt **51/51 (100,0%, missing=0)**.
+  - **Từ điển cốt lõi 4 workspace (2.462 khóa)**: `vi-VN`, `en`, `zh-CN`, `ja-JP`, **`ko-KR`**, **`es-419`** đạt **2.462/2.462 (100,0%, missing=0)** — kiểm tra 100% khóa, chuỗi rỗng, `{placeholder}` interpolation parity và chống sao chép tiếng Anh giả (**`0` bản sao giả**).
+  - Tích hợp toàn bộ 6 ngôn ngữ vào **global routing** (`/vi`, `/en`, `/zh`, `/ja`, `/ko`, `/es`), **`AppLayout`** header language selector, hướng dẫn cài iOS Safari 6 ngôn ngữ, và **`useRouteSeo`** (`hreflang` cho cả `ko-KR` & `es-419`).
+  - Bật **`--strict-six`** làm cổng bắt buộc trong `.github/workflows/ci-e2e.yml`.
+- **True Lazy Loading & Số đo transfer thật trong Chromium (Trước → Sau)**:
+  - Đã gỡ toàn bộ 6 `locale-*` khỏi `<link rel="modulepreload">` trong `dist/index.html`; `src/main.tsx` nạp trước duy nhất 1 chunk ngôn ngữ đang dùng qua `src/locales/loader.ts` + `useSyncExternalStore` trong `src/hooks/useI18n.ts` (không nháy chữ chưa dịch, giữ API `t()` đồng bộ).
+  - **Số đo wire thật (gzipped offline dist, `scripts/verify-mobile-matrix.mjs`)**:
+    - `/vi`: chỉ nạp **`[locale-vi-DchsTCkt.js]`** → **`2.100 KB raw / 499 KB gz` JS** + `106 KB raw / 16 KB gz` CSS (giảm từ **`~2.36 MB`** ban đầu).
+    - `/ko`: chỉ nạp **`[locale-ko-fRQe6lzh.js]`** → **`2.089 KB raw / 498 KB gz` JS**, `h1="다음 여행은 어디로 떠나실까요?"`.
+    - `/es`: chỉ nạp **`[locale-es-svwKJQu2.js]`** → **`2.085 KB raw / 496 KB gz` JS**, `h1="¿A dónde te lleva tu próximo viaje?"`.
+    - `/ko/stays`: chỉ nạp `[locale-ko-fRQe6lzh.js]`, `h1="숙소 검색 결과"`; `/es/business`: chỉ nạp `[locale-es-svwKJQu2.js]`, `h1="NTRIP Business Local OS"`.
+    - Đổi ngôn ngữ trên header toàn cục `/vi/stays?tab=hourly` → **`/ko/stays?tab=hourly`**, giữ nguyên route & query string.
+  - **Ma trận trình duyệt Chromium headless (`scripts/verify-mobile-matrix.mjs` — ALL CHECKS PASSED)**:
+    - **12/12** kích thước màn hình (`320px`–`1920px` + ngang `844×390`): `overflow=0px`, `headerOverflow=0px`.
+    - **11/11** tuyến ở `360px` trên 4 workspace: `overflow=0px`, `header=0px`.
+    - **6/6** lần chuyển ngôn ngữ trên `/vi/unified` (`390px`): `overflow=0px`.
+    - **5/5** tuyến lazy-locale isolation (`/vi`, `/ko`, `/es`, `/ko/stays`, `/es/business`) + global switcher preservation: PASS.
+    - *Local offline timing*: `DCL=343ms`, `Load=344ms` (không phải Lighthouse; `lighthouse` CLI `NOT_INSTALLED`).
+  - **Chunk gốc tách lẻ (`dist/assets`)**: `index-*.js` `568.0KB raw / 124.5KB gz`, `catalog-data` `382.2KB / 114.1KB gz`, `leaflet-vendor` `236.6KB / 53.2KB gz`, `v8-core` `58.5KB / 19.4KB gz`, `locale-vi` `124.9KB / 39.0KB gz`, `locale-ja` `119.9KB / 40.2KB gz`, `locale-ko` `113.9KB / 38.4KB gz`, `locale-es` `109.9KB / 36.8KB gz`, `locale-en` `104.5KB / 35.1KB gz`, `locale-zh` `101.9KB / 38.7KB gz`, lazy `maplibre-gl` `1237.2KB / 289.6KB gz` (+ worker `.mjs` `495.0KB / 141.9KB gz`).
+- **Kết quả kiểm tra cục bộ mới nhất (exit code `0`)**: `npm run lint` (`tsc --noEmit`), `compile_applet`, `check-i18n-six.ts --strict-six`, `report-six-locale-coverage.ts`, `check:secrets`, `check:version`, `check:i18n`, `check:hardcoded-i18n` (**91 tệp TSX, 0 vi phạm**), `check:data`, `verify-mobile-matrix.mjs`, và **42/42 test suite** (`ntripV80Unified.test.ts` 12/12, `ntripV80ApiTransactions.test.ts` 4/4).
 - **Rào cản trung thực chưa thể đóng trong container**:
-  1. Không có thư mục `.git` và không có token GitHub/Vercel/Supabase → chưa thể tạo branch/PR, chạy CI GitHub `52506532475`, chạy migration `0008`–`0011` trên Supabase live, hay deploy Vercel.
-  2. Chưa có kết nối Postgres live trong container → kiểm thử lưu bền vững/đồng thời mới chạy trên mô phỏng nguyên tử, chưa nghiệm thu trên DB thật.
+  1. Không có thư mục `.git` và không có token GitHub/Vercel/Supabase → chưa thể tạo branch/PR, đồng bộ commit mới nhất `fb39d805...`, chạy CI GitHub, chạy migration `0008`–`0011` trên Supabase live, hay deploy Vercel.
+  2. Chưa có kết nối Postgres live trong container → kiểm thử lưu bền vững/đồng thời/RLS chạy trên mô phỏng nguyên tử, chưa nghiệm thu trên DB thật với tài khoản cô lập.
   3. Container chạy Node `v22.24.0` (job `node24_compat` đã cấu hình trên CI, chưa chạy cục bộ).
-  4. Chỉ có Chromium headless shell → chưa nghiệm thu WebKit, Firefox, thiết bị vật lý thật và chưa có `lighthouse` CLI.
-  5. Còn thiếu **2.318 khóa gốc × 2 ngôn ngữ** (`ko-KR` & `es-419` = 4.636 chuỗi) trong từ điển 4 workspace; cần hoàn tất bản dịch thật trước khi bật `--strict-six`.
+  4. Container chỉ có Chromium headless shell (`chromium_headless_shell-1247`) → chưa nghiệm thu WebKit, Firefox, thiết bị vật lý thật và chưa có `lighthouse` CLI.
+  5. Tổng JS ban đầu (`2.100 KB raw / 499 KB gz`) đã loại bỏ ~550 KB chunk ngôn ngữ thừa; để giảm thêm dưới ngưỡng ~1 MB raw cần tách tiếp `catalog-data` (`382 KB raw`) theo từng tuyến/pagination.
+

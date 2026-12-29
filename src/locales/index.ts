@@ -3,12 +3,24 @@ import { vi, type TranslationDict } from './vi';
 import { en } from './en';
 import { zh } from './zh';
 import { ja } from './ja';
+import { ko } from './ko';
+import { es } from './es';
+import type { UiLocale } from './loader';
 
 export const TRANSLATIONS: Record<Locale, TranslationDict> = {
   vi,
   en,
   zh,
   ja,
+};
+
+export const TRANSLATIONS_6: Record<UiLocale, TranslationDict> = {
+  vi,
+  en,
+  zh,
+  ja,
+  ko,
+  es,
 };
 
 export function getNestedValue(obj: Record<string, unknown>, path: string): string | undefined {
@@ -25,13 +37,12 @@ export function getNestedValue(obj: Record<string, unknown>, path: string): stri
 }
 
 export function translate(
-  locale: Locale,
+  locale: UiLocale,
   key: string,
   params?: Record<string, string | number>
 ): string {
-  const dict = TRANSLATIONS[locale] as unknown as Record<string, unknown>;
-  const fallback = TRANSLATIONS.vi as unknown as Record<string, unknown>;
-  let template = getNestedValue(dict, key) ?? getNestedValue(fallback, key) ?? key;
+  const dict = TRANSLATIONS_6[locale] as unknown as Record<string, unknown>;
+  let template = getNestedValue(dict, key) ?? key;
   if (params) {
     for (const [k, v] of Object.entries(params)) {
       template = template.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v));
@@ -62,6 +73,20 @@ export function checkTranslationParity(): Record<Exclude<Locale, 'vi'>, string[]
   const report: Record<Exclude<Locale, 'vi'>, string[]> = { en: [], zh: [], ja: [] };
   for (const loc of locales) {
     const locKeys = new Set(flattenKeys(TRANSLATIONS[loc] as unknown as Record<string, unknown>));
+    report[loc] = baseKeys.filter((k) => !locKeys.has(k));
+  }
+  return report;
+}
+
+/**
+ * Six-language parity checker verifying vi, en, zh, ja, ko, es.
+ */
+export function checkSixTranslationParity(): Record<Exclude<UiLocale, 'vi'>, string[]> {
+  const baseKeys = flattenKeys(vi as unknown as Record<string, unknown>);
+  const locales: Array<Exclude<UiLocale, 'vi'>> = ['en', 'zh', 'ja', 'ko', 'es'];
+  const report: Record<Exclude<UiLocale, 'vi'>, string[]> = { en: [], zh: [], ja: [], ko: [], es: [] };
+  for (const loc of locales) {
+    const locKeys = new Set(flattenKeys(TRANSLATIONS_6[loc] as unknown as Record<string, unknown>));
     report[loc] = baseKeys.filter((k) => !locKeys.has(k));
   }
   return report;

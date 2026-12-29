@@ -3,7 +3,8 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from '
 import { AppLayout } from '@/layouts/AppLayout';
 import { ErrorBoundary, RouteErrorBoundary } from '@/components/common/ErrorBoundary';
 import { PageSkeleton } from '@/components/common/PageSkeleton';
-import { useI18n, isValidLocale } from '@/hooks/useI18n';
+import { useI18n, isValidUiLocale } from '@/hooks/useI18n';
+import { detectInitialUiLocale, persistUiLocale, toCoreDataLocale } from '@/locales/loader';
 import { APP_CONFIG } from '@/config/appConfig';
 import { useNTripStore } from '@/stores/useNTripStore';
 import { HomePage } from '@/pages/HomePage';
@@ -173,13 +174,14 @@ function LocaleShell() {
   const storedLocale = useNTripStore((s) => s.locale);
 
   useEffect(() => {
-    if (isValidLocale(locale)) {
-      setLocale(locale);
+    if (isValidUiLocale(locale)) {
+      persistUiLocale(locale);
+      setLocale(toCoreDataLocale(locale));
     }
   }, [locale, setLocale]);
 
-  if (!isValidLocale(locale)) {
-    return <Navigate to={`/${storedLocale}`} replace />;
+  if (!isValidUiLocale(locale)) {
+    return <Navigate to={`/${detectInitialUiLocale() || storedLocale}`} replace />;
   }
 
   return (
@@ -358,8 +360,8 @@ function LocaleShell() {
 }
 
 function RootRedirect() {
-  const storedLocale = useNTripStore((s) => s.locale);
-  return <Navigate to={`/${storedLocale || 'vi'}`} replace />;
+  const initial = detectInitialUiLocale();
+  return <Navigate to={`/${initial || 'vi'}`} replace />;
 }
 
 export default function App() {
