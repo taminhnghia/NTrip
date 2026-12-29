@@ -16,7 +16,8 @@ export const NTRIP_UNIFIED_LABEL = 'NTRIP V8.0 UNIFIED' as const;
 export const NTRIP_TAGLINE = 'One Platform. Endless Experiences.' as const;
 export const NTRIP_PRO_SOURCE_COMMIT = 'b9fd21c751d5b16f1ff458fd5ff186810f8d108f' as const;
 export const NTRIP_PRO_SOURCE_VERSION = '1.9.2' as const;
-export const NTRIP_CANONICAL_COMMIT_REF = 'c2e19d996b84569a00d15de365cd095ef32206d7' as const;
+export const NTRIP_CANONICAL_COMMIT_REF = '62b4b754bf5fdcae658e7596f889d7cb48aaf927' as const;
+export const NTRIP_OFFICIAL_DOMAIN = 'https://ntrip.asia' as const;
 
 /**
  * Designated bootstrap Super Admin email reference.

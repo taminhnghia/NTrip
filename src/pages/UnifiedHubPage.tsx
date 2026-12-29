@@ -18,6 +18,7 @@ import {
 import { APP_CONFIG } from '@/config/appConfig';
 import { useI18n } from '@/hooks/useI18n';
 import {
+  NTRIP_OFFICIAL_DOMAIN,
   NTRIP_ONE_CORE_DOMAINS,
   NTRIP_TAGLINE,
   NTRIP_TWELVE_PILLARS,
@@ -34,6 +35,8 @@ import {
 import { CURRENCIES_V8, formatCurrencyV8, type CurrencyV8 } from '@/core/v8/currencyV8';
 import {
   normalizeUnicodeSearch,
+  persistV8Locale,
+  readPersistedV8Locale,
   UNIFIED_LOCALES_6,
   V8_I18N,
   type UnifiedLocaleCode,
@@ -41,11 +44,16 @@ import {
 
 export function UnifiedHubPage() {
   const { lp, locale } = useI18n();
-  const initialV8Locale: UnifiedLocaleCode =
+  const fallbackV8Locale: UnifiedLocaleCode =
     locale === 'vi' ? 'vi-VN' : locale === 'zh' ? 'zh-CN' : locale === 'ja' ? 'ja-JP' : 'en';
 
-  const [v8Locale, setV8Locale] = useState<UnifiedLocaleCode>(initialV8Locale);
+  const [v8Locale, setV8Locale] = useState<UnifiedLocaleCode>(() => readPersistedV8Locale(fallbackV8Locale));
   const [v8Currency, setV8Currency] = useState<CurrencyV8>('VND');
+
+  const handleV8LocaleChange = (next: UnifiedLocaleCode) => {
+    setV8Locale(next);
+    persistV8Locale(next);
+  };
   const [query, setQuery] = useState('');
   const [cluster, setCluster] = useState<IndustryClusterId | 'all'>('all');
   const [showTemplates, setShowTemplates] = useState(false);
@@ -86,6 +94,9 @@ export function UnifiedHubPage() {
             <span className="rounded-lg bg-white/10 px-2.5 py-1">
               {APP_CONFIG.allowDemoData ? str.syntheticBadge : str.liveModeBadge}
             </span>
+            <span className="rounded-lg bg-white/10 px-2.5 py-1 font-mono text-[11px] text-[#BBD7FF]">
+              {str.officialDomainLabel}: {NTRIP_OFFICIAL_DOMAIN.replace(/^https?:\/\//, '')}
+            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
@@ -95,7 +106,7 @@ export function UnifiedHubPage() {
               <select
                 id="v8-locale-select"
                 value={v8Locale}
-                onChange={(e) => setV8Locale(e.target.value as UnifiedLocaleCode)}
+                onChange={(e) => handleV8LocaleChange(e.target.value as UnifiedLocaleCode)}
                 className="bg-transparent text-white font-semibold focus:outline-none cursor-pointer"
               >
                 {UNIFIED_LOCALES_6.map((loc) => (

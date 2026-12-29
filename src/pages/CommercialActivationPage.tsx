@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, CheckCircle2, Lock, Play, ShieldCheck } from 'lucide-react';
 import { APP_CONFIG } from '@/config/appConfig';
 import { useI18n } from '@/hooks/useI18n';
-import { resolveOperatingMode } from '@/core/v8/ntripOneCore';
-import { V8_I18N } from '@/core/v8/i18nV8';
+import { NTRIP_OFFICIAL_DOMAIN, resolveOperatingMode } from '@/core/v8/ntripOneCore';
+import { readPersistedV8Locale, V8_I18N, type UnifiedLocaleCode } from '@/core/v8/i18nV8';
 
 interface GateItem {
   id: string;
@@ -14,10 +14,10 @@ interface GateItem {
 
 const COMMERCIAL_GATES_24: readonly GateItem[] = [
   { id: 'G01', label: 'Production build & TypeScript strict check', status: 'VERIFIED_LOCAL' },
-  { id: 'G02', label: 'Database schema consolidation (migration 0008 + 0010)', status: 'CONFIGURATION_REQUIRED' },
+  { id: 'G02', label: 'Database schema consolidation (migrations 0008 + 0010 + 0011)', status: 'CONFIGURATION_REQUIRED' },
   { id: 'G03', label: 'Supabase Auth live email verification & reset URLs', status: 'CONFIGURATION_REQUIRED' },
   { id: 'G04', label: 'Storage bucket policies & upload MIME limits', status: 'CONFIGURATION_REQUIRED' },
-  { id: 'G05', label: 'Security headers, secret scan & RLS hardening', status: 'VERIFIED_LOCAL' },
+  { id: 'G05', label: 'Security headers, secret scan, HMAC v1.2.0 & RLS hardening', status: 'VERIFIED_LOCAL' },
   { id: 'G06', label: 'PayOS webhook HMAC & replay guard (live HTTPS test)', status: 'CONFIGURATION_REQUIRED' },
   { id: 'G07', label: 'Backup snapshot & rollback rehearsal', status: 'OWNER_APPROVAL_REQUIRED' },
   { id: 'G08', label: 'Vietnamese legal readiness review (human)', status: 'OWNER_APPROVAL_REQUIRED' },
@@ -26,11 +26,11 @@ const COMMERCIAL_GATES_24: readonly GateItem[] = [
   { id: 'G11', label: 'Preserve authorized live pilot records', status: 'CONFIGURATION_REQUIRED' },
   { id: 'G12', label: 'Disable demo reset & role switcher in Production', status: 'VERIFIED_LOCAL' },
   { id: 'G13', label: 'Business verification workflow active', status: 'VERIFIED_LOCAL' },
-  { id: 'G14', label: 'Official commercial domain attached', status: 'OWNER_APPROVAL_REQUIRED' },
-  { id: 'G15', label: 'Auth redirect URLs synced to official domain', status: 'CONFIGURATION_REQUIRED' },
-  { id: 'G16', label: 'Resend / SMTP DNS SPF & DKIM verified', status: 'CONFIGURATION_REQUIRED' },
-  { id: 'G17', label: 'PayOS return & webhook URLs updated', status: 'CONFIGURATION_REQUIRED' },
-  { id: 'G18', label: 'Remove noindex/nofollow & update canonical/sitemap', status: 'OWNER_APPROVAL_REQUIRED' },
+  { id: 'G14', label: `Official commercial domain attached (${NTRIP_OFFICIAL_DOMAIN})`, status: 'OWNER_APPROVAL_REQUIRED' },
+  { id: 'G15', label: `Auth redirect URLs synced to ${NTRIP_OFFICIAL_DOMAIN}`, status: 'CONFIGURATION_REQUIRED' },
+  { id: 'G16', label: 'Resend / SMTP DNS SPF & DKIM verified (no-reply@ntrip.asia)', status: 'CONFIGURATION_REQUIRED' },
+  { id: 'G17', label: `PayOS return & webhook URLs updated (${NTRIP_OFFICIAL_DOMAIN})`, status: 'CONFIGURATION_REQUIRED' },
+  { id: 'G18', label: 'Remove noindex/nofollow & update canonical/sitemap (KEEP OFF during testing)', status: 'OWNER_APPROVAL_REQUIRED' },
   { id: 'G19', label: 'Service health & monitoring configured', status: 'VERIFIED_LOCAL' },
   { id: 'G20', label: 'ENABLE_REAL_PAYMENTS remains false until G06 passes', status: 'VERIFIED_LOCAL' },
   { id: 'G21', label: 'Explicit owner commercial approval recorded', status: 'OWNER_APPROVAL_REQUIRED' },
@@ -41,7 +41,9 @@ const COMMERCIAL_GATES_24: readonly GateItem[] = [
 
 export function CommercialActivationPage() {
   const { lp, locale } = useI18n();
-  const str = V8_I18N[locale === 'vi' ? 'vi-VN' : locale === 'zh' ? 'zh-CN' : locale === 'ja' ? 'ja-JP' : 'en'];
+  const fallbackV8Locale: UnifiedLocaleCode =
+    locale === 'vi' ? 'vi-VN' : locale === 'zh' ? 'zh-CN' : locale === 'ja' ? 'ja-JP' : 'en';
+  const str = V8_I18N[readPersistedV8Locale(fallbackV8Locale)];
   const currentMode = resolveOperatingMode(APP_CONFIG.mode, APP_CONFIG.allowDemoData, false);
   const [dryRunResult, setDryRunResult] = useState<string | null>(null);
 
@@ -64,6 +66,9 @@ export function CommercialActivationPage() {
           </Link>
           <h1 className="text-2xl font-bold text-[#10233F]">{str.commercialTitle}</h1>
           <p className="text-xs sm:text-sm text-[#64748B] mt-1">{str.commercialSubtitle}</p>
+          <p className="text-[11px] font-mono text-[#0066FF] mt-1.5">
+            {str.officialDomainLabel}: {NTRIP_OFFICIAL_DOMAIN} · noindex, nofollow (ACTIVE)
+          </p>
         </div>
         <button
           type="button"

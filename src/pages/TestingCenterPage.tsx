@@ -5,11 +5,13 @@ import { useI18n } from '@/hooks/useI18n';
 import { MASTER_DATA_SEED_PROFILES, TEST_SCENARIOS_V8 } from '@/core/v8/masterDataV8';
 import { checkHalfOpenAvailability } from '@/core/v8/bookingStateMachineV8';
 import { advanceOutboxRetry, verifyWebhookEnvelope, type OutboxEventV8 } from '@/core/v8/ntripOneCore';
-import { V8_I18N } from '@/core/v8/i18nV8';
+import { readPersistedV8Locale, V8_I18N, type UnifiedLocaleCode } from '@/core/v8/i18nV8';
 
 export function TestingCenterPage() {
   const { lp, locale } = useI18n();
-  const str = V8_I18N[locale === 'vi' ? 'vi-VN' : locale === 'zh' ? 'zh-CN' : locale === 'ja' ? 'ja-JP' : 'en'];
+  const fallbackV8Locale: UnifiedLocaleCode =
+    locale === 'vi' ? 'vi-VN' : locale === 'zh' ? 'zh-CN' : locale === 'ja' ? 'ja-JP' : 'en';
+  const str = V8_I18N[readPersistedV8Locale(fallbackV8Locale)];
 
   const [scenarioQuery, setScenarioQuery] = useState('');
   const [catFilter, setCatFilter] = useState('all');

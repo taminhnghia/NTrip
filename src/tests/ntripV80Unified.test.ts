@@ -16,11 +16,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import platformStatusHandler from '../../api/v8/platform-status.js';
-import integrationV12Handler from '../../api/v8/integration/v1-2.js';
+import integrationV12Handler, {
+  __resetDemoReplayCacheForTests,
+  computeIntegrationSignatureV12,
+} from '../../api/v8/integration/v1-2.js';
 import {
   advanceOutboxRetry,
   constantTimeEqual,
   INITIAL_SUPER_ADMIN_BOOTSTRAP_REF,
+  NTRIP_OFFICIAL_DOMAIN,
   NTRIP_ONE_CORE_DOMAINS,
   NTRIP_TWELVE_PILLARS,
   NTRIP_V1_2_ENDPOINTS,
@@ -36,6 +40,7 @@ import { BOOKING_STATES_V8, checkHalfOpenAvailability, validateBookingTransition
 import { CURRENCIES_V8, convertVndToMinorUnits, formatCurrencyV8 } from '../core/v8/currencyV8';
 import { normalizeUnicodeSearch, UNIFIED_LOCALES_6, V8_I18N } from '../core/v8/i18nV8';
 import { generateDeterministicMicroBusinesses, MASTER_DATA_SEED_PROFILES, TEST_SCENARIOS_V8 } from '../core/v8/masterDataV8';
+import { splitBillExactVnd, useBusinessOSStore } from '../stores/useBusinessOSStore';
 
 const root = process.cwd();
 let passed = 0;
@@ -214,10 +219,17 @@ async function invokeHandler(
     assert.equal(ev.status, 'DEAD_LETTER');
   });
 
-  await test('6. 6 locales, accent-insensitive Vietnamese search & 8-currency BigInt math', () => {
+  await test('6. 6 locales (100% key parity, non-empty), accent-insensitive search & 8-currency BigInt math', () => {
     assert.equal(UNIFIED_LOCALES_6.length, 6);
+    const refKeys = Object.keys(V8_I18N['vi-VN']).sort();
+    assert.ok(refKeys.length >= 45);
     for (const loc of UNIFIED_LOCALES_6) {
-      assert.ok(V8_I18N[loc.code].hubTitle.length > 5);
+      const dict = V8_I18N[loc.code] as unknown as Record<string, string>;
+      assert.deepEqual(Object.keys(dict).sort(), refKeys, `Locale key mismatch: ${loc.code}`);
+      for (const k of refKeys) {
+        assert.equal(typeof dict[k], 'string', `Non-string key ${k} in ${loc.code}`);
+        assert.ok(dict[k].trim().length > 0, `Empty key ${k} in ${loc.code}`);
+      }
     }
     assert.equal(normalizeUnicodeSearch('Đà Lạt Cà Phê'), 'da lat ca phe');
     assert.equal(CURRENCIES_V8.length, 8);
@@ -240,35 +252,142 @@ async function invokeHandler(
     assert.ok(micro.every((b) => b.contactEmail.endsWith('.invalid')));
   });
 
-  await test('8. /api/v8/platform-status & /api/v8/integration/v1-2 enforce honest state & fail-closed PROD', async () => {
+  await test('8. /api/v8/platform-status & /api/v8/integration/v1-2 real HMAC, replay & fail-closed PROD', async () => {
+    assert.equal(NTRIP_OFFICIAL_DOMAIN, 'https://ntrip.asia');
     const statusRes = await invokeHandler(platformStatusHandler, 'GET', '/api/v8/platform-status');
     assert.equal(statusRes.status, 200);
     assert.equal(statusRes.json.pillars, 12);
     assert.equal(statusRes.json.industries, 50);
     assert.equal(statusRes.json.businessTemplates, 100);
     assert.equal(statusRes.json.commercialActivated, false);
+    assert.equal(statusRes.json.officialDomain, 'https://ntrip.asia');
+    assert.equal(statusRes.json.indexingEnabled, false);
 
     const prevEnv = process.env.NTRIP_ENV;
+    const prevSecret = process.env.NTRIP_INTEGRATION_HMAC_SECRET;
+    const prevRealDb = process.env.ENABLE_REAL_DATABASE;
+    const prevDemo = process.env.ALLOW_DEMO_DATA;
+    const testSecret = 'unit-test-hmac-secret-v8-0123456789abcdef';
+    const nowSec = Math.floor(Date.now() / 1000);
+
     try {
+      __resetDemoReplayCacheForTests();
+      // PROD without secret -> 503 SERVICE_NOT_CONFIGURED
       process.env.NTRIP_ENV = 'PRODUCTION';
-      const unauth = await invokeHandler(integrationV12Handler, 'POST', '/api/v8/integration/v1-2', {});
-      assert.equal(unauth.status, 401);
+      delete process.env.NTRIP_INTEGRATION_HMAC_SECRET;
+      process.env.ENABLE_REAL_DATABASE = 'false';
+      const missingSecretProd = await invokeHandler(integrationV12Handler, 'POST', '/api/v8/integration/v1-2', {});
+      assert.equal(missingSecretProd.status, 503);
+
+      // PROD with secret but without durable DB -> 503 SERVICE_NOT_CONFIGURED
+      process.env.NTRIP_INTEGRATION_HMAC_SECRET = testSecret;
+      process.env.ENABLE_REAL_DATABASE = 'false';
+      const missingDbProd = await invokeHandler(integrationV12Handler, 'POST', '/api/v8/integration/v1-2', {});
+      assert.equal(missingDbProd.status, 503);
+
+      // PUBLIC_DEMO signed HMAC verification, tamper rejection, replay conflict, timestamp skew
+      process.env.NTRIP_ENV = 'PUBLIC_DEMO';
+      process.env.ALLOW_DEMO_DATA = 'true';
+      process.env.ENABLE_REAL_DATABASE = 'false';
+
+      const payload = { b: 2, a: 1, nested: { z: true, y: 'ok' } };
+      const validSig = computeIntegrationSignatureV12(testSecret, {
+        timestampEpochSec: nowSec,
+        nonce: 'nonce-v8-001',
+        eventId: 'evt-v8-001',
+        payload,
+      });
+
+      const okRes = await invokeHandler(integrationV12Handler, 'POST', '/api/v8/integration/v1-2', {
+        eventId: 'evt-v8-001',
+        sourceSystem: 'ntrip-pro-os',
+        nonce: 'nonce-v8-001',
+        timestampEpochSec: nowSec,
+        payload,
+        signature: validSig,
+      });
+      assert.equal(okRes.status, 200);
+      assert.equal(okRes.json.signatureVerified, true);
+      assert.equal(okRes.json.replayStore, 'memory_demo_only');
+
+      // Replaying same nonce/event -> 409 IDEMPOTENCY_CONFLICT
+      const replayRes = await invokeHandler(integrationV12Handler, 'POST', '/api/v8/integration/v1-2', {
+        eventId: 'evt-v8-001',
+        sourceSystem: 'ntrip-pro-os',
+        nonce: 'nonce-v8-001',
+        timestampEpochSec: nowSec,
+        payload,
+        signature: validSig,
+      });
+      assert.equal(replayRes.status, 409);
+
+      // Tampered payload -> 401 PAYMENT_SIGNATURE_INVALID
+      const tamperedRes = await invokeHandler(integrationV12Handler, 'POST', '/api/v8/integration/v1-2', {
+        eventId: 'evt-v8-002',
+        sourceSystem: 'ntrip-pro-os',
+        nonce: 'nonce-v8-002',
+        timestampEpochSec: nowSec,
+        payload: { ...payload, a: 999 },
+        signature: validSig,
+      });
+      assert.equal(tamperedRes.status, 401);
+
+      // Expired timestamp (>300s skew) -> 400 VALIDATION_ERROR
+      const staleTs = nowSec - 600;
+      const staleSig = computeIntegrationSignatureV12(testSecret, {
+        timestampEpochSec: staleTs,
+        nonce: 'nonce-v8-003',
+        eventId: 'evt-v8-003',
+        payload,
+      });
+      const expiredRes = await invokeHandler(integrationV12Handler, 'POST', '/api/v8/integration/v1-2', {
+        eventId: 'evt-v8-003',
+        sourceSystem: 'ntrip-pro-os',
+        nonce: 'nonce-v8-003',
+        timestampEpochSec: staleTs,
+        payload,
+        signature: staleSig,
+      });
+      assert.equal(expiredRes.status, 400);
     } finally {
+      __resetDemoReplayCacheForTests();
       if (prevEnv === undefined) delete process.env.NTRIP_ENV;
       else process.env.NTRIP_ENV = prevEnv;
+      if (prevSecret === undefined) delete process.env.NTRIP_INTEGRATION_HMAC_SECRET;
+      else process.env.NTRIP_INTEGRATION_HMAC_SECRET = prevSecret;
+      if (prevRealDb === undefined) delete process.env.ENABLE_REAL_DATABASE;
+      else process.env.ENABLE_REAL_DATABASE = prevRealDb;
+      if (prevDemo === undefined) delete process.env.ALLOW_DEMO_DATA;
+      else process.env.ALLOW_DEMO_DATA = prevDemo;
     }
   });
 
-  await test('9. V8.0 routes, AdminRouteGuard, migration 0010 & consolidation docs exist', () => {
+  await test('9. V8.0 routes, AdminRouteGuard, migrations 0010/0011, .gitignore & consolidation docs', () => {
     const appSrc = fs.readFileSync(path.resolve(root, 'src/App.tsx'), 'utf8');
     assert.ok(appSrc.includes('path="unified"'));
     assert.ok(appSrc.includes('path="business"'));
     assert.ok(appSrc.includes('path="admin/testing-center" element={<AdminRouteGuard>'));
     assert.ok(appSrc.includes('path="admin/commercial-activation" element={<AdminRouteGuard>'));
 
-    const sql = fs.readFileSync(path.resolve(root, 'supabase/migrations/0010_ntrip_v80_unified_foundation.sql'), 'utf8');
-    assert.ok(!sql.toUpperCase().includes('DROP TABLE'));
-    assert.ok(sql.includes('ENABLE ROW LEVEL SECURITY'));
+    const sql10 = fs.readFileSync(path.resolve(root, 'supabase/migrations/0010_ntrip_v80_unified_foundation.sql'), 'utf8');
+    assert.ok(!sql10.toUpperCase().includes('DROP TABLE'));
+    assert.ok(sql10.includes('ENABLE ROW LEVEL SECURITY'));
+
+    const sql11 = fs.readFileSync(
+      path.resolve(root, 'supabase/migrations/0011_ntrip_v80_hardening_replay_and_isolation.sql'),
+      'utf8'
+    );
+    assert.ok(!sql11.toUpperCase().includes('DROP TABLE'));
+    assert.ok(sql11.includes('ntrip_record_integration_webhook_atomic'));
+    assert.ok(sql11.includes('REVOKE ALL ON FUNCTION public.ntrip_record_integration_webhook_atomic'));
+    assert.ok(sql11.includes('GRANT EXECUTE ON FUNCTION public.ntrip_record_integration_webhook_atomic'));
+    assert.ok(sql11.includes('service_role'));
+
+    const gitignore = fs.readFileSync(path.resolve(root, '.gitignore'), 'utf8');
+    for (const pat of ['test-results/', 'playwright-report/', 'blob-report/', 'public/assets/aistudio/Paste_*']) {
+      assert.ok(gitignore.includes(pat), `Missing .gitignore entry: ${pat}`);
+    }
+    assert.equal(fs.existsSync(path.resolve(root, 'test-results')), false, 'Stale test-results/ must be removed');
 
     const docs = [
       'docs/UNIFIED_SOURCE_AUDIT.md',
@@ -283,6 +402,95 @@ async function invokeHandler(
     for (const d of docs) {
       assert.ok(fs.existsSync(path.resolve(root, d)), `Missing V8.0 doc: ${d}`);
     }
+  });
+
+  await test('10. Business Local OS transactional guards (folio idempotency, exact split, spa conflict, workshop cap)', () => {
+    const store = useBusinessOSStore.getState();
+    store.resetSyntheticOps();
+
+    // Room folio idempotency
+    const beforeFolio = useBusinessOSStore.getState().rooms.find((r) => r.id === 'rm-101')!.folioVnd;
+    assert.equal(store.postRoomFolioCharge('rm-101', 150_000, 'Minibar', 'idem-minibar-1'), true);
+    assert.equal(store.postRoomFolioCharge('rm-101', 150_000, 'Minibar', 'idem-minibar-1'), false);
+    const afterFolio = useBusinessOSStore.getState().rooms.find((r) => r.id === 'rm-101')!.folioVnd;
+    assert.equal(afterFolio, beforeFolio + 150_000);
+
+    // Exact integer split bill
+    const split = splitBillExactVnd(265_000, 3);
+    assert.equal(split.length, 3);
+    assert.ok(split.every((v) => Number.isInteger(v)));
+    assert.equal(split.reduce((acc, v) => acc + v, 0), 265_000);
+
+    // Spa therapist & room conflict detection
+    const therapistConflict = store.bookSpaAppointment({
+      client: 'Conflict T',
+      service: 'Test',
+      therapist: 'Staff-01',
+      room: 'R-Z',
+      startIso: '2026-12-30T14:30:00Z',
+      endIso: '2026-12-30T15:00:00Z',
+      time: '14:30',
+    });
+    assert.equal(therapistConflict.ok, false);
+    assert.equal(therapistConflict.reason, 'THERAPIST_CONFLICT');
+
+    const roomConflict = store.bookSpaAppointment({
+      client: 'Conflict R',
+      service: 'Test',
+      therapist: 'Staff-99',
+      room: 'R-A',
+      startIso: '2026-12-30T14:30:00Z',
+      endIso: '2026-12-30T15:00:00Z',
+      time: '14:30',
+    });
+    assert.equal(roomConflict.ok, false);
+    assert.equal(roomConflict.reason, 'ROOM_CONFLICT');
+
+    const adjacentOk = store.bookSpaAppointment({
+      client: 'Adjacent OK',
+      service: 'Test',
+      therapist: 'Staff-01',
+      room: 'R-A',
+      startIso: '2026-12-30T15:30:00Z',
+      endIso: '2026-12-30T16:30:00Z',
+      time: '15:30',
+    });
+    assert.equal(adjacentOk.ok, true);
+
+    // Workshop QR check-in strictly capped at booked
+    let checkins = 0;
+    for (let i = 0; i < 10; i++) {
+      if (store.checkInWorkshopSeat('ws-01')) checkins += 1;
+    }
+    assert.equal(checkins, 3); // started at 6/9 booked -> only 3 more allowed
+    assert.equal(useBusinessOSStore.getState().workshops.find((w) => w.id === 'ws-01')!.checkedIn, 9);
+
+    store.resetSyntheticOps();
+  });
+
+  await test('11. 20 concurrent overlapping booking attempts respect capacity=2 (zero oversell)', async () => {
+    const existing: Array<{ id: string; startIso: string; endIso: string; quantity: number }> = [];
+    const results = await Promise.all(
+      Array.from({ length: 20 }, (_, i) =>
+        Promise.resolve().then(() => {
+          const candidate = {
+            id: `req-${i}`,
+            startIso: '2026-12-30T18:00:00Z',
+            endIso: '2026-12-30T20:00:00Z',
+            quantity: 1,
+          };
+          const check = checkHalfOpenAvailability(2, existing, candidate);
+          if (check.valid && !check.conflict) {
+            existing.push(candidate);
+            return true;
+          }
+          return false;
+        })
+      )
+    );
+    const admitted = results.filter(Boolean).length;
+    assert.equal(admitted, 2);
+    assert.equal(existing.length, 2);
   });
 
   console.log(`\nNTrip V8.0 Unified Verification: ${passed}/${total} passed`);

@@ -2,7 +2,11 @@ node_modules/
 build/
 dist/
 coverage/
+test-results/
+playwright-report/
+blob-report/
 .DS_Store
 *.log
 .env*
 !.env.example
+public/assets/aistudio/Paste_*

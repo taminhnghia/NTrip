@@ -19,6 +19,7 @@ export interface ServerConfig {
   isDemoLike: boolean;
   isProduction: boolean;
   appUrl: string;
+  officialDomain: string;
   allowDemoData: boolean;
   supabase: {
     url: string;
@@ -61,6 +62,7 @@ export interface ServerConfig {
   };
   security: {
     voucherSigningSecret: string;
+    integrationHmacSecret: string;
     cronSecret: string;
     rateLimitPerMinute: number;
     allowedOrigins: string[];
@@ -189,11 +191,14 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     .map((o) => o.trim().replace(/\/+$/, ''))
     .filter(Boolean);
 
+  const officialDomain = (env.NTRIP_OFFICIAL_DOMAIN || 'https://ntrip.asia').trim().replace(/\/+$/, '');
+
   return {
     environment,
     isDemoLike,
     isProduction,
     appUrl,
+    officialDomain,
     allowDemoData,
     supabase: {
       url: supabaseUrl,
@@ -236,6 +241,7 @@ export function loadServerConfig(env: NodeJS.ProcessEnv = process.env): ServerCo
     },
     security: {
       voucherSigningSecret: (env.VOUCHER_SIGNING_SECRET || '').trim(),
+      integrationHmacSecret: (env.NTRIP_INTEGRATION_HMAC_SECRET || env.NTRIP_PRO_WEBHOOK_SECRET || '').trim(),
       cronSecret: (env.CRON_SECRET || '').trim(),
       rateLimitPerMinute,
       allowedOrigins,
