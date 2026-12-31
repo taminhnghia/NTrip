@@ -127,7 +127,7 @@ export function AdminPortalPage() {
       const token = getInMemoryAccessToken();
       const headers: Record<string, string> = { Accept: 'application/json' };
       if (token) headers.Authorization = `Bearer ${token}`;
-      const resp = await fetch('/api/v6/control-center', { headers });
+      const resp = await fetch('/api/v6/control-center', { credentials: 'same-origin', headers });
       if (resp.ok) {
         const json = (await resp.json()) as ControlCenterData;
         if (json && Array.isArray(json.integrations)) {

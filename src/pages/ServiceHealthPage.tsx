@@ -93,6 +93,7 @@ export function ServiceHealthPage() {
       const token = getInMemoryAccessToken();
       const resp = await fetch('/api/v7/service-health', {
         method: 'GET',
+        credentials: 'same-origin',
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       });
       if (!resp.ok) {

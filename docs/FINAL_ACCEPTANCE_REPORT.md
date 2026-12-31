@@ -1,5 +1,25 @@
 # NTRIP V8.0 UNIFIED — FINAL ACCEPTANCE & INTEGRATION STATUS REPORT
 
+## Cập nhật mới nhất — Final Customer Zero & Production Hardening
+- **Remote HEAD mới nhất đã xác minh trước phiên**: `09117f6398ae86739ab3ca56449492e4f4770dab`
+- **P0 Auth, Session & RBAC**:
+  - Sửa triệt để lỗi lệch `user.userId` vs `user.id` giữa `/api/v5/auth/session` và `supabaseAuthClient.ts`.
+  - Hỗ trợ khôi phục/làm mới phiên an toàn qua cookie **`HttpOnly; Secure; SameSite=None; Partitioned`** (kèm bảo vệ CSRF `Origin`/`X-Requested-With`, không lưu token thô trong `localStorage`/`sessionStorage`). Hỗ trợ song song `Authorization: Bearer` cho API/tests trên `/api/v5/auth/session`, `/api/v6/control-center`, `/api/v7/service-health`, `/api/v5/account/export`, `/api/v5/account/delete`.
+  - `server/lib/auth.ts` đối chiếu vai trò có thẩm quyền từ `public.ntrip_users` (qua `service_role` phía server) + `app_metadata.role`, **tuyệt đối không tin `user_metadata.role` và không hardcode email**.
+  - `SessionBootstrapper` + `AdminRouteGuard` chờ khôi phục phiên từ server khi F5 / mở tab mới / vào thẳng `/vi/admin`.
+  - Kiểm thử tự động `src/tests/ntripV8AuthSession.test.ts` (mocked Supabase HTTP): **7/7 PASS** (chưa kiểm chứng trực tiếp trên DB live do không có token trong container).
+- **Auto User Profile Sync SQL (`supabase/USER_PROFILE_SYNC_UPGRADE/`)**:
+  - Đã tạo `01_AUTO_PROFILE_SYNC.sql` (trigger idempotent + backfill an toàn, mặc định `customer`, không ghi đè `super_admin`/`admin`) và `02_ACCEPTANCE_CHECK.sql` (chỉ đọc).
+  - Đã kiểm thử cô lập trên PGlite (PostgreSQL WASM): **PASS toàn bộ** (idempotent, chống nâng quyền giả mạo, đồng bộ `email_verified`, bảo toàn `super_admin`, `missing_profiles_count = 0`). **Chưa áp dụng lên DB production** — Owner cần chạy thủ công trong Supabase SQL Editor.
+- **Role-aware Menu, Header & 6 Ngôn ngữ thuần**:
+  - Nâng cấp menu tài khoản trong `AppLayout.tsx` hiển thị đầy đủ mục quản trị (`Quản trị hệ thống`, `Quản lý đối tác`, `Quản lý gian hàng`, `Trung tâm kiểm thử`, `Sức khỏe hệ thống`) và bộ chuyển đổi 4 không gian làm việc (`Du khách`, `Doanh nghiệp`, `Đối tác`, `Quản trị nền tảng`) cho `admin`/`super_admin`.
+  - Đẩy thanh menu ngang desktop lên `xl:` để loại bỏ va chạm menu / AI / bộ chọn ngôn ngữ ở `1024px–1280px`.
+  - Chuẩn hóa **2.514/2.514 khóa** trên đủ 6 ngôn ngữ (`vi-VN`, `en`, `zh-CN`, `ja-JP`, `ko-KR`, `es-419`, **100.0%**) + `V8_I18N` **51/51**; xóa nhãn `Demo` khỏi `account.rewardsPoints`, thay các chuỗi tiếng Anh còn sót trong `AccountPages.tsx`, `AuthPages.tsx`, `AppLayout.tsx` (footer & vai trò `Traveller`).
+- **Customer Zero — ROAR Coffee (`src/core/v8/roarCoffeePilot.ts` & tab `ROAR Coffee (Draft)` trên `/business`)**:
+  - Hồ sơ nháp đầy đủ (chi nhánh, giờ mở cửa, tọa độ OpenStreetMap, thực đơn 6 ngôn ngữ với giá số nguyên VND, mô phỏng QR Order & đặt bàn, checklist sẵn sàng). Giữ chặt `DRAFT_NOT_PUBLISHED` và `PAYMENTS OFF`.
+- **Trạng thái cổng thương mại**: `ENABLE_REAL_PAYMENTS`, PayOS, kích hoạt thương mại và search indexing (`noindex, nofollow`) tiếp tục **OFF**.
+- **Giới hạn môi trường**: Không có `.git` hoặc token GitHub/Vercel/Supabase trong container — Owner cần commit/push mã nguồn lên nhánh hardening, kiểm tra CI và áp dụng `supabase/USER_PROFILE_SYNC_UPGRADE/01_AUTO_PROFILE_SYNC.sql` nếu muốn bật đồng bộ hồ sơ tự động.
+
 ## Trạng thái tích hợp trung thực (Grand Final Hardening)
 - **Repository chính**: `https://github.com/taminhnghia/NTrip.git` (remote HEAD mới nhất đã xác minh: `6541262669138c40a9ed2c11b59e66e04ca2b9ec`, CI `52506532475`; trước đó: `9f17d014...` / `62b4b754...`)
 - **Nguồn hợp nhất**: `https://github.com/taminhnghia/NTrip-Pro.git` (`b9fd21c751d5b16f1ff458fd5ff186810f8d108f`, v1.9.2 — không chỉnh sửa, không xóa)

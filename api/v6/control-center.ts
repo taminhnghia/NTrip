@@ -1,4 +1,4 @@
-import { assertAuthorized, extractBearerToken, verifySupabaseBearerToken } from '../../server/lib/auth.js';
+import { assertAuthorized, resolveRequestPrincipal } from '../../server/lib/auth.js';
 import { getReleaseVersion } from '../../server/lib/releaseInfo.js';
 import { buildControlCenterSnapshot } from '../../server/lib/v6Commercial.js';
 import { sendJson, withApiHandler } from '../_utils.js';
@@ -6,8 +6,7 @@ import { sendJson, withApiHandler } from '../_utils.js';
 export default withApiHandler(['GET'], async ({ req, res, config, correlationId }) => {
   // Enforce admin RBAC whenever real auth is enabled; PUBLIC_DEMO serves non-sensitive status only
   if (config.flags.enableRealAuth || config.isProduction) {
-    const token = extractBearerToken(req.headers.authorization);
-    const principal = token ? await verifySupabaseBearerToken(token, config) : null;
+    const principal = await resolveRequestPrincipal(req.headers, config);
     assertAuthorized(principal, ['admin', 'super_admin', 'finance']);
   }
 

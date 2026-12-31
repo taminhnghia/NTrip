@@ -558,7 +558,7 @@ export const koPart1: Pick<
     wishlistTitle: '저장한 숙소',
     recentlyViewed: '최근 본 숙소',
     myItineraries: '내 일정',
-    rewardsPoints: '데모 리워드 포인트',
+    rewardsPoints: '리워드 포인트',
     emptyTrips: '아직 데모 예약이 없습니다.',
     emptyWishlist: '아직 저장한 숙소가 없습니다.',
   },

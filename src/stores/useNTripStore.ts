@@ -367,6 +367,7 @@ interface NTripStoreState {
   notifications: NotificationItem[];
   partnerApplications: PartnerApplication[];
   user: DemoUserProfile;
+  authHydrated: boolean;
   checkoutDraft: CheckoutDraft | null;
   toastMessage: string | null;
 
@@ -438,6 +439,7 @@ interface NTripStoreState {
     role: UserRole;
     rewardsPoints?: number;
   }) => void;
+  setAuthHydrated: (hydrated: boolean) => void;
   clearAuthenticatedUser: () => void;
   showToast: (message: string | null) => void;
   resetAllDemoData: () => void;
@@ -484,6 +486,7 @@ export const useNTripStore = create<NTripStoreState>()(
       notifications: APP_CONFIG.allowDemoData ? INITIAL_NOTIFICATIONS : [],
       partnerApplications: [],
       user: INITIAL_USER,
+      authHydrated: APP_CONFIG.isDemoLike,
       checkoutDraft: null,
       toastMessage: null,
 
@@ -1306,10 +1309,13 @@ export const useNTripStore = create<NTripStoreState>()(
             joinedYear: new Date().getFullYear(),
             isSignedIn: true,
           },
+          authHydrated: true,
         }),
+      setAuthHydrated: (authHydrated) => set({ authHydrated }),
       clearAuthenticatedUser: () =>
         set({
           user: GUEST_USER,
+          authHydrated: true,
           bookings: [],
           holds: [],
           checkoutDraft: null,

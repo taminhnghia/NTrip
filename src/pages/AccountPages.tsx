@@ -13,6 +13,7 @@ import { APP_CONFIG } from '@/config/appConfig';
 import { signOutSession } from '@/services/supabaseAuthClient';
 import { PropertyCard } from '@/components/property/PropertyCard';
 import { SmartImage } from '@/components/common/SmartImage';
+import { getRoleLabelKey } from '@/utils/roleLabel';
 
 const DEMO_ROLES: UserRole[] = [
   'guest', 'traveller', 'creator', 'affiliate', 'partner_applicant',
@@ -145,12 +146,12 @@ export function ProfilePage() {
               {user.isSignedIn ? user.name || user.email : t('v73.guestLabel')}
             </h1>
             <p className="text-xs text-[#64748B] mt-0.5">
-              {user.isSignedIn ? `${user.email} · ${user.role}` : t('v73.loginSubtitle')}
+              {user.isSignedIn ? `${user.email} · ${t(getRoleLabelKey(user.role))}` : t('v73.loginSubtitle')}
             </p>
             {user.isSignedIn && (
               <p className="text-xs text-[#00B8A9] font-semibold mt-1 inline-flex items-center gap-1 tabular-nums">
                 <Award className="h-3.5 w-3.5" />
-                {t('account.rewardsPoints')}: {user.rewardsPoints}
+                {t('account.rewardsPoints')}{APP_CONFIG.allowDemoData ? ` (${t('v21.experienceBadge')})` : ''}: {user.rewardsPoints}
               </p>
             )}
           </div>
@@ -268,7 +269,7 @@ export function ProfilePage() {
 }
 
 function CustomerSuperAppPanel() {
-  const { fmtPrice } = useI18n();
+  const { locale, t, fmtPrice } = useI18n();
   const user = useNTripStore((s) => s.user);
   const bookings = useNTripStore((s) => s.bookings);
   const showToast = useNTripStore((s) => s.showToast);
@@ -306,14 +307,14 @@ function CustomerSuperAppPanel() {
     a.download = `ntrip-my-data-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast('Exported your personal demo data JSON.');
+    showToast(t('v90.exportedDataToast'));
   };
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
       {/* Saved Destinations & Travel Preferences */}
       <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-4">
-        <h2 className="text-sm font-bold text-[#10233F]">Saved Destinations &amp; Travel Preferences</h2>
+        <h2 className="text-sm font-bold text-[#10233F]">{t('v90.savedDestPrefsTitle')}</h2>
         <div className="flex flex-wrap gap-2">
           {DESTINATIONS.slice(0, 8).map((dest) => {
             const active = savedDestinations.includes(dest.slug);
@@ -326,55 +327,55 @@ function CustomerSuperAppPanel() {
                   active ? 'border-[#0066FF] bg-[#EFF6FF] text-[#0066FF]' : 'border-[#E2E8F0] bg-white text-[#64748B]'
                 }`}
               >
-                {active ? '★ ' : ''}{dest.name.en}
+                {active ? '★ ' : ''}{dest.name[locale] || dest.name.vi}
               </button>
             );
           })}
         </div>
         <div className="grid grid-cols-3 gap-2 text-xs pt-2 border-t border-[#F1F5F9]">
           <select
-            aria-label="Travel pace"
+            aria-label={t('v73.paceLabel')}
             value={travelPrefs.pace}
             onChange={(e) => updateTravelPrefs({ pace: e.target.value as typeof travelPrefs.pace })}
             className="h-9 rounded-xl border border-[#E2E8F0] bg-white px-2"
           >
-            <option value="relaxed">Relaxed</option>
-            <option value="balanced">Balanced</option>
-            <option value="packed">Packed</option>
+            <option value="relaxed">{t('v90.paceRelaxed')}</option>
+            <option value="balanced">{t('v90.paceBalanced')}</option>
+            <option value="packed">{t('v90.pacePacked')}</option>
           </select>
           <select
-            aria-label="Budget preference"
+            aria-label={t('v73.budgetLabel')}
             value={travelPrefs.budgetBand}
             onChange={(e) => updateTravelPrefs({ budgetBand: e.target.value as typeof travelPrefs.budgetBand })}
             className="h-9 rounded-xl border border-[#E2E8F0] bg-white px-2"
           >
-            <option value="budget">Budget</option>
-            <option value="mid">Mid-range</option>
-            <option value="luxury">Luxury</option>
+            <option value="budget">{t('v90.budgetBudget')}</option>
+            <option value="mid">{t('v90.budgetMid')}</option>
+            <option value="luxury">{t('v90.budgetLuxury')}</option>
           </select>
           <select
-            aria-label="Preferred style"
+            aria-label={t('v90.savedDestPrefsTitle')}
             value={travelPrefs.preferredStyle}
             onChange={(e) => updateTravelPrefs({ preferredStyle: e.target.value as typeof travelPrefs.preferredStyle })}
             className="h-9 rounded-xl border border-[#E2E8F0] bg-white px-2"
           >
-            <option value="mountain">Mountain</option>
-            <option value="beach">Beach</option>
-            <option value="city">City</option>
-            <option value="culture">Culture</option>
-            <option value="food">Food</option>
+            <option value="mountain">{t('v90.styleMountain')}</option>
+            <option value="beach">{t('v90.styleBeach')}</option>
+            <option value="city">{t('v90.styleCity')}</option>
+            <option value="culture">{t('v90.styleCulture')}</option>
+            <option value="food">{t('v90.styleFood')}</option>
           </select>
         </div>
       </section>
 
       {/* Travel Companions */}
       <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
-        <h2 className="text-sm font-bold text-[#10233F]">Travel Companions ({companions.length})</h2>
+        <h2 className="text-sm font-bold text-[#10233F]">{t('v90.companionsTitle')} ({companions.length})</h2>
         <div className="flex gap-2">
           <input
             value={companionName}
             onChange={(e) => setCompanionName(e.target.value)}
-            placeholder="Companion full name"
+            placeholder={t('v90.companionPlaceholder')}
             className="flex-1 h-9 rounded-xl border border-[#E2E8F0] px-3 text-xs"
           />
           <button
@@ -383,18 +384,18 @@ function CustomerSuperAppPanel() {
               if (!companionName.trim()) return;
               addCompanion({ fullName: companionName.trim(), relationship: 'family', nationality: 'VN', dietaryNotes: '' });
               setCompanionName('');
-              showToast('Added travel companion.');
+              showToast(t('v90.companionAddedToast'));
             }}
             className="h-9 px-3 rounded-xl bg-[#0066FF] text-white text-xs font-semibold"
           >
-            Add
+            {t('v90.addBtn')}
           </button>
         </div>
         <ul className="space-y-1.5 text-xs">
           {companions.map((c) => (
             <li key={c.id} className="flex items-center justify-between rounded-lg bg-[#F6F8FC] px-3 py-2">
-              <span><strong>{c.fullName}</strong> · {c.relationship}</span>
-              <button type="button" onClick={() => removeCompanion(c.id)} className="text-[#DC2626] hover:underline">Remove</button>
+              <span><strong>{c.fullName}</strong></span>
+              <button type="button" onClick={() => removeCompanion(c.id)} className="text-[#DC2626] hover:underline">{t('v90.removeBtn')}</button>
             </li>
           ))}
         </ul>
@@ -402,9 +403,9 @@ function CustomerSuperAppPanel() {
 
       {/* Payment & Refund History Summary */}
       <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
-        <h2 className="text-sm font-bold text-[#10233F]">Payment &amp; Refund History ({bookings.length})</h2>
+        <h2 className="text-sm font-bold text-[#10233F]">{t('v90.paymentHistoryTitle')} ({bookings.length})</h2>
         {bookings.length === 0 ? (
-          <p className="text-xs text-[#64748B]">No completed transactions in this demo session yet.</p>
+          <p className="text-xs text-[#64748B]">{t('v90.paymentHistoryEmpty')}</p>
         ) : (
           <ul className="space-y-1.5 text-xs tabular-nums">
             {bookings.slice(0, 5).map((b) => (
@@ -419,7 +420,7 @@ function CustomerSuperAppPanel() {
 
       {/* Privacy, Consent & GDPR Account Controls */}
       <section className="rounded-2xl border border-[#E2E8F0] bg-white p-5 space-y-3">
-        <h2 className="text-sm font-bold text-[#10233F]">Privacy Settings &amp; Account Management</h2>
+        <h2 className="text-sm font-bold text-[#10233F]">{t('v90.privacyHeading')}</h2>
         <div className="grid grid-cols-2 gap-2 text-xs">
           <label className="flex items-center gap-2 cursor-pointer">
             <input
@@ -427,7 +428,7 @@ function CustomerSuperAppPanel() {
               checked={marketingPrefs.emailPromotions && !marketingPrefs.unsubscribedAll}
               onChange={(e) => updateMarketingPrefs({ emailPromotions: e.target.checked })}
             />
-            Marketing offers
+            {t('v90.marketingOffers')}
           </label>
           <label className="flex items-center gap-2 cursor-pointer">
             <input
@@ -435,7 +436,7 @@ function CustomerSuperAppPanel() {
               checked={marketingPrefs.unsubscribedAll}
               onChange={(e) => updateMarketingPrefs({ unsubscribedAll: e.target.checked })}
             />
-            Unsubscribe all emails
+            {t('v90.unsubAllEmails')}
           </label>
         </div>
         <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-[#F1F5F9]">
@@ -444,7 +445,7 @@ function CustomerSuperAppPanel() {
             onClick={handleExportMyData}
             className="h-9 px-3 rounded-xl border border-[#E2E8F0] text-xs font-semibold hover:border-[#0066FF]"
           >
-            Export My Data (JSON)
+            {t('v90.exportMyDataJson')}
           </button>
           {deletionRequestedAtIso ? (
             <button
@@ -452,30 +453,30 @@ function CustomerSuperAppPanel() {
               onClick={clearDeletionRequest}
               className="h-9 px-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs font-semibold"
             >
-              Deletion Requested · Undo
+              {t('v90.deletionUndoBtn')}
             </button>
           ) : (
             <>
               <input
                 value={confirmPhrase}
                 onChange={(e) => setConfirmPhrase(e.target.value)}
-                placeholder="Type DELETE MY ACCOUNT"
+                placeholder={t('v90.deletePhrasePlaceholder')}
                 className="h-9 rounded-xl border border-[#E2E8F0] px-2.5 text-[11px] w-44"
               />
               <button
                 type="button"
                 onClick={() => {
                   if (confirmPhrase.trim() !== 'DELETE MY ACCOUNT') {
-                    showToast('Type DELETE MY ACCOUNT to submit request.');
+                    showToast(t('v90.deletePhraseRequiredToast'));
                     return;
                   }
                   recordDeletionRequest();
                   setConfirmPhrase('');
-                  showToast('Account deletion request recorded (Demo).');
+                  showToast(t('v90.deleteRecordedToast'));
                 }}
                 className="h-9 px-3 rounded-xl border border-[#FECACA] text-[#DC2626] text-xs font-semibold hover:bg-red-50"
               >
-                Request Deletion
+                {t('v90.requestDeletionBtn')}
               </button>
             </>
           )}

@@ -359,6 +359,44 @@ function LocaleShell() {
   );
 }
 
+function SessionBootstrapper() {
+  const setAuthenticatedUser = useNTripStore((s) => s.setAuthenticatedUser);
+  const setAuthHydrated = useNTripStore((s) => s.setAuthHydrated);
+  const user = useNTripStore((s) => s.user);
+
+  useEffect(() => {
+    if (APP_CONFIG.isDemoLike || user.isSignedIn) {
+      setAuthHydrated(true);
+      return;
+    }
+    let active = true;
+    void (async () => {
+      const [{ restoreSessionOnce }, { mapServerRoleToUiRole }] = await Promise.all([
+        import('@/services/supabaseAuthClient'),
+        import('@/pages/AuthPages'),
+      ]);
+      const verified = await restoreSessionOnce();
+      if (!active) return;
+      if (verified.ok && verified.data) {
+        setAuthenticatedUser({
+          id: verified.data.id,
+          name: verified.data.fullName || verified.data.email.split('@')[0] || '',
+          email: verified.data.email,
+          role: mapServerRoleToUiRole(verified.data.role),
+          rewardsPoints: 0,
+        });
+      } else {
+        setAuthHydrated(true);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [setAuthHydrated, setAuthenticatedUser, user.isSignedIn]);
+
+  return null;
+}
+
 function RootRedirect() {
   const initial = detectInitialUiLocale();
   return <Navigate to={`/${initial || 'vi'}`} replace />;
@@ -368,6 +406,7 @@ export default function App() {
   return (
     <ErrorBoundary>
       <BrowserRouter>
+        <SessionBootstrapper />
         <Routes>
           <Route path="/" element={<RootRedirect />} />
           <Route path="/:locale/*" element={<LocaleShell />} />

@@ -38,14 +38,17 @@ import {
   requestAccountDeletion,
   requestPasswordRecovery,
   resendVerificationEmail,
+  restoreSessionOnce,
   signInWithEmail,
   signOutSession,
   signUpWithEmail,
+  syncPendingCallbackSession,
   updatePassword,
 } from '@/services/supabaseAuthClient';
+import { getRoleLabelKey } from '@/utils/roleLabel';
 import type { UserRole } from '@/types';
 
-function mapServerRoleToUiRole(serverRole?: string): UserRole {
+export function mapServerRoleToUiRole(serverRole?: string): UserRole {
   switch (serverRole) {
     case 'super_admin':
       return 'super_admin';
@@ -122,12 +125,11 @@ export function LoginPage() {
     }
 
     // Verify role from server when available, never trusting client metadata
-    const verified = await fetchCurrentSessionUser();
-    const effective = verified.ok && verified.data ? verified.data : result.data;
+    const effective = result.data;
     setAuthenticatedUser({
       id: effective.id,
-      name: effective.fullName || result.data.fullName || effective.email.split('@')[0] || '',
-      email: effective.email || result.data.email,
+      name: effective.fullName || effective.email.split('@')[0] || '',
+      email: effective.email,
       role: mapServerRoleToUiRole(effective.role),
       rewardsPoints: 0,
     });
@@ -666,6 +668,9 @@ export function AuthCallbackPage() {
         if (active) setErrorMsg(t('v73.msgCallbackError'));
         return;
       }
+      if (parsed.hasToken) {
+        await syncPendingCallbackSession();
+      }
       const verified = await fetchCurrentSessionUser();
       if (!active) return;
       if (!verified.ok || !verified.data) {
@@ -908,7 +913,7 @@ export function AccountSecurityPage() {
           </button>
         </div>
         <div className="text-xs text-[#475569] space-y-1">
-          <div>{user.email || t('v73.guestLabel')} · {user.role}</div>
+          <div>{user.email || t('v73.guestLabel')} · {t(getRoleLabelKey(user.role))}</div>
           <p className="text-[#64748B]">{t('v73.securityRoleNote')}</p>
         </div>
         {authReady && user.email && (
@@ -1009,6 +1014,8 @@ export function AccountSecurityPage() {
 export function AdminRouteGuard({ children }: { children: ReactNode }) {
   const { t, lp } = useI18n();
   const user = useNTripStore((s) => s.user);
+  const setAuthenticatedUser = useNTripStore((s) => s.setAuthenticatedUser);
+  const setAuthHydrated = useNTripStore((s) => s.setAuthHydrated);
   const [verifiedAllowed, setVerifiedAllowed] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -1018,21 +1025,28 @@ export function AdminRouteGuard({ children }: { children: ReactNode }) {
     }
     let active = true;
     const check = async () => {
-      const token = getInMemoryAccessToken();
-      if (!token) {
-        if (active) setVerifiedAllowed(false);
-        return;
-      }
-      const verified = await fetchCurrentSessionUser();
+      const verified = await restoreSessionOnce();
       if (!active) return;
-      const role = verified.ok && verified.data ? verified.data.role : '';
-      setVerifiedAllowed(role === 'admin' || role === 'super_admin');
+      if (verified.ok && verified.data) {
+        const mappedRole = mapServerRoleToUiRole(verified.data.role);
+        setAuthenticatedUser({
+          id: verified.data.id,
+          name: verified.data.fullName || verified.data.email.split('@')[0] || '',
+          email: verified.data.email,
+          role: mappedRole,
+          rewardsPoints: 0,
+        });
+        setVerifiedAllowed(verified.data.role === 'admin' || verified.data.role === 'super_admin');
+      } else {
+        setAuthHydrated(true);
+        setVerifiedAllowed(false);
+      }
     };
     void check();
     return () => {
       active = false;
     };
-  }, [user.id, user.role]);
+  }, [setAuthHydrated, setAuthenticatedUser, user.id, user.role]);
 
   if (APP_CONFIG.isDemoLike) {
     return <>{children}</>;

@@ -66,14 +66,18 @@ export function buildAuthCallbackUrl(locale: string): string {
   return origin ? `${origin}/${locale}/auth/callback` : `/${locale}/auth/callback`;
 }
 
-// Keep access token strictly in JS memory rather than localStorage
+// Keep access token strictly in JS memory rather than localStorage/sessionStorage.
+// Persistent reload sessions use server-set HttpOnly cookies via /api/v5/auth/session.
 let inMemoryAccessToken: string | null = null;
+let inMemoryRefreshToken: string | null = null;
 let inMemoryExpiresAtMs: number | null = null;
+let pendingSessionRestore: Promise<SupabaseAuthResult<SupabaseAuthUser>> | null = null;
 
 export function getInMemoryAccessToken(): string | null {
   if (!inMemoryAccessToken) return null;
   if (inMemoryExpiresAtMs && Date.now() >= inMemoryExpiresAtMs) {
-    clearInMemorySession();
+    inMemoryAccessToken = null;
+    inMemoryExpiresAtMs = null;
     return null;
   }
   return inMemoryAccessToken;
@@ -85,15 +89,81 @@ export function isInMemorySessionExpired(): boolean {
 
 export function clearInMemorySession(): void {
   inMemoryAccessToken = null;
+  inMemoryRefreshToken = null;
   inMemoryExpiresAtMs = null;
+  pendingSessionRestore = null;
 }
 
-function setInMemorySession(accessToken: string, expiresInSeconds?: number): void {
+function setInMemorySession(accessToken: string, expiresInSeconds?: number, refreshToken?: string | null): void {
   inMemoryAccessToken = accessToken;
+  if (refreshToken && refreshToken.length > 10) {
+    inMemoryRefreshToken = refreshToken;
+  }
   inMemoryExpiresAtMs =
     typeof expiresInSeconds === 'number' && Number.isFinite(expiresInSeconds) && expiresInSeconds > 0
       ? Date.now() + expiresInSeconds * 1000
       : null;
+}
+
+interface RawSessionUserPayload {
+  userId?: string;
+  id?: string;
+  email?: string;
+  fullName?: string;
+  phone?: string;
+  role?: string;
+  emailVerified?: boolean;
+}
+
+function normalizeServerSessionUser(raw?: RawSessionUserPayload | null): SupabaseAuthUser | null {
+  if (!raw) return null;
+  const resolvedId = (raw.userId || raw.id || '').trim();
+  if (!resolvedId) return null;
+  const email = (raw.email || '').trim();
+  return {
+    id: resolvedId,
+    email,
+    fullName: (raw.fullName || '').trim() || (email ? email.split('@')[0] : ''),
+    phone: (raw.phone || '').trim(),
+    emailVerified: Boolean(raw.emailVerified),
+    role: raw.role || 'customer',
+  };
+}
+
+async function syncServerSessionCookie(
+  accessToken: string,
+  refreshToken?: string | null,
+  expiresIn?: number
+): Promise<SupabaseAuthUser | null> {
+  try {
+    const resp = await fetch('/api/v5/auth/session', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'NTrip',
+      },
+      body: JSON.stringify({
+        accessToken,
+        ...(refreshToken ? { refreshToken } : {}),
+        ...(typeof expiresIn === 'number' && Number.isFinite(expiresIn) ? { expiresIn } : {}),
+      }),
+    });
+    if (!resp.ok) return null;
+    const json = (await resp.json()) as { user?: RawSessionUserPayload };
+    // Drop refresh token from JS memory once handed off to HttpOnly cookie
+    inMemoryRefreshToken = null;
+    return normalizeServerSessionUser(json.user);
+  } catch {
+    return null;
+  }
+}
+
+export async function syncPendingCallbackSession(): Promise<SupabaseAuthUser | null> {
+  const token = getInMemoryAccessToken();
+  if (!token) return null;
+  const expiresIn = inMemoryExpiresAtMs ? Math.max(60, Math.floor((inMemoryExpiresAtMs - Date.now()) / 1000)) : undefined;
+  return syncServerSessionCookie(token, inMemoryRefreshToken, expiresIn);
 }
 
 export async function signUpWithEmail(
@@ -132,6 +202,7 @@ export async function signUpWithEmail(
       email?: string;
       user?: { id?: string; email?: string; email_confirmed_at?: string | null };
       access_token?: string;
+      refresh_token?: string;
       expires_in?: number;
       msg?: string;
       error_description?: string;
@@ -152,7 +223,8 @@ export async function signUpWithEmail(
       };
     }
     if (json.access_token) {
-      setInMemorySession(json.access_token, json.expires_in);
+      setInMemorySession(json.access_token, json.expires_in, json.refresh_token);
+      await syncServerSessionCookie(json.access_token, json.refresh_token, json.expires_in);
     }
     return {
       ok: true,
@@ -191,6 +263,7 @@ export async function signInWithEmail(email: string, password: string): Promise<
     });
     const json = (await resp.json()) as {
       access_token?: string;
+      refresh_token?: string;
       expires_in?: number;
       user?: {
         id: string;
@@ -210,7 +283,21 @@ export async function signInWithEmail(email: string, password: string): Promise<
         message: json.error_description || json.msg || 'Invalid credentials.',
       };
     }
-    setInMemorySession(json.access_token, json.expires_in);
+    setInMemorySession(json.access_token, json.expires_in, json.refresh_token);
+    const serverVerified = await syncServerSessionCookie(json.access_token, json.refresh_token, json.expires_in);
+    if (serverVerified) {
+      return {
+        ok: true,
+        status: 'OK',
+        data: {
+          ...serverVerified,
+          email: serverVerified.email || json.user.email,
+          fullName: serverVerified.fullName || json.user.user_metadata?.full_name || json.user.email.split('@')[0] || '',
+          phone: serverVerified.phone || json.user.user_metadata?.phone || '',
+        },
+        message: 'Signed in.',
+      };
+    }
     // Role is read strictly from server-signed app_metadata, NEVER user_metadata
     return {
       ok: true,
@@ -234,6 +321,18 @@ export async function signOutSession(): Promise<SupabaseAuthResult> {
   const cfg = getPublicSupabaseConfig();
   const token = getInMemoryAccessToken();
   clearInMemorySession();
+  try {
+    await fetch('/api/v5/auth/session', {
+      method: 'DELETE',
+      credentials: 'same-origin',
+      headers: {
+        'X-Requested-With': 'NTrip',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
+  } catch {
+    // Also attempt direct logout below if token was present
+  }
   if (!cfg.enabled || !token) {
     return { ok: true, status: cfg.enabled ? 'OK' : 'DISABLED', message: 'Session cleared.' };
   }
@@ -357,6 +456,7 @@ export function consumeAuthCallbackFromHash(): {
   }
   const params = new URLSearchParams(hash);
   const accessToken = params.get('access_token');
+  const refreshToken = params.get('refresh_token');
   const expiresInRaw = params.get('expires_in');
   const type = params.get('type');
   const error = params.get('error_description') || params.get('error');
@@ -370,34 +470,34 @@ export function consumeAuthCallbackFromHash(): {
 
   if (accessToken) {
     const expiresIn = expiresInRaw ? Number(expiresInRaw) : undefined;
-    setInMemorySession(accessToken, Number.isFinite(expiresIn) ? expiresIn : undefined);
+    setInMemorySession(accessToken, Number.isFinite(expiresIn) ? expiresIn : undefined, refreshToken);
     return { hasToken: true, type, error: null };
   }
   return { hasToken: false, type, error };
 }
 
 /**
- * Verifies the active in-memory session against the NTrip backend (/api/v5/auth/session).
+ * Verifies the active session against the NTrip backend (/api/v5/auth/session).
+ * Sends in-memory Bearer token when available AND always sends same-origin HttpOnly cookies
+ * so F5 reload, new tabs, and direct /admin URLs restore the server-verified session.
  * Never trusts client-stored roles.
  */
 export async function fetchCurrentSessionUser(): Promise<SupabaseAuthResult<SupabaseAuthUser>> {
   const token = getInMemoryAccessToken();
-  if (!token) {
-    return { ok: false, status: 'DISABLED', errorCode: 'NO_SESSION', message: 'No active session.' };
-  }
   try {
     const resp = await fetch('/api/v5/auth/session', {
       method: 'GET',
-      headers: { Authorization: `Bearer ${token}` },
+      credentials: 'same-origin',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     });
     if (resp.status === 401) {
       clearInMemorySession();
-      return { ok: false, status: 'ERROR', errorCode: 'SESSION_EXPIRED', message: 'Session expired.' };
+      return { ok: false, status: 'ERROR', errorCode: 'SESSION_EXPIRED', message: 'No active session.' };
     }
     if (!resp.ok) {
-      // Fallback to Supabase /auth/v1/user if backend endpoint is unavailable
+      // Fallback to Supabase /auth/v1/user ONLY if we have a live in-memory token
       const cfg = getPublicSupabaseConfig();
-      if (!cfg.enabled) {
+      if (!cfg.enabled || !token) {
         return { ok: false, status: 'ERROR', errorCode: 'VERIFY_FAILED', message: 'Unable to verify session.' };
       }
       const userResp = await fetch(`${cfg.url}/auth/v1/user`, {
@@ -429,28 +529,30 @@ export async function fetchCurrentSessionUser(): Promise<SupabaseAuthResult<Supa
         message: 'Verified.',
       };
     }
-    const json = (await resp.json()) as {
-      user?: { id: string; email?: string; role: string; emailVerified: boolean };
-    };
-    if (!json.user) {
+    const json = (await resp.json()) as { user?: RawSessionUserPayload };
+    const normalized = normalizeServerSessionUser(json.user);
+    if (!normalized) {
       return { ok: false, status: 'ERROR', errorCode: 'VERIFY_FAILED', message: 'Invalid session payload.' };
     }
     return {
       ok: true,
       status: 'OK',
-      data: {
-        id: json.user.id,
-        email: json.user.email || '',
-        fullName: (json.user.email || '').split('@')[0] || '',
-        phone: '',
-        emailVerified: Boolean(json.user.emailVerified),
-        role: json.user.role || 'customer',
-      },
+      data: normalized,
       message: 'Verified.',
     };
   } catch {
     return { ok: false, status: 'ERROR', errorCode: 'NETWORK_ERROR', message: 'Unable to verify session.' };
   }
+}
+
+/** Deduplicated session bootstrap helper used by App mount and route guards. */
+export function restoreSessionOnce(): Promise<SupabaseAuthResult<SupabaseAuthUser>> {
+  if (!pendingSessionRestore) {
+    pendingSessionRestore = fetchCurrentSessionUser().finally(() => {
+      pendingSessionRestore = null;
+    });
+  }
+  return pendingSessionRestore;
 }
 
 export function getGoogleOAuthAuthorizeUrl(redirectTo: string): SupabaseAuthResult<{ url: string }> {
@@ -474,14 +576,15 @@ export function getGoogleOAuthAuthorizeUrl(redirectTo: string): SupabaseAuthResu
 
 export async function requestAccountDataExport(): Promise<SupabaseAuthResult<Record<string, unknown>>> {
   const token = getInMemoryAccessToken();
-  if (!token) {
-    return { ok: false, status: 'DISABLED', message: 'Sign in with a real account to export server data.' };
-  }
   try {
     const resp = await fetch('/api/v5/account/export', {
       method: 'GET',
-      headers: { Authorization: `Bearer ${token}` },
+      credentials: 'same-origin',
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     });
+    if (resp.status === 401) {
+      return { ok: false, status: 'DISABLED', message: 'Sign in with a real account to export server data.' };
+    }
     const json = (await resp.json()) as Record<string, unknown>;
     return resp.ok
       ? { ok: true, status: 'OK', data: json, message: 'Data export ready.' }
@@ -493,15 +596,20 @@ export async function requestAccountDataExport(): Promise<SupabaseAuthResult<Rec
 
 export async function requestAccountDeletion(reason = ''): Promise<SupabaseAuthResult> {
   const token = getInMemoryAccessToken();
-  if (!token) {
-    return { ok: false, status: 'DISABLED', message: 'Sign in with a real account to request deletion.' };
-  }
   try {
     const resp = await fetch('/api/v5/account/delete', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      credentials: 'same-origin',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Requested-With': 'NTrip',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
       body: JSON.stringify({ confirmPhrase: 'DELETE MY ACCOUNT', reason }),
     });
+    if (resp.status === 401) {
+      return { ok: false, status: 'DISABLED', message: 'Sign in with a real account to request deletion.' };
+    }
     return resp.ok
       ? { ok: true, status: 'OK', message: 'Deletion scheduled (30-day retention window).' }
       : { ok: false, status: 'ERROR', message: 'Deletion request failed.' };

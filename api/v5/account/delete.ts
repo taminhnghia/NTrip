@@ -1,9 +1,10 @@
 import { z } from 'zod';
 import {
   assertAuthorized,
+  assertSameOriginOrCustomHeader,
   buildAuditEvent,
   extractBearerToken,
-  verifySupabaseBearerToken,
+  resolveRequestPrincipal,
 } from '../../../server/lib/auth.js';
 import { ApiError } from '../../../server/lib/errors.js';
 import { readJsonBody, sendJson, withApiHandler } from '../../_utils.js';
@@ -14,8 +15,10 @@ const DeleteAccountSchema = z.object({
 });
 
 export default withApiHandler(['POST'], async ({ req, res, config, correlationId, ip }) => {
-  const token = extractBearerToken(req.headers.authorization);
-  const principal = token ? await verifySupabaseBearerToken(token, config) : null;
+  if (!extractBearerToken(req.headers.authorization)) {
+    assertSameOriginOrCustomHeader(req.headers, config);
+  }
+  const principal = await resolveRequestPrincipal(req.headers, config);
   assertAuthorized(principal, ['customer', 'creator', 'partner_staff', 'partner_owner']);
 
   const raw = await readJsonBody(req);

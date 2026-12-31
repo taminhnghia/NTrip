@@ -1,14 +1,12 @@
 import {
   assertAuthorized,
   buildAuditEvent,
-  extractBearerToken,
-  verifySupabaseBearerToken,
+  resolveRequestPrincipal,
 } from '../../../server/lib/auth.js';
 import { sendJson, withApiHandler } from '../../_utils.js';
 
 export default withApiHandler(['GET'], async ({ req, res, config, correlationId, ip }) => {
-  const token = extractBearerToken(req.headers.authorization);
-  const principal = token ? await verifySupabaseBearerToken(token, config) : null;
+  const principal = await resolveRequestPrincipal(req.headers, config);
   assertAuthorized(principal, ['customer', 'creator', 'partner_staff', 'partner_owner', 'finance', 'admin', 'super_admin']);
 
   const audit = buildAuditEvent({

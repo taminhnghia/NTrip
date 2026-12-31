@@ -5,7 +5,7 @@
  * - Unconfigured optional services report DISABLED cleanly without crashing.
  */
 
-import { assertAuthorized, extractBearerToken, verifySupabaseBearerToken } from '../../server/lib/auth.js';
+import { assertAuthorized, resolveRequestPrincipal } from '../../server/lib/auth.js';
 import { getReleaseVersion } from '../../server/lib/releaseInfo.js';
 import { sendJson, withApiHandler } from '../_utils.js';
 
@@ -24,8 +24,7 @@ export interface ServiceHealthItem {
 
 export default withApiHandler(['GET'], async ({ req, res, config, correlationId }) => {
   if (config.flags.enableRealAuth || config.isProduction) {
-    const token = extractBearerToken(req.headers.authorization);
-    const principal = token ? await verifySupabaseBearerToken(token, config) : null;
+    const principal = await resolveRequestPrincipal(req.headers, config);
     assertAuthorized(principal, ['admin', 'super_admin', 'finance']);
   }
 

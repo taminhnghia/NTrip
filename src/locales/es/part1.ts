@@ -558,7 +558,7 @@ export const esPart1: Pick<
     wishlistTitle: 'Lista de guardados',
     recentlyViewed: 'Vistos recientemente',
     myItineraries: 'Mis itinerarios',
-    rewardsPoints: 'Puntos Demo',
+    rewardsPoints: 'Puntos de recompensa',
     emptyTrips: 'Aún no tienes reservas demo.',
     emptyWishlist: 'Aún no tienes alojamientos guardados.',
   },
