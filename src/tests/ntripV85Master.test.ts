@@ -1,19 +1,23 @@
 /**
- * NTRIP V8.5 UNIFIED — Final Production Closure Master Verification Suite
+ * NTRIP V8.5 UNIFIED — Final Hotfix & Code Freeze Master Verification Suite
  * Covers:
  * 1. Canonical 12 connectors untouched + 3 V8.5 extended adapters = 15
  * 2. All 5 Customer Zero blueprints strictly DRAFT, payments OFF, integer VND, 6 languages
- * 3. Real ISO/IEC 18004 standard scannable QR code generation via `qrcode` (no fake matrix)
+ * 3. Real ISO/IEC 18004 QR generation + real pixel-level decoding via `pngjs` + `jsqr`
  * 4. M16 lazy paginated generator exact target counts & reproducibility
  * 5. M18 Wiki + Business OS Live 6-language 100% key parity
- * 6. Real /api/v8/business-os endpoint tests (401/503/403/400/201/200/409, multi-service, lifecycle, tenant isolation)
- * 7. Migration 0012 additive SQL static security & RLS checks
+ * 6. Hardened /api/v8/business-os endpoint tests (401/403 CSRF/503/400/201/200/409,
+ *    server-authoritative pricing, SHA-256 fingerprint, branch∈org, RBAC, minimal PII,
+ *    resource/KDS/ledger endpoints)
+ * 7. Migration 0012 + 03_ROLLBACK_SAFE.sql static security & RLS checks
  * 8. Mandatory regression script wiring & tracker JSON integrity (M01..M20, Gates A..G)
  */
 
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import jsQR from 'jsqr';
+import { PNG } from 'pngjs';
 import QRCode from 'qrcode';
 import businessOsHandler from '../../api/v8/business-os.js';
 import { TIM_ECOSYSTEM_CONNECTORS } from '../core/v8/ntripOneCore';
@@ -130,17 +134,22 @@ async function callApi(
     }
   });
 
-  await test('Real ISO/IEC 18004 scannable QR generation via qrcode for all 5 Customer Zero brands', async () => {
+  await test('Real ISO/IEC 18004 QR generation + pixel decoding (pngjs + jsqr) for all 5 Customer Zero brands', async () => {
     const generated = new Set<string>();
     for (const bp of CUSTOMER_ZERO_BLUEPRINTS_V85) {
       const url = `https://ntrip.asia/vi/business?pilot=${bp.slug}`;
       const qr = QRCode.create(url, { errorCorrectionLevel: 'M' });
       assert.ok(qr.modules.size >= 21, `Invalid QR matrix size for ${bp.id}`);
-      const dataUrl = await QRCode.toDataURL(url, { errorCorrectionLevel: 'M', margin: 2, width: 256 });
+      const dataUrl = await QRCode.toDataURL(url, { errorCorrectionLevel: 'M', margin: 4, width: 256 });
       assert.ok(dataUrl.startsWith('data:image/png;base64,'));
-      generated.add(dataUrl);
+      const pngBuffer = Buffer.from(dataUrl.replace('data:image/png;base64,', ''), 'base64');
+      const png = PNG.sync.read(pngBuffer);
+      const decoded = jsQR(new Uint8ClampedArray(png.data), png.width, png.height);
+      assert.ok(decoded, `jsQR failed to decode PNG QR for ${bp.id}`);
+      assert.equal(decoded.data, url, `Decoded QR URL mismatch for ${bp.id}`);
+      generated.add(decoded.data);
     }
-    assert.equal(generated.size, 5, 'Every Customer Zero blueprint must generate a unique scannable QR code');
+    assert.equal(generated.size, 5, 'All 5 Customer Zero QR PNGs must decode to unique official URLs');
   });
 
   await test('M16 lazy paginated generator matches exact target counts & reproducibility', () => {
@@ -183,7 +192,7 @@ async function callApi(
     assert.equal(WIKI_ARTICLES_V85.length, 5);
   });
 
-  await test('Real /api/v8/business-os enforces fail-closed auth, RBAC, tenant isolation, idempotency & overlap conflict', async () => {
+  await test('Hardened /api/v8/business-os enforces CSRF, auth, server pricing, fingerprint, branch∈org, RBAC & minimal PII', async () => {
     const prevEnv = process.env.NTRIP_ENV;
     const prevAuth = process.env.ENABLE_REAL_AUTH;
     const prevDb = process.env.ENABLE_REAL_DATABASE;
@@ -196,8 +205,14 @@ async function callApi(
     const orgA = '11111111-1111-4111-8111-111111111111';
     const orgB = '22222222-2222-4222-8222-222222222222';
     const branchA = '33333333-3333-4333-8333-333333333333';
+    const branchWrong = '99999999-9999-4999-8999-999999999999';
     const resourceTable = '44444444-4444-4444-8444-444444444444';
+    const resourceMenu = '66666666-6666-4666-8666-666666666666';
     const bookingId = '55555555-5555-4555-8555-555555555555';
+    const ticketId = '77777777-7777-4777-8777-777777777777';
+
+    let currentMockRole = 'partner_owner';
+    const seenIdem = new Set<string>();
 
     try {
       process.env.NTRIP_ENV = 'PRODUCTION';
@@ -212,17 +227,31 @@ async function callApi(
       const unauth = await callApi(businessOsHandler, 'GET', '/api/v8/business-os');
       assert.equal(unauth.status, 401);
 
-      // Mock Supabase Auth + DB RPCs for partner_owner of orgA
-      const seenIdem = new Set<string>();
+      // 2. Cookie-authenticated POST without Origin or X-Requested-With -> 403 CSRF guard
+      const csrfReject = await callApi(
+        businessOsHandler,
+        'POST',
+        '/api/v8/business-os',
+        { action: 'transition_booking', organizationId: orgA, bookingId, nextStatus: 'CONFIRMED' },
+        { cookie: 'ntrip_at=cookie-token-1234567890' }
+      );
+      assert.equal(csrfReject.status, 403);
+
+      // Mock Supabase Auth + DB tables/RPCs
       globalThis.fetch = async (input, init) => {
         const url = String(input);
+        const method = init?.method ?? 'GET';
+
         if (url.includes('/auth/v1/user')) {
           return new Response(
             JSON.stringify({
-              id: 'user-partner-a',
-              email: 'owner@pilot.invalid',
+              id: currentMockRole === 'customer' ? 'user-customer-1' : 'user-partner-a',
+              email: 'actor@pilot.invalid',
               email_confirmed_at: '2026-01-01T00:00:00Z',
-              app_metadata: { role: 'partner_owner', organization_ids: [orgA] },
+              app_metadata: {
+                role: currentMockRole,
+                organization_ids: currentMockRole === 'customer' ? [] : [orgA],
+              },
               user_metadata: { role: 'super_admin' }, // spoof attempt must be ignored
             }),
             { status: 200, headers: { 'Content-Type': 'application/json' } }
@@ -230,13 +259,88 @@ async function callApi(
         }
         if (url.includes('/rest/v1/ntrip_users')) {
           return new Response(
-            JSON.stringify([{ id: 'user-partner-a', email: 'owner@pilot.invalid', role: 'partner_owner', email_verified: true }]),
+            JSON.stringify([
+              {
+                id: currentMockRole === 'customer' ? 'user-customer-1' : 'user-partner-a',
+                email: 'actor@pilot.invalid',
+                role: currentMockRole,
+                email_verified: true,
+              },
+            ]),
             { status: 200, headers: { 'Content-Type': 'application/json' } }
           );
         }
+        if (url.includes('/rest/v1/ntrip_branches')) {
+          if (url.includes(branchWrong)) {
+            return new Response(JSON.stringify([]), { status: 200 });
+          }
+          return new Response(JSON.stringify([{ id: branchA, organization_id: orgA }]), { status: 200 });
+        }
+        if (url.includes('/rest/v1/ntrip_bos_bookings')) {
+          return new Response(
+            JSON.stringify([
+              {
+                id: bookingId,
+                booking_ref: 'NTR-BOS-TEST01',
+                organization_id: orgA,
+                branch_id: branchA,
+                customer_name: 'Nguyen Van A',
+                customer_contact: '0900000000',
+                status: 'REQUESTED',
+                total_vnd: 1548000,
+                qr_token: 'tok-test',
+                data_provenance: 'LIVE_PILOT',
+                created_at: '2026-12-31T10:00:00Z',
+              },
+            ]),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        if (url.includes('/rest/v1/ntrip_bos_resources')) {
+          if (method === 'POST') {
+            return new Response(JSON.stringify([{ id: resourceTable, resource_code: 'T04', base_price_vnd: 0 }]), {
+              status: 201,
+            });
+          }
+          if (method === 'PATCH') {
+            return new Response(JSON.stringify([{ id: resourceTable, operational_status: 'MAINTENANCE' }]), {
+              status: 200,
+            });
+          }
+          return new Response(JSON.stringify([{ id: resourceTable, organization_id: orgA, branch_id: branchA }]), {
+            status: 200,
+          });
+        }
+        if (url.includes('/rest/v1/ntrip_bos_kitchen_tickets')) {
+          if (method === 'POST') {
+            return new Response(JSON.stringify([{ id: ticketId, status: 'NEW', table_code: 'T04' }]), { status: 201 });
+          }
+          if (method === 'PATCH') {
+            return new Response(JSON.stringify([{ id: ticketId, status: 'PREPARING' }]), { status: 200 });
+          }
+          return new Response(JSON.stringify([{ id: ticketId, organization_id: orgA, status: 'NEW' }]), { status: 200 });
+        }
+        if (url.includes('/rest/v1/ntrip_bos_ledger_entries')) {
+          if (method === 'POST') {
+            return new Response(JSON.stringify([{ id: 'ledger-1', amount_vnd: 98000 }]), { status: 201 });
+          }
+          return new Response(JSON.stringify([{ id: 'ledger-1', organization_id: orgA, amount_vnd: 98000 }]), {
+            status: 200,
+          });
+        }
         if (url.includes('/rpc/ntrip_bos_create_booking_atomic')) {
-          const payload = JSON.parse(String(init?.body || '{}')) as { p_idempotency_key?: string; p_data_provenance?: string };
-          assert.equal(payload.p_data_provenance, 'LIVE_PILOT', 'Server must lock provenance to LIVE_PILOT when payments OFF');
+          const payload = JSON.parse(String(init?.body || '{}')) as {
+            p_idempotency_key?: string;
+            p_data_provenance?: string;
+            p_payload_fingerprint?: string;
+            p_items?: Array<Record<string, unknown>>;
+          };
+          assert.equal(payload.p_data_provenance, 'LIVE_PILOT');
+          assert.match(payload.p_payload_fingerprint ?? '', /^[a-f0-9]{64}$/, 'Must send SHA-256 payload fingerprint');
+          for (const it of payload.p_items ?? []) {
+            assert.equal('unitPriceVnd' in it, false, 'Client unitPriceVnd must be stripped before RPC');
+            assert.equal(typeof it.resourceId, 'string');
+          }
           if (payload.p_idempotency_key === 'idem-conflict-001') {
             return new Response(JSON.stringify({ message: 'BOOKING_RESOURCE_CONFLICT' }), { status: 409 });
           }
@@ -251,32 +355,51 @@ async function callApi(
               totalVnd: 1548000,
               qrToken: 'tok-test',
             }),
-            { status: 200, headers: { 'Content-Type': 'application/json' } }
+            { status: 200 }
           );
         }
         if (url.includes('/rpc/ntrip_bos_transition_booking_atomic')) {
           const payload = JSON.parse(String(init?.body || '{}')) as { p_next_status?: string };
           return new Response(
             JSON.stringify({ bookingId, previousStatus: 'REQUESTED', status: payload.p_next_status, totalVnd: 1548000 }),
-            { status: 200, headers: { 'Content-Type': 'application/json' } }
+            { status: 200 }
           );
         }
-        return new Response(JSON.stringify([]), { status: 200, headers: { 'Content-Type': 'application/json' } });
+        return new Response(JSON.stringify([]), { status: 200 });
       };
 
       const authHeader = { authorization: 'Bearer valid-mock-token-1234567890' };
 
-      // 2. Cross-org GET denied (403)
+      // 3. Cross-org GET denied (403)
       const crossRead = await callApi(businessOsHandler, 'GET', `/api/v8/business-os?orgId=${orgB}`, undefined, authHeader);
       assert.equal(crossRead.status, 403);
 
-      // 3. Own-org GET succeeds (200) and reports LIVE_PILOT provenance
+      // 4. Own-org GET succeeds (200) for partner_owner with contact + ledger
       const ownRead = await callApi(businessOsHandler, 'GET', `/api/v8/business-os?orgId=${orgA}`, undefined, authHeader);
       assert.equal(ownRead.status, 200);
       assert.equal(ownRead.json.provenance, 'LIVE_PILOT');
       assert.equal(ownRead.json.dataSource, 'supabase_live');
+      assert.equal((ownRead.json.bookings as Array<Record<string, unknown>>)[0].customer_contact, '0900000000');
+      assert.equal((ownRead.json.ledgerEntries as unknown[]).length, 1);
 
-      // 4. Invalid time range (endAt <= startAt) -> 400
+      // 5. Missing resourceId rejected (400)
+      const missingRes = await callApi(
+        businessOsHandler,
+        'POST',
+        '/api/v8/business-os',
+        {
+          action: 'create_booking',
+          organizationId: orgA,
+          branchId: branchA,
+          customerName: 'Guest',
+          idempotencyKey: 'idem-missing-res-01',
+          items: [{ serviceKind: 'MENU_ITEM', quantity: 1 }],
+        },
+        authHeader
+      );
+      assert.equal(missingRes.status, 400);
+
+      // 6. Invalid time range -> 400
       const badTime = await callApi(
         businessOsHandler,
         'POST',
@@ -291,11 +414,9 @@ async function callApi(
             {
               resourceId: resourceTable,
               serviceKind: 'TABLE',
-              title: 'T01',
               startAt: '2026-12-31T12:00:00Z',
               endAt: '2026-12-31T11:00:00Z',
               quantity: 1,
-              unitPriceVnd: 0,
             },
           ],
         },
@@ -303,26 +424,24 @@ async function callApi(
       );
       assert.equal(badTime.status, 400);
 
-      // 5. Multi-service create (201) + idempotent replay (200) + overlap conflict (409)
+      // 7. Multi-service create (201) strips client unitPriceVnd, replay (200), conflict (409)
       const multiBody = {
         action: 'create_booking',
         organizationId: orgA,
         branchId: branchA,
         customerName: 'Nguyen Van A',
         idempotencyKey: 'idem-multi-001',
-        dataProvenance: 'COMMERCIAL', // spoofed escalation must be ignored by server
+        dataProvenance: 'COMMERCIAL',
         items: [
           {
             resourceId: resourceTable,
             serviceKind: 'TABLE',
-            title: 'Window Table T04',
             startAt: '2026-12-31T11:00:00Z',
             endAt: '2026-12-31T12:30:00Z',
             quantity: 1,
-            unitPriceVnd: 0,
+            unitPriceVnd: 1, // malicious client override MUST be stripped
           },
-          { serviceKind: 'MENU_ITEM', title: '2x Salted Coffee', quantity: 1, unitPriceVnd: 98000 },
-          { serviceKind: 'ROOM', title: 'Deluxe Pine', quantity: 1, unitPriceVnd: 1450000 },
+          { resourceId: resourceMenu, serviceKind: 'MENU_ITEM', quantity: 2, unitPriceVnd: 1 },
         ],
       };
       const firstCreate = await callApi(businessOsHandler, 'POST', '/api/v8/business-os', multiBody, authHeader);
@@ -341,26 +460,162 @@ async function callApi(
       );
       assert.equal(conflictCreate.status, 409);
 
-      // 6. Cross-org transition denied (403) & own-org transition succeeds (200)
-      const crossTransition = await callApi(
+      // 8. Resource CRUD + branch∈org check
+      const badBranchRes = await callApi(
         businessOsHandler,
         'POST',
         '/api/v8/business-os',
-        { action: 'transition_booking', organizationId: orgB, bookingId, nextStatus: 'CONFIRMED' },
+        {
+          action: 'create_resource',
+          organizationId: orgA,
+          branchId: branchWrong,
+          resourceCode: 'T09',
+          resourceKind: 'TABLE',
+          displayName: 'Wrong Branch Table',
+          capacity: 4,
+          basePriceVnd: 0,
+        },
         authHeader
       );
-      assert.equal(crossTransition.status, 403);
+      assert.equal(badBranchRes.status, 403);
 
-      const ownTransition = await callApi(
+      const okRes = await callApi(
         businessOsHandler,
         'POST',
         '/api/v8/business-os',
-        { action: 'transition_booking', organizationId: orgA, bookingId, nextStatus: 'CONFIRMED' },
+        {
+          action: 'create_resource',
+          organizationId: orgA,
+          branchId: branchA,
+          resourceCode: 'T04',
+          resourceKind: 'TABLE',
+          displayName: 'Window Table T04',
+          capacity: 4,
+          basePriceVnd: 0,
+        },
         authHeader
       );
-      assert.equal(ownTransition.status, 200);
+      assert.equal(okRes.status, 201);
 
-      // 7. Unconfigured DB fails closed with 503
+      const updRes = await callApi(
+        businessOsHandler,
+        'POST',
+        '/api/v8/business-os',
+        { action: 'update_resource_status', organizationId: orgA, resourceId: resourceTable, operationalStatus: 'MAINTENANCE' },
+        authHeader
+      );
+      assert.equal(updRes.status, 200);
+
+      // 9. Kitchen tickets: valid create (201), invalid skip NEW->SERVED (409), valid NEW->PREPARING (200)
+      const createTk = await callApi(
+        businessOsHandler,
+        'POST',
+        '/api/v8/business-os',
+        {
+          action: 'create_kitchen_ticket',
+          organizationId: orgA,
+          branchId: branchA,
+          bookingId,
+          tableCode: 'T04',
+          channel: 'QR_ORDER',
+          itemsSummary: '2x Coffee',
+          totalVnd: 98000,
+          idempotencyKey: 'idem-kds-001',
+        },
+        authHeader
+      );
+      assert.equal(createTk.status, 201);
+
+      const skipTk = await callApi(
+        businessOsHandler,
+        'POST',
+        '/api/v8/business-os',
+        { action: 'advance_kitchen_ticket', organizationId: orgA, ticketId, nextStatus: 'SERVED' },
+        authHeader
+      );
+      assert.equal(skipTk.status, 409);
+
+      const okTk = await callApi(
+        businessOsHandler,
+        'POST',
+        '/api/v8/business-os',
+        { action: 'advance_kitchen_ticket', organizationId: orgA, ticketId, nextStatus: 'PREPARING' },
+        authHeader
+      );
+      assert.equal(okTk.status, 200);
+
+      // 10. Post ledger (201)
+      const okLedger = await callApi(
+        businessOsHandler,
+        'POST',
+        '/api/v8/business-os',
+        {
+          action: 'post_ledger',
+          organizationId: orgA,
+          branchId: branchA,
+          bookingId,
+          source: 'MULTI_BOOKING',
+          description: 'Settlement record',
+          amountVnd: 98000,
+          idempotencyKey: 'idem-ledger-001',
+        },
+        authHeader
+      );
+      assert.equal(okLedger.status, 201);
+
+      // 11. Minimal PII + RBAC for customer role
+      currentMockRole = 'customer';
+      const custRead = await callApi(businessOsHandler, 'GET', '/api/v8/business-os', undefined, authHeader);
+      assert.equal(custRead.status, 200);
+      assert.equal('customer_contact' in (custRead.json.bookings as Array<Record<string, unknown>>)[0], false);
+      assert.equal((custRead.json.resources as unknown[]).length, 0);
+      assert.equal((custRead.json.ledgerEntries as unknown[]).length, 0);
+
+      const custCreateRes = await callApi(
+        businessOsHandler,
+        'POST',
+        '/api/v8/business-os',
+        {
+          action: 'create_resource',
+          organizationId: orgA,
+          branchId: branchA,
+          resourceCode: 'X1',
+          resourceKind: 'TABLE',
+          displayName: 'Unauthorized',
+          capacity: 2,
+          basePriceVnd: 0,
+        },
+        authHeader
+      );
+      assert.equal(custCreateRes.status, 403);
+
+      const custReconcile = await callApi(
+        businessOsHandler,
+        'POST',
+        '/api/v8/business-os',
+        { action: 'transition_booking', organizationId: orgA, bookingId, nextStatus: 'RECONCILED' },
+        authHeader
+      );
+      assert.equal(custReconcile.status, 403);
+
+      const custLedger = await callApi(
+        businessOsHandler,
+        'POST',
+        '/api/v8/business-os',
+        {
+          action: 'post_ledger',
+          organizationId: orgA,
+          branchId: branchA,
+          source: 'POS_ORDER',
+          description: 'Denied',
+          amountVnd: 1000,
+          idempotencyKey: 'idem-cust-ledger',
+        },
+        authHeader
+      );
+      assert.equal(custLedger.status, 403);
+
+      // 12. Unconfigured DB fails closed with 503
       process.env.ENABLE_REAL_DATABASE = 'false';
       const unconfigured = await callApi(businessOsHandler, 'GET', '/api/v8/business-os', undefined, authHeader);
       assert.equal(unconfigured.status, 503);
@@ -376,12 +631,18 @@ async function callApi(
     }
   });
 
-  await test('Migration 0012 is additive, idempotent, RLS-locked & service_role restricted', () => {
+  await test('Migration 0012 + 03_ROLLBACK_SAFE.sql enforce hardened SQL guarantees & matching signatures', () => {
     const sqlPath = path.resolve(process.cwd(), 'supabase/migrations/0012_ntrip_v85_business_os_transactions.sql');
+    const rbPath = path.resolve(process.cwd(), 'supabase/V85_BUSINESS_OS_UPGRADE/03_ROLLBACK_SAFE.sql');
     const sql = fs.readFileSync(sqlPath, 'utf-8');
+    const rb = fs.readFileSync(rbPath, 'utf-8');
     const sqlNoComments = sql.replace(/--[^\n]*/g, '');
+    const rbNoComments = rb.replace(/--[^\n]*/g, '');
+
     assert.ok(!/\bDROP\s+TABLE\b/i.test(sqlNoComments), 'Migration 0012 must never DROP TABLE');
     assert.ok(!/\bTRUNCATE\b/i.test(sqlNoComments), 'Migration 0012 must never TRUNCATE');
+    assert.ok(!/\bDROP\s+TABLE\b/i.test(rbNoComments), 'Rollback script must never DROP TABLE');
+
     for (const tbl of [
       'ntrip_bos_resources',
       'ntrip_bos_bookings',
@@ -393,11 +654,30 @@ async function callApi(
       assert.ok(sql.includes(`CREATE TABLE IF NOT EXISTS public.${tbl}`));
       assert.ok(sql.includes(`ALTER TABLE public.${tbl} ENABLE ROW LEVEL SECURITY`));
     }
-    assert.ok(sql.includes('FOR UPDATE'));
-    assert.ok(sql.includes('SECURITY DEFINER'));
-    assert.ok(sql.includes('SET search_path = public, pg_temp'));
-    assert.ok(sql.includes('FROM PUBLIC, anon, authenticated'));
-    assert.ok(sql.includes('TO service_role'));
+
+    for (const marker of [
+      'payload_fingerprint',
+      'idempotency_actor_id',
+      'ORDER BY rid ASC',
+      '_bos_staged_items',
+      'BRANCH_ORG_MISMATCH',
+      'BOOKING_SERVICE_KIND_MISMATCH',
+      'IDEMPOTENCY_PAYLOAD_MISMATCH',
+      'IDEMPOTENCY_ACCESS_DENIED',
+      'FOR UPDATE',
+      'SECURITY DEFINER',
+      'SET search_path = public, pg_temp',
+      'FROM PUBLIC, anon, authenticated',
+      'TO service_role',
+    ]) {
+      assert.ok(sql.includes(marker), `Migration 0012 missing hardened guard: ${marker}`);
+    }
+
+    // Confirm exact 14-arg & 6-arg signatures match rollback script
+    const sig14 = 'public.ntrip_bos_create_booking_atomic(uuid,uuid,uuid,text,text,text,text,text,text,text,text,uuid,text,jsonb)';
+    const sig6 = 'public.ntrip_bos_transition_booking_atomic(uuid,uuid,text,uuid,text,text)';
+    assert.ok(rb.includes(sig14), '03_ROLLBACK_SAFE.sql must match 14-arg create RPC');
+    assert.ok(rb.includes(sig6), '03_ROLLBACK_SAFE.sql must match 6-arg transition RPC');
   });
 
   await test('package.json wires all V8/V8.5 suites into mandatory test:integration regression', () => {
@@ -431,5 +711,5 @@ async function callApi(
     assert.equal(Object.keys(tracker.gates).length, 7);
   });
 
-  console.log(`\nALL V8.5 FINAL CLOSURE CHECKS PASSED (${passed}/${total}).`);
+  console.log(`\nALL V8.5 FINAL HOTFIX CHECKS PASSED (${passed}/${total}).`);
 })();

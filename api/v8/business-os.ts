@@ -1,14 +1,16 @@
 /**
- * NTRIP V8.5 UNIFIED — Server-Backed Business Local OS & Multi-Service Booking API
+ * NTRIP V8.5 UNIFIED — Hardened Server-Backed Business Local OS API (Code Freeze)
  *
- * Security & Integrity Guarantees:
- * - Fail-closed authentication (401 when unauthenticated, 503 when DB unconfigured)
- * - Strict RBAC & tenant isolation (cross-org / cross-customer reads & mutations denied 403)
- * - Never trusts client-supplied `dataProvenance`, `role`, or `paymentStatus`
- * - Multi-service bookings (room, table, spa, staff, vehicle, tour, workshop, menu) execute
- *   atomically via `ntrip_bos_create_booking_atomic` with FOR UPDATE overlap locking
- * - Booking lifecycle transitions execute atomically via `ntrip_bos_transition_booking_atomic`
- *   and write append-only ledger & audit entries on reconciliation
+ * Security & Integrity Guarantees (P2):
+ * - Fail-closed authentication (401 unauthenticated, 503 when DB unconfigured)
+ * - CSRF protection (`assertSameOriginOrCustomHeader`) on cookie-authenticated POST mutations
+ * - Strict RBAC matrix: customer, creator, partner_staff, partner_owner, finance, admin, super_admin
+ * - Server-authoritative pricing (client unitPriceVnd NEVER accepted — DB resource base_price_vnd wins)
+ * - Scoped idempotency key + SHA-256 payload fingerprint + actor/tenant ownership verification
+ * - Relation checks: branch ∈ org, booking ∈ org+branch for tickets & ledger
+ * - Minimal PII: customers never receive other customers' contact details or org ledger rows
+ * - Real endpoints for resources (PMS/Spa/Fleet/Menu/Table/Tour/Workshop), multi-service bookings,
+ *   KDS kitchen ticket progression, and idempotent operational ledger entries
  */
 
 import crypto from 'node:crypto';
@@ -16,8 +18,11 @@ import { z } from 'zod';
 import { readJsonBody, sendJson, withApiHandler } from '../_utils.js';
 import {
   assertAuthorized,
+  assertSameOriginOrCustomHeader,
   assertTenantAccess,
   buildAuditEvent,
+  extractBearerToken,
+  extractSessionCookies,
   resolveRequestPrincipal,
   type AuthenticatedPrincipal,
 } from '../../server/lib/auth.js';
@@ -35,6 +40,16 @@ const SERVICE_KINDS = [
   'MENU_ITEM',
 ] as const;
 
+const RESOURCE_STATUSES = [
+  'AVAILABLE',
+  'CLEAN',
+  'OCCUPIED',
+  'DIRTY',
+  'MAINTENANCE',
+  'RENTED',
+  'INACTIVE',
+] as const;
+
 const BOOKING_STATUSES = [
   'REQUESTED',
   'CONFIRMED',
@@ -45,14 +60,15 @@ const BOOKING_STATUSES = [
   'CANCELLED',
 ] as const;
 
+const KITCHEN_STATUSES = ['NEW', 'PREPARING', 'READY', 'SERVED', 'VOIDED'] as const;
+
+// Strictly NO client-supplied unitPriceVnd — server computes prices from DB resources!
 const BookingItemSchema = z.object({
-  resourceId: z.string().uuid().optional().nullable(),
+  resourceId: z.string().uuid(),
   serviceKind: z.enum(SERVICE_KINDS),
-  title: z.string().trim().min(1).max(160),
   startAt: z.string().datetime().optional().nullable(),
   endAt: z.string().datetime().optional().nullable(),
   quantity: z.number().int().min(1).max(100),
-  unitPriceVnd: z.number().int().min(0).max(500_000_000),
 });
 
 const CreateBookingActionSchema = z.object({
@@ -74,6 +90,25 @@ const TransitionBookingActionSchema = z.object({
   note: z.string().trim().max(300).optional().nullable(),
 });
 
+const CreateResourceActionSchema = z.object({
+  action: z.literal('create_resource'),
+  organizationId: z.string().uuid(),
+  branchId: z.string().uuid(),
+  resourceCode: z.string().trim().min(2).max(40),
+  resourceKind: z.enum(SERVICE_KINDS),
+  displayName: z.string().trim().min(2).max(160),
+  capacity: z.number().int().min(1).max(1000),
+  basePriceVnd: z.number().int().min(0).max(500_000_000),
+  operationalStatus: z.enum(RESOURCE_STATUSES).optional(),
+});
+
+const UpdateResourceStatusActionSchema = z.object({
+  action: z.literal('update_resource_status'),
+  organizationId: z.string().uuid(),
+  resourceId: z.string().uuid(),
+  operationalStatus: z.enum(RESOURCE_STATUSES),
+});
+
 const CreateKitchenTicketActionSchema = z.object({
   action: z.literal('create_kitchen_ticket'),
   organizationId: z.string().uuid(),
@@ -84,6 +119,13 @@ const CreateKitchenTicketActionSchema = z.object({
   itemsSummary: z.string().trim().min(1).max(400),
   totalVnd: z.number().int().min(0).max(200_000_000),
   idempotencyKey: z.string().trim().min(8).max(120),
+});
+
+const AdvanceKitchenTicketActionSchema = z.object({
+  action: z.literal('advance_kitchen_ticket'),
+  organizationId: z.string().uuid(),
+  ticketId: z.string().uuid(),
+  nextStatus: z.enum(KITCHEN_STATUSES),
 });
 
 const PostLedgerActionSchema = z.object({
@@ -100,11 +142,18 @@ const PostLedgerActionSchema = z.object({
 const BusinessOsMutationSchema = z.discriminatedUnion('action', [
   CreateBookingActionSchema,
   TransitionBookingActionSchema,
+  CreateResourceActionSchema,
+  UpdateResourceStatusActionSchema,
   CreateKitchenTicketActionSchema,
+  AdvanceKitchenTicketActionSchema,
   PostLedgerActionSchema,
 ]);
 
-function resolveServerProvenance(config: { isProduction: boolean; allowDemoData: boolean; flags: { enableRealPayments: boolean } }) {
+function resolveServerProvenance(config: {
+  isProduction: boolean;
+  allowDemoData: boolean;
+  flags: { enableRealPayments: boolean };
+}) {
   if (config.isProduction) {
     return config.flags.enableRealPayments ? 'COMMERCIAL' : 'LIVE_PILOT';
   }
@@ -113,6 +162,10 @@ function resolveServerProvenance(config: { isProduction: boolean; allowDemoData:
 
 function isUuid(val: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(val);
+}
+
+function computePayloadFingerprint(value: unknown): string {
+  return crypto.createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
 
 function assertOrgAccess(principal: AuthenticatedPrincipal, organizationId: string, allowCustomerSelf = false) {
@@ -125,14 +178,46 @@ function assertOrgAccess(principal: AuthenticatedPrincipal, organizationId: stri
 function getQueryParam(reqUrl: string | undefined, key: string): string | null {
   if (!reqUrl) return null;
   try {
-    const parsed = new URL(reqUrl, 'https://ntrip.asia');
-    return parsed.searchParams.get(key);
+    return new URL(reqUrl, 'https://ntrip.asia').searchParams.get(key);
   } catch {
     return null;
   }
 }
 
+function sanitizeBookingForViewer(row: Record<string, unknown>, includeContact: boolean) {
+  const base = {
+    id: row.id,
+    booking_ref: row.booking_ref,
+    organization_id: row.organization_id,
+    branch_id: row.branch_id,
+    customer_name: row.customer_name,
+    status: row.status,
+    total_vnd: row.total_vnd,
+    qr_token: row.qr_token,
+    data_provenance: row.data_provenance,
+    created_at: row.created_at,
+  };
+  return includeContact ? { ...base, customer_contact: row.customer_contact ?? null } : base;
+}
+
+const KITCHEN_TRANSITIONS: Record<string, string[]> = {
+  NEW: ['PREPARING', 'VOIDED'],
+  PREPARING: ['READY', 'VOIDED'],
+  READY: ['SERVED', 'VOIDED'],
+  SERVED: [],
+  VOIDED: [],
+};
+
 export default withApiHandler(['GET', 'POST'], async ({ req, res, config, correlationId, ip }) => {
+  // Enforce CSRF guard on cookie-authenticated POST mutations
+  if (req.method === 'POST') {
+    const hasBearer = Boolean(extractBearerToken(req.headers.authorization));
+    const hasCookies = Boolean(extractSessionCookies(req.headers.cookie).accessToken);
+    if (hasCookies && !hasBearer) {
+      assertSameOriginOrCustomHeader(req.headers, config);
+    }
+  }
+
   const principal = await resolveRequestPrincipal(req.headers, config);
   if (!principal) {
     throw new ApiError(401, 'UNAUTHORIZED', 'Authentication required for Business OS.');
@@ -149,20 +234,38 @@ export default withApiHandler(['GET', 'POST'], async ({ req, res, config, correl
   const db = createSupabaseAdminClient(config);
   const provenance = resolveServerProvenance(config);
 
+  async function assertBranchInOrg(branchId: string, organizationId: string) {
+    const branch = await db.selectOne<Record<string, unknown>>('ntrip_branches', {
+      id: branchId,
+      organization_id: organizationId,
+    });
+    if (!branch) {
+      throw new ApiError(403, 'FORBIDDEN', 'Branch does not belong to the specified organization.');
+    }
+  }
+
+  async function assertBookingInOrg(bookingId: string, organizationId: string, branchId?: string) {
+    const booking = await db.selectOne<Record<string, unknown>>('ntrip_bos_bookings', {
+      id: bookingId,
+      organization_id: organizationId,
+    });
+    if (!booking || (branchId && String(booking.branch_id) !== branchId)) {
+      throw new ApiError(403, 'FORBIDDEN', 'Booking does not belong to the specified organization/branch.');
+    }
+  }
+
   if (req.method === 'GET') {
     const orgId = getQueryParam(req.url, 'orgId');
+    const branchId = getQueryParam(req.url, 'branchId');
     const isAdmin = principal.role === 'admin' || principal.role === 'super_admin' || principal.role === 'finance';
     const isPartner = principal.role === 'partner_owner' || principal.role === 'partner_staff';
 
     if (orgId) {
-      if (!isUuid(orgId)) {
-        throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid orgId UUID.');
-      }
-      if (!isAdmin) {
-        assertTenantAccess(principal, null, orgId);
-      }
-    } else if (!isAdmin && !isPartner && principal.role !== 'customer' && principal.role !== 'creator') {
-      throw new ApiError(403, 'FORBIDDEN', 'Insufficient permissions.');
+      if (!isUuid(orgId)) throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid orgId UUID.');
+      if (!isAdmin) assertTenantAccess(principal, null, orgId);
+    }
+    if (branchId && !isUuid(branchId)) {
+      throw new ApiError(400, 'VALIDATION_ERROR', 'Invalid branchId UUID.');
     }
 
     const filter: Record<string, string> = {};
@@ -175,10 +278,11 @@ export default withApiHandler(['GET', 'POST'], async ({ req, res, config, correl
         filter.customer_user_id = principal.userId;
       }
     }
+    if (branchId) filter.branch_id = branchId;
 
     const isOrgScopedOperator = isAdmin || (isPartner && Boolean(filter.organization_id));
 
-    const [bookings, resources, kitchenTickets, ledgerEntries] = await Promise.all([
+    const [rawBookings, resources, kitchenTickets, ledgerEntries] = await Promise.all([
       db.selectMany<Record<string, unknown>>('ntrip_bos_bookings', filter, {
         limit: 100,
         order: 'created_at.desc',
@@ -186,25 +290,33 @@ export default withApiHandler(['GET', 'POST'], async ({ req, res, config, correl
       isOrgScopedOperator
         ? db.selectMany<Record<string, unknown>>(
             'ntrip_bos_resources',
-            filter.organization_id ? { organization_id: filter.organization_id } : {},
+            filter.organization_id
+              ? { organization_id: filter.organization_id, ...(branchId ? { branch_id: branchId } : {}) }
+              : {},
             { limit: 150, order: 'created_at.asc' }
           )
         : Promise.resolve([]),
       isOrgScopedOperator
         ? db.selectMany<Record<string, unknown>>(
             'ntrip_bos_kitchen_tickets',
-            filter.organization_id ? { organization_id: filter.organization_id } : {},
+            filter.organization_id
+              ? { organization_id: filter.organization_id, ...(branchId ? { branch_id: branchId } : {}) }
+              : {},
             { limit: 100, order: 'created_at.desc' }
           )
         : Promise.resolve([]),
-      isOrgScopedOperator
+      isOrgScopedOperator && (isAdmin || principal.role === 'partner_owner')
         ? db.selectMany<Record<string, unknown>>(
             'ntrip_bos_ledger_entries',
-            filter.organization_id ? { organization_id: filter.organization_id } : {},
+            filter.organization_id
+              ? { organization_id: filter.organization_id, ...(branchId ? { branch_id: branchId } : {}) }
+              : {},
             { limit: 100, order: 'created_at.desc' }
           )
         : Promise.resolve([]),
     ]);
+
+    const bookings = rawBookings.map((b) => sanitizeBookingForViewer(b, isOrgScopedOperator));
 
     sendJson(res, 200, {
       ok: true,
@@ -212,6 +324,7 @@ export default withApiHandler(['GET', 'POST'], async ({ req, res, config, correl
       dataSource: 'supabase_live',
       provenance,
       actorRole: principal.role,
+      organizationId: filter.organization_id ?? null,
       bookings,
       resources,
       kitchenTickets,
@@ -233,7 +346,6 @@ export default withApiHandler(['GET', 'POST'], async ({ req, res, config, correl
   const input = parsed.data;
 
   if (input.action === 'create_booking') {
-    // Validate any timed items strictly have endAt > startAt
     for (const item of input.items) {
       if ((item.startAt && !item.endAt) || (!item.startAt && item.endAt)) {
         throw new ApiError(400, 'VALIDATION_ERROR', 'Both startAt and endAt must be supplied together.');
@@ -244,6 +356,19 @@ export default withApiHandler(['GET', 'POST'], async ({ req, res, config, correl
     }
 
     assertOrgAccess(principal, input.organizationId, true);
+    const fingerprint = computePayloadFingerprint({
+      action: input.action,
+      organizationId: input.organizationId,
+      branchId: input.branchId,
+      customerName: input.customerName.trim(),
+      items: input.items.map((i) => ({
+        resourceId: i.resourceId,
+        serviceKind: i.serviceKind,
+        startAt: i.startAt ?? null,
+        endAt: i.endAt ?? null,
+        quantity: i.quantity,
+      })),
+    });
 
     const bookingRef = `NTR-BOS-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const qrToken = crypto.randomBytes(16).toString('hex');
@@ -256,6 +381,7 @@ export default withApiHandler(['GET', 'POST'], async ({ req, res, config, correl
       p_customer_contact: input.customerContact ?? null,
       p_booking_ref: bookingRef,
       p_idempotency_key: input.idempotencyKey,
+      p_payload_fingerprint: fingerprint,
       p_qr_token: qrToken,
       p_data_provenance: provenance,
       p_notes: input.notes ?? null,
@@ -284,8 +410,12 @@ export default withApiHandler(['GET', 'POST'], async ({ req, res, config, correl
   }
 
   if (input.action === 'transition_booking') {
-    assertAuthorized(principal, ['partner_staff', 'partner_owner', 'finance', 'admin', 'super_admin']);
-    assertOrgAccess(principal, input.organizationId, false);
+    const isCustomerCancel =
+      (principal.role === 'customer' || principal.role === 'creator') && input.nextStatus === 'CANCELLED';
+    if (!isCustomerCancel) {
+      assertAuthorized(principal, ['partner_staff', 'partner_owner', 'finance', 'admin', 'super_admin']);
+      assertOrgAccess(principal, input.organizationId, false);
+    }
 
     const result = await db.callRpc<Record<string, unknown>>('ntrip_bos_transition_booking_atomic', {
       p_booking_id: input.bookingId,
@@ -296,18 +426,77 @@ export default withApiHandler(['GET', 'POST'], async ({ req, res, config, correl
       p_note: input.note ?? null,
     });
 
-    sendJson(res, 200, {
-      ok: true,
-      correlationId,
-      provenance,
-      result,
+    sendJson(res, 200, { ok: true, correlationId, provenance, result });
+    return;
+  }
+
+  if (input.action === 'create_resource') {
+    assertAuthorized(principal, ['partner_owner', 'admin', 'super_admin']);
+    assertOrgAccess(principal, input.organizationId, false);
+    await assertBranchInOrg(input.branchId, input.organizationId);
+
+    const resource = await db.insertRow<Record<string, unknown>>('ntrip_bos_resources', {
+      organization_id: input.organizationId,
+      branch_id: input.branchId,
+      resource_code: input.resourceCode.toUpperCase(),
+      resource_kind: input.resourceKind,
+      display_name: input.displayName,
+      capacity: input.capacity,
+      base_price_vnd: input.basePriceVnd,
+      operational_status: input.operationalStatus ?? 'AVAILABLE',
+      data_provenance: provenance,
     });
+
+    sendJson(res, 201, { ok: true, correlationId, provenance, resource });
+    return;
+  }
+
+  if (input.action === 'update_resource_status') {
+    assertAuthorized(principal, ['partner_staff', 'partner_owner', 'admin', 'super_admin']);
+    assertOrgAccess(principal, input.organizationId, false);
+    const existing = await db.selectOne<Record<string, unknown>>('ntrip_bos_resources', {
+      id: input.resourceId,
+      organization_id: input.organizationId,
+    });
+    if (!existing) {
+      throw new ApiError(404, 'NOT_FOUND', 'Resource not found in organization.');
+    }
+    const resp = await fetch(
+      `${config.supabase.url}/rest/v1/ntrip_bos_resources?id=eq.${encodeURIComponent(input.resourceId)}&organization_id=eq.${encodeURIComponent(input.organizationId)}`,
+      {
+        method: 'PATCH',
+        headers: {
+          apikey: config.supabase.serviceRoleKey,
+          Authorization: `Bearer ${config.supabase.serviceRoleKey}`,
+          'Content-Type': 'application/json',
+          Prefer: 'return=representation',
+        },
+        body: JSON.stringify({ operational_status: input.operationalStatus, updated_at: new Date().toISOString() }),
+        signal: AbortSignal.timeout(10_000),
+      }
+    );
+    if (!resp.ok) throw new ApiError(502, 'INTERNAL_ERROR', 'Failed to update resource status.');
+    const rows = (await resp.json()) as Record<string, unknown>[];
+    sendJson(res, 200, { ok: true, correlationId, provenance, resource: rows[0] ?? null });
     return;
   }
 
   if (input.action === 'create_kitchen_ticket') {
     assertAuthorized(principal, ['partner_staff', 'partner_owner', 'admin', 'super_admin']);
     assertOrgAccess(principal, input.organizationId, false);
+    await assertBranchInOrg(input.branchId, input.organizationId);
+    if (input.bookingId) {
+      await assertBookingInOrg(input.bookingId, input.organizationId, input.branchId);
+    }
+
+    const fingerprint = computePayloadFingerprint({
+      action: input.action,
+      organizationId: input.organizationId,
+      branchId: input.branchId,
+      tableCode: input.tableCode,
+      itemsSummary: input.itemsSummary,
+      totalVnd: input.totalVnd,
+    });
 
     const row = await db.insertRow<Record<string, unknown>>('ntrip_bos_kitchen_tickets', {
       organization_id: input.organizationId,
@@ -319,6 +508,7 @@ export default withApiHandler(['GET', 'POST'], async ({ req, res, config, correl
       total_vnd: input.totalVnd,
       status: 'NEW',
       idempotency_key: input.idempotencyKey,
+      payload_fingerprint: fingerprint,
       data_provenance: provenance,
     });
 
@@ -326,9 +516,56 @@ export default withApiHandler(['GET', 'POST'], async ({ req, res, config, correl
     return;
   }
 
+  if (input.action === 'advance_kitchen_ticket') {
+    assertAuthorized(principal, ['partner_staff', 'partner_owner', 'admin', 'super_admin']);
+    assertOrgAccess(principal, input.organizationId, false);
+    const existing = await db.selectOne<Record<string, unknown>>('ntrip_bos_kitchen_tickets', {
+      id: input.ticketId,
+      organization_id: input.organizationId,
+    });
+    if (!existing) {
+      throw new ApiError(404, 'NOT_FOUND', 'Kitchen ticket not found in organization.');
+    }
+    const allowedNext = KITCHEN_TRANSITIONS[String(existing.status)] ?? [];
+    if (!allowedNext.includes(input.nextStatus)) {
+      throw new ApiError(409, 'CONFLICT', `Cannot transition ticket from ${String(existing.status)} to ${input.nextStatus}.`);
+    }
+    const resp = await fetch(
+      `${config.supabase.url}/rest/v1/ntrip_bos_kitchen_tickets?id=eq.${encodeURIComponent(input.ticketId)}&organization_id=eq.${encodeURIComponent(input.organizationId)}`,
+      {
+        method: 'PATCH',
+        headers: {
+          apikey: config.supabase.serviceRoleKey,
+          Authorization: `Bearer ${config.supabase.serviceRoleKey}`,
+          'Content-Type': 'application/json',
+          Prefer: 'return=representation',
+        },
+        body: JSON.stringify({ status: input.nextStatus, updated_at: new Date().toISOString() }),
+        signal: AbortSignal.timeout(10_000),
+      }
+    );
+    if (!resp.ok) throw new ApiError(502, 'INTERNAL_ERROR', 'Failed to advance kitchen ticket.');
+    const rows = (await resp.json()) as Record<string, unknown>[];
+    sendJson(res, 200, { ok: true, correlationId, provenance, ticket: rows[0] ?? null });
+    return;
+  }
+
   // post_ledger
   assertAuthorized(principal, ['partner_owner', 'finance', 'admin', 'super_admin']);
   assertOrgAccess(principal, input.organizationId, false);
+  await assertBranchInOrg(input.branchId, input.organizationId);
+  if (input.bookingId) {
+    await assertBookingInOrg(input.bookingId, input.organizationId, input.branchId);
+  }
+
+  const fingerprint = computePayloadFingerprint({
+    action: input.action,
+    organizationId: input.organizationId,
+    branchId: input.branchId,
+    source: input.source,
+    amountVnd: input.amountVnd,
+    description: input.description,
+  });
 
   const entry = await db.insertRow<Record<string, unknown>>('ntrip_bos_ledger_entries', {
     organization_id: input.organizationId,
@@ -338,6 +575,7 @@ export default withApiHandler(['GET', 'POST'], async ({ req, res, config, correl
     description: input.description,
     amount_vnd: input.amountVnd,
     idempotency_key: input.idempotencyKey,
+    payload_fingerprint: fingerprint,
     actor_user_id: principal.userId,
     data_provenance: provenance,
   });

@@ -19,6 +19,7 @@ export interface BusinessOsLiveCopy {
   serviceKindRoom: string;
   serviceKindTable: string;
   serviceKindSpa: string;
+  serviceKindStaff: string;
   serviceKindVehicle: string;
   serviceKindTour: string;
   serviceKindWorkshop: string;
@@ -30,8 +31,10 @@ export interface BusinessOsLiveCopy {
   endTimeLabel: string;
   qtyLabel: string;
   createBookingBtn: string;
+  submittingLabel: string;
   bookingCreatedMsg: string;
   bookingOverlapMsg: string;
+  bookingErrorMsg: string;
   bookingQueueTitle: string;
   emptyBookingsMsg: string;
   advanceStatusBtn: string;
@@ -39,6 +42,23 @@ export interface BusinessOsLiveCopy {
   qrModalHint: string;
   qrDownloadLabel: string;
   provenanceLabel: string;
+  orgIdLabel: string;
+  branchIdLabel: string;
+  resourceSelectLabel: string;
+  noResourcesHint: string;
+  serverPriceNote: string;
+  createResourceTitle: string;
+  resourceCodePlaceholder: string;
+  resourceNamePlaceholder: string;
+  resourceCapacityPlaceholder: string;
+  resourcePricePlaceholder: string;
+  createResourceBtn: string;
+  resourceCreatedMsg: string;
+  kdsLiveTitle: string;
+  ledgerLiveTitle: string;
+  emptyKitchenMsg: string;
+  emptyLedgerMsg: string;
+  advanceTicketBtn: string;
   statusLabels: Record<
     'REQUESTED' | 'CONFIRMED' | 'CHECKED_IN' | 'IN_SERVICE' | 'COMPLETED' | 'RECONCILED' | 'CANCELLED',
     string
@@ -59,7 +79,8 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     multiBookingSubtitle: 'Kiểm tra chống trùng lịch bằng transaction phía server, lưu nhật ký giao dịch và idempotency key.',
     serviceKindRoom: 'Phòng lưu trú',
     serviceKindTable: 'Bàn ăn / Café',
-    serviceKindSpa: 'Spa / Kỹ thuật viên',
+    serviceKindSpa: 'Phòng Spa',
+    serviceKindStaff: 'Nhân viên / KTV',
     serviceKindVehicle: 'Thuê xe',
     serviceKindTour: 'Tour',
     serviceKindWorkshop: 'Workshop',
@@ -71,8 +92,10 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     endTimeLabel: 'Kết thúc',
     qtyLabel: 'SL',
     createBookingBtn: 'Tạo booking nguyên tử',
-    bookingCreatedMsg: 'Đã tạo booking đa dịch vụ',
+    submittingLabel: 'Đang xác nhận server...',
+    bookingCreatedMsg: 'Đã xác nhận booking trên server',
     bookingOverlapMsg: 'Khung giờ tài nguyên bị trùng (bị chặn bởi khóa transaction).',
+    bookingErrorMsg: 'Server từ chối yêu cầu',
     bookingQueueTitle: 'Quy trình xử lý booking: Tiếp nhận → Xác nhận → Phục vụ → Hoàn tất → Đối soát',
     emptyBookingsMsg: 'Chưa có booking nào trong danh sách.',
     advanceStatusBtn: 'Chuyển bước tiếp',
@@ -80,6 +103,23 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     qrModalHint: 'Mã QR chuẩn ISO/IEC 18004 — quét trực tiếp bằng camera điện thoại.',
     qrDownloadLabel: 'Tải PNG',
     provenanceLabel: 'Nguồn dữ liệu',
+    orgIdLabel: 'Mã tổ chức (UUID thật)',
+    branchIdLabel: 'Mã chi nhánh (UUID thật)',
+    resourceSelectLabel: 'Chọn tài nguyên server',
+    noResourcesHint: 'Chưa có tài nguyên nào trên server cho chi nhánh này. Hãy đồng bộ hoặc tạo tài nguyên thật bên dưới.',
+    serverPriceNote: 'Giá VND do server tự tính từ tài nguyên gốc trong cơ sở dữ liệu.',
+    createResourceTitle: 'Tạo tài nguyên thật trên server (Chủ / Quản trị)',
+    resourceCodePlaceholder: 'Mã (vd: T04)',
+    resourceNamePlaceholder: 'Tên hiển thị',
+    resourceCapacityPlaceholder: 'Sức chứa',
+    resourcePricePlaceholder: 'Đơn giá VND',
+    createResourceBtn: 'Lưu tài nguyên',
+    resourceCreatedMsg: 'Đã tạo tài nguyên trên server',
+    kdsLiveTitle: 'Phiếu bếp / KDS đồng bộ server',
+    ledgerLiveTitle: 'Sổ cái vận hành đồng bộ server',
+    emptyKitchenMsg: 'Chưa có phiếu bếp nào trên server.',
+    emptyLedgerMsg: 'Chưa có bút toán nào (hoặc vai trò hiện tại bị giới hạn quyền xem).',
+    advanceTicketBtn: 'Bước KDS tiếp',
     statusLabels: {
       REQUESTED: 'Mới tiếp nhận',
       CONFIRMED: 'Đã xác nhận',
@@ -103,7 +143,8 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     multiBookingSubtitle: 'Server-side transactional overlap guard with idempotency keys and append-only audit log.',
     serviceKindRoom: 'Room / Stay',
     serviceKindTable: 'Restaurant / Café Table',
-    serviceKindSpa: 'Spa / Therapist',
+    serviceKindSpa: 'Spa Room',
+    serviceKindStaff: 'Staff / Therapist',
     serviceKindVehicle: 'Vehicle Rental',
     serviceKindTour: 'Tour',
     serviceKindWorkshop: 'Workshop',
@@ -115,8 +156,10 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     endTimeLabel: 'End',
     qtyLabel: 'Qty',
     createBookingBtn: 'Create Atomic Booking',
-    bookingCreatedMsg: 'Multi-service booking created',
+    submittingLabel: 'Confirming with server...',
+    bookingCreatedMsg: 'Server confirmed multi-service booking',
     bookingOverlapMsg: 'Resource slot conflict blocked by transactional lock.',
+    bookingErrorMsg: 'Server rejected request',
     bookingQueueTitle: 'Booking lifecycle: Requested → Confirmed → In Service → Completed → Reconciled',
     emptyBookingsMsg: 'No bookings recorded yet.',
     advanceStatusBtn: 'Next Step',
@@ -124,6 +167,23 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     qrModalHint: 'Standard ISO/IEC 18004 QR code — scannable with any phone camera.',
     qrDownloadLabel: 'Download PNG',
     provenanceLabel: 'Data provenance',
+    orgIdLabel: 'Organization ID (real UUID)',
+    branchIdLabel: 'Branch ID (real UUID)',
+    resourceSelectLabel: 'Select server resource',
+    noResourcesHint: 'No server resources loaded for this branch yet. Sync or create a real resource below.',
+    serverPriceNote: 'VND pricing is calculated strictly server-side from database resources.',
+    createResourceTitle: 'Create Real Server Resource (Owner / Admin)',
+    resourceCodePlaceholder: 'Code (e.g. T04)',
+    resourceNamePlaceholder: 'Display name',
+    resourceCapacityPlaceholder: 'Capacity',
+    resourcePricePlaceholder: 'Base VND',
+    createResourceBtn: 'Save Resource',
+    resourceCreatedMsg: 'Resource created on server',
+    kdsLiveTitle: 'Server-Synced Kitchen / KDS Tickets',
+    ledgerLiveTitle: 'Server-Synced Operational Ledger',
+    emptyKitchenMsg: 'No kitchen tickets found on server.',
+    emptyLedgerMsg: 'No ledger entries available (or hidden for current role).',
+    advanceTicketBtn: 'Advance KDS',
     statusLabels: {
       REQUESTED: 'Requested',
       CONFIRMED: 'Confirmed',
@@ -147,7 +207,8 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     multiBookingSubtitle: '服务端事务级防冲突锁，支持幂等键与审计日志。',
     serviceKindRoom: '住宿客房',
     serviceKindTable: '餐厅/咖啡桌位',
-    serviceKindSpa: '水疗/技师',
+    serviceKindSpa: '水疗包厢',
+    serviceKindStaff: '技师/员工',
     serviceKindVehicle: '租车',
     serviceKindTour: '路线游',
     serviceKindWorkshop: '工作坊',
@@ -159,8 +220,10 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     endTimeLabel: '结束',
     qtyLabel: '数量',
     createBookingBtn: '创建原子预订',
-    bookingCreatedMsg: '已创建多服务预订',
+    submittingLabel: '正在向服务器确认...',
+    bookingCreatedMsg: '服务器已确认多服务预订',
     bookingOverlapMsg: '资源时段冲突，已被事务锁拦截。',
+    bookingErrorMsg: '服务器拒绝请求',
     bookingQueueTitle: '订单流程：待接单 → 已确认 → 服务中 → 已完成 → 已对账',
     emptyBookingsMsg: '暂无预订记录。',
     advanceStatusBtn: '下一步',
@@ -168,6 +231,23 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     qrModalHint: '标准 ISO/IEC 18004 二维码，支持手机相机直接扫码。',
     qrDownloadLabel: '下载 PNG',
     provenanceLabel: '数据来源',
+    orgIdLabel: '组织 ID（真实 UUID）',
+    branchIdLabel: '门店 ID（真实 UUID）',
+    resourceSelectLabel: '选择服务器资源',
+    noResourcesHint: '当前门店尚无服务器资源，请同步或在下方创建。',
+    serverPriceNote: '越南盾金额由服务端根据数据库资源价格严格计算。',
+    createResourceTitle: '创建真实服务器资源（店主/管理员）',
+    resourceCodePlaceholder: '编码（如 T04）',
+    resourceNamePlaceholder: '显示名称',
+    resourceCapacityPlaceholder: '容量',
+    resourcePricePlaceholder: '单价 VND',
+    createResourceBtn: '保存资源',
+    resourceCreatedMsg: '服务器已创建资源',
+    kdsLiveTitle: '服务器同步厨房/KDS工单',
+    ledgerLiveTitle: '服务器同步运营账本',
+    emptyKitchenMsg: '服务器暂无厨房工单。',
+    emptyLedgerMsg: '暂无账本记录（或当前角色无查看权限）。',
+    advanceTicketBtn: '推进 KDS',
     statusLabels: {
       REQUESTED: '待接单',
       CONFIRMED: '已确认',
@@ -191,7 +271,8 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     multiBookingSubtitle: 'サーバー側トランザクションで重複予約を防止し、冪等キーと監査ログを記録します。',
     serviceKindRoom: '客室・宿泊',
     serviceKindTable: 'テーブル席',
-    serviceKindSpa: 'スパ・担当',
+    serviceKindSpa: 'スパ個室',
+    serviceKindStaff: 'スタッフ・担当',
     serviceKindVehicle: 'レンタカー',
     serviceKindTour: 'ツアー',
     serviceKindWorkshop: 'ワークショップ',
@@ -203,8 +284,10 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     endTimeLabel: '終了',
     qtyLabel: '数量',
     createBookingBtn: '予約を確定作成',
-    bookingCreatedMsg: '複合予約を作成しました',
+    submittingLabel: 'サーバー確認中...',
+    bookingCreatedMsg: 'サーバーで複合予約が確定しました',
     bookingOverlapMsg: '時間枠の重複をトランザクションロックで防止しました。',
+    bookingErrorMsg: 'サーバーがリクエストを拒否しました',
     bookingQueueTitle: '処理フロー：受付 → 確認 → サービス中 → 完了 → 精算照合',
     emptyBookingsMsg: 'まだ予約がありません。',
     advanceStatusBtn: '次の工程へ',
@@ -212,6 +295,23 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     qrModalHint: 'ISO/IEC 18004 標準QRコード（スマホカメラで読取可能）。',
     qrDownloadLabel: 'PNG保存',
     provenanceLabel: 'データ区分',
+    orgIdLabel: '組織ID（実UUID）',
+    branchIdLabel: '拠点ID（実UUID）',
+    resourceSelectLabel: 'サーバー資源を選択',
+    noResourcesHint: 'この拠点のサーバー資源が未登録です。同期または下で作成してください。',
+    serverPriceNote: 'VND金額はデータベースの資源マスタからサーバー側で厳密に計算されます。',
+    createResourceTitle: 'サーバー資源を登録（オーナー/管理者）',
+    resourceCodePlaceholder: 'コード（例: T04）',
+    resourceNamePlaceholder: '表示名',
+    resourceCapacityPlaceholder: '定員',
+    resourcePricePlaceholder: '基本単価 VND',
+    createResourceBtn: '資源を保存',
+    resourceCreatedMsg: 'サーバーに資源を登録しました',
+    kdsLiveTitle: 'サーバー同期 キッチン/KDS伝票',
+    ledgerLiveTitle: 'サーバー同期 運用台帳',
+    emptyKitchenMsg: 'サーバーにキッチン伝票がありません。',
+    emptyLedgerMsg: '台帳記録がありません（または現在の権限では非表示）。',
+    advanceTicketBtn: 'KDS進行',
     statusLabels: {
       REQUESTED: '受付済',
       CONFIRMED: '確認済',
@@ -235,7 +335,8 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     multiBookingSubtitle: '서버 트랜잭션 잠금으로 중복 예약을 차단하며 멱등 키와 감사 로그를 기록합니다.',
     serviceKindRoom: '숙박 객실',
     serviceKindTable: '식당/카페 테이블',
-    serviceKindSpa: '스파/테라피스트',
+    serviceKindSpa: '스파 룸',
+    serviceKindStaff: '직원/테라피스트',
     serviceKindVehicle: '차량 대여',
     serviceKindTour: '투어',
     serviceKindWorkshop: '워크숍',
@@ -247,8 +348,10 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     endTimeLabel: '종료',
     qtyLabel: '수량',
     createBookingBtn: '원자적 예약 생성',
-    bookingCreatedMsg: '통합 예약이 생성되었습니다',
+    submittingLabel: '서버 확인 중...',
+    bookingCreatedMsg: '서버에서 통합 예약이 확정되었습니다',
     bookingOverlapMsg: '리소스 시간 충돌이 트랜잭션 잠금으로 차단되었습니다.',
+    bookingErrorMsg: '서버가 요청을 거부했습니다',
     bookingQueueTitle: '처리 흐름: 접수 → 확정 → 서비스 중 → 완료 → 정산',
     emptyBookingsMsg: '아직 예약이 없습니다.',
     advanceStatusBtn: '다음 단계',
@@ -256,6 +359,23 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     qrModalHint: '표준 ISO/IEC 18004 QR 코드 — 휴대폰 카메라로 스캔 가능.',
     qrDownloadLabel: 'PNG 다운로드',
     provenanceLabel: '데이터 출처',
+    orgIdLabel: '조직 ID (실제 UUID)',
+    branchIdLabel: '지점 ID (실제 UUID)',
+    resourceSelectLabel: '서버 리소스 선택',
+    noResourcesHint: '이 지점에 등록된 서버 리소스가 없습니다. 동기화하거나 아래에서 생성하세요.',
+    serverPriceNote: 'VND 금액은 서버에서 데이터베이스 리소스 기준으로 정확히 계산됩니다.',
+    createResourceTitle: '실제 서버 리소스 생성 (소유자/관리자)',
+    resourceCodePlaceholder: '코드 (예: T04)',
+    resourceNamePlaceholder: '표시 이름',
+    resourceCapacityPlaceholder: '수용 인원',
+    resourcePricePlaceholder: '기본가 VND',
+    createResourceBtn: '리소스 저장',
+    resourceCreatedMsg: '서버에 리소스가 생성되었습니다',
+    kdsLiveTitle: '서버 동기화 주방/KDS 티켓',
+    ledgerLiveTitle: '서버 동기화 운영 원장',
+    emptyKitchenMsg: '서버에 주방 티켓이 없습니다.',
+    emptyLedgerMsg: '원장 내역이 없습니다(또는 현재 역할 권한 제한).',
+    advanceTicketBtn: 'KDS 진행',
     statusLabels: {
       REQUESTED: '접수됨',
       CONFIRMED: '확정됨',
@@ -279,7 +399,8 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     multiBookingSubtitle: 'Control transaccional antisolapamiento en servidor con claves de idempotencia y auditoría.',
     serviceKindRoom: 'Habitación',
     serviceKindTable: 'Mesa restaurante/café',
-    serviceKindSpa: 'Spa / Terapeuta',
+    serviceKindSpa: 'Sala de Spa',
+    serviceKindStaff: 'Personal / Terapeuta',
     serviceKindVehicle: 'Renta de vehículo',
     serviceKindTour: 'Tour',
     serviceKindWorkshop: 'Taller',
@@ -291,8 +412,10 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     endTimeLabel: 'Fin',
     qtyLabel: 'Cant.',
     createBookingBtn: 'Crear reserva atómica',
-    bookingCreatedMsg: 'Reserva multiservicio creada',
+    submittingLabel: 'Confirmando en servidor...',
+    bookingCreatedMsg: 'Reserva multiservicio confirmada en servidor',
     bookingOverlapMsg: 'Conflicto de horario bloqueado por transacción.',
+    bookingErrorMsg: 'El servidor rechazó la solicitud',
     bookingQueueTitle: 'Flujo: Solicitada → Confirmada → En servicio → Completada → Conciliada',
     emptyBookingsMsg: 'Aún no hay reservas registradas.',
     advanceStatusBtn: 'Siguiente paso',
@@ -300,6 +423,23 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     qrModalHint: 'Código QR estándar ISO/IEC 18004 — escaneable con la cámara del teléfono.',
     qrDownloadLabel: 'Descargar PNG',
     provenanceLabel: 'Origen de datos',
+    orgIdLabel: 'ID organización (UUID real)',
+    branchIdLabel: 'ID sucursal (UUID real)',
+    resourceSelectLabel: 'Seleccionar recurso del servidor',
+    noResourcesHint: 'No hay recursos del servidor para esta sucursal. Sincroniza o crea uno abajo.',
+    serverPriceNote: 'El precio en VND se calcula estrictamente en servidor desde la base de datos.',
+    createResourceTitle: 'Crear recurso real en servidor (Propietario / Admin)',
+    resourceCodePlaceholder: 'Código (ej. T04)',
+    resourceNamePlaceholder: 'Nombre visible',
+    resourceCapacityPlaceholder: 'Capacidad',
+    resourcePricePlaceholder: 'Precio base VND',
+    createResourceBtn: 'Guardar recurso',
+    resourceCreatedMsg: 'Recurso creado en el servidor',
+    kdsLiveTitle: 'Tickets cocina / KDS sincronizados',
+    ledgerLiveTitle: 'Libro operativo sincronizado',
+    emptyKitchenMsg: 'Sin tickets de cocina en el servidor.',
+    emptyLedgerMsg: 'Sin asientos en el libro (o restringido para el rol actual).',
+    advanceTicketBtn: 'Avanzar KDS',
     statusLabels: {
       REQUESTED: 'Solicitada',
       CONFIRMED: 'Confirmada',

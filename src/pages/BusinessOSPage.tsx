@@ -47,7 +47,13 @@ import { BUSINESS_OS_COPY, toUnifiedLocaleCode } from '@/core/v8/businessOsI18n'
 import { BUSINESS_OS_LIVE_COPY } from '@/core/v8/businessOsLiveI18n';
 import { StandardQrCode } from '@/components/common/DraftQrPreview';
 import { MultiServiceBookingPanel } from '@/components/business/MultiServiceBookingPanel';
-import { fetchBusinessOsSnapshot, type BosBookingRecord } from '@/services/businessOsApiClient';
+import {
+  fetchBusinessOsSnapshot,
+  type BosBookingRecord,
+  type BosKitchenTicketRecord,
+  type BosLedgerEntryRecord,
+  type BosResourceRecord,
+} from '@/services/businessOsApiClient';
 import { WorkspaceSwitcherBar } from '@/components/common/WorkspaceSwitcherBar';
 import { getRoleLabelKey } from '@/utils/roleLabel';
 import { sanitizeCsvCell } from '@/utils/csv';
@@ -115,7 +121,12 @@ export function BusinessOSPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [activeCzId, setActiveCzId] = useState<CustomerZeroId>('roar-coffee');
+  const [serverOrgId, setServerOrgId] = useState<string | null>(null);
+  const [serverActorRole, setServerActorRole] = useState<string | null>(null);
   const [serverBookings, setServerBookings] = useState<BosBookingRecord[]>([]);
+  const [serverResources, setServerResources] = useState<BosResourceRecord[]>([]);
+  const [serverKitchenTickets, setServerKitchenTickets] = useState<BosKitchenTicketRecord[]>([]);
+  const [serverLedgerEntries, setServerLedgerEntries] = useState<BosLedgerEntryRecord[]>([]);
   const [backendState, setBackendState] = useState<'idle' | 'live' | 'unconfigured' | 'unauthorized'>('idle');
   const [syncingBackend, setSyncingBackend] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
@@ -203,17 +214,22 @@ export function BusinessOSPage() {
   const liveCopy = BUSINESS_OS_LIVE_COPY[v8Locale];
   const czCopy = CUSTOMER_ZERO_UI_COPY_V85[v8Locale];
 
-  const handleSyncBackend = async () => {
+  const handleSyncBackend = async (orgId?: string, branchId?: string) => {
     if (!user.isSignedIn) {
       setBackendState('unauthorized');
       setFeedback(liveCopy.signInRequiredMsg);
       return;
     }
     setSyncingBackend(true);
-    const res = await fetchBusinessOsSnapshot();
+    const res = await fetchBusinessOsSnapshot(orgId, branchId);
     setSyncingBackend(false);
     if (res.ok && res.data) {
+      setServerOrgId(res.data.organizationId ?? orgId ?? null);
+      setServerActorRole(res.data.actorRole ?? null);
       setServerBookings(res.data.bookings);
+      setServerResources(res.data.resources);
+      setServerKitchenTickets(res.data.kitchenTickets);
+      setServerLedgerEntries(res.data.ledgerEntries);
       setBackendState('live');
       setLastSyncedAt(res.data.syncedAt);
       setFeedback(`${liveCopy.backendBadgeLive} (${res.data.bookings.length})`);
@@ -222,7 +238,7 @@ export function BusinessOSPage() {
       setFeedback(liveCopy.signInRequiredMsg);
     } else {
       setBackendState('unconfigured');
-      setFeedback(liveCopy.backendBadgeUnconfigured);
+      setFeedback(res.message ? `${liveCopy.backendBadgeUnconfigured}: ${res.message}` : liveCopy.backendBadgeUnconfigured);
     }
   };
 
@@ -920,12 +936,17 @@ export function BusinessOSPage() {
               currency={currency}
               isExperience={isExperience}
               isSignedIn={user.isSignedIn}
+              serverOrgId={serverOrgId}
+              serverActorRole={serverActorRole}
               serverBookings={serverBookings}
+              serverResources={serverResources}
+              serverKitchenTickets={serverKitchenTickets}
+              serverLedgerEntries={serverLedgerEntries}
               backendState={backendState}
               syncing={syncingBackend}
               lastSyncedAt={lastSyncedAt}
-              onSyncNow={() => {
-                void handleSyncBackend();
+              onSyncNow={(orgId, branchId) => {
+                void handleSyncBackend(orgId, branchId);
               }}
               onNotify={(msg) => setFeedback(msg)}
             />

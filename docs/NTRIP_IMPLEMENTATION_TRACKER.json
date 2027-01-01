@@ -1,7 +1,7 @@
 {
-  "program": "NTRIP V8.5 Unified — Final Production Closure",
-  "baselineCommitReported": "8401c7645f1369ee10f6b46a280142d69cbcebc8",
-  "baselineCiReported": "https://github.com/taminhnghia/NTrip/actions/runs/53067748972 (9/9 SUCCESS reported externally)",
+  "program": "NTRIP V8.5 Unified — Final Hotfix & Code Freeze",
+  "baselineCommitReported": "11f11df96afed34109721eff961047200ac8b522",
+  "baselineCiReported": "https://github.com/taminhnghia/NTrip/actions/runs/53107705441 (FAILED due to stale package-lock.json missing qrcode/@types/qrcode & transitive deps — root cause fixed locally)",
   "packageVersionLock": "7.3.0",
   "swCacheNameLock": "ntrip-static-v730",
   "repository": "https://github.com/taminhnghia/NTrip",
@@ -20,13 +20,13 @@
     { "id": "M02", "title": "Auto Profile Sync SQL Upgrade Package (do not re-run if already applied)", "status": "PREPARED_NOT_APPLIED_TO_PROD", "evidence": "supabase/USER_PROFILE_SYNC_UPGRADE/01_AUTO_PROFILE_SYNC.sql" },
     { "id": "M03", "title": "Unified 4-Workspace Switcher (Travel/Business/Creator/Admin)", "status": "IMPLEMENTED", "evidence": "src/components/common/WorkspaceSwitcherBar.tsx, src/layouts/AppLayout.tsx" },
     { "id": "M04", "title": "Five Customer Zero Acceptance Blueprints (6 Languages, DRAFT)", "status": "IMPLEMENTED_DRAFT_ONLY", "evidence": "src/core/v8/customerZeroBlueprints.ts (ROAR Coffee/AG Investment JSC, Malay House, VIVORA, BAKERA, NESTRA)" },
-    { "id": "M05", "title": "Real ISO/IEC 18004 Scannable QR Code & PNG Download", "status": "IMPLEMENTED_VERIFIED", "evidence": "src/components/common/DraftQrPreview.tsx (qrcode package), src/pages/BusinessOSPage.tsx" },
-    { "id": "M06", "title": "Server-Backed Business Local OS API & Additive Migration 0012", "status": "IMPLEMENTED_MOCK_API_VERIFIED_SQL_PENDING_PROD", "evidence": "api/v8/business-os.ts, src/services/businessOsApiClient.ts, supabase/migrations/0012_ntrip_v85_business_os_transactions.sql" },
+    { "id": "M05", "title": "Real ISO/IEC 18004 QR Code + Pixel Decode Verification (pngjs + jsqr)", "status": "IMPLEMENTED_VERIFIED", "evidence": "src/components/common/DraftQrPreview.tsx, src/tests/ntripV85Master.test.ts" },
+    { "id": "M06", "title": "Hardened Business OS API & Migration 0012 (CSRF, server pricing, fingerprint, RLS)", "status": "VERIFIED_LOCAL_API_AND_PGLITE_SQL_PENDING_PROD", "evidence": "api/v8/business-os.ts, src/services/businessOsApiClient.ts, supabase/migrations/0012_ntrip_v85_business_os_transactions.sql, supabase/V85_BUSINESS_OS_UPGRADE/03_ROLLBACK_SAFE.sql" },
     { "id": "M07", "title": "PMS Rooms, Check-in/out & Integer VND Folio", "status": "IMPLEMENTED_VERIFIED", "evidence": "src/stores/useBusinessOSStore.ts, src/tests/ntripV8BusinessOs.test.ts" },
-    { "id": "M08", "title": "POS / QR Order & KDS Ticket Queue", "status": "IMPLEMENTED_VERIFIED", "evidence": "src/pages/BusinessOSPage.tsx, api/v8/business-os.ts" },
+    { "id": "M08", "title": "POS / QR Order & KDS Ticket Queue (Live Server Action Wired)", "status": "IMPLEMENTED_VERIFIED", "evidence": "src/pages/BusinessOSPage.tsx, src/components/business/MultiServiceBookingPanel.tsx, api/v8/business-os.ts" },
     { "id": "M09", "title": "Spa Treatment & Conflict-Free Therapist/Room Flow", "status": "IMPLEMENTED_VERIFIED", "evidence": "src/stores/useBusinessOSStore.ts, supabase/migrations/0012_ntrip_v85_business_os_transactions.sql" },
     { "id": "M10", "title": "Mobility Fleet Rental & Return Inspection", "status": "IMPLEMENTED_VERIFIED", "evidence": "src/stores/useBusinessOSStore.ts" },
-    { "id": "M11", "title": "Multi-Service Atomic Booking (Room/Table/Spa/Staff/Vehicle/Menu) & Lifecycle", "status": "IMPLEMENTED_VERIFIED", "evidence": "src/components/business/MultiServiceBookingPanel.tsx, api/v8/business-os.ts" },
+    { "id": "M11", "title": "Multi-Service Atomic Booking (Zero Fake Org/Branch/QR in LIVE_PILOT)", "status": "IMPLEMENTED_VERIFIED", "evidence": "src/components/business/MultiServiceBookingPanel.tsx, src/pages/BusinessOSPage.tsx, api/v8/business-os.ts" },
     { "id": "M12", "title": "Finance Ledger, Exact VND Split & Formula-Safe CSV", "status": "IMPLEMENTED_VERIFIED", "evidence": "src/pages/BusinessOSPage.tsx, src/utils/csv.ts" },
     { "id": "M13", "title": "TIM Ecosystem 12 Connectors + V8.5 Extended Adapters", "status": "IMPLEMENTED_CONTRACT_ONLY", "evidence": "src/core/v8/ntripOneCore.ts (12 canonical), src/core/v8/ecosystemAdaptersV85.ts (BIZBOX, NEXA, VISTA24)" },
     { "id": "M14", "title": "Single Global Language (6) & Currency (8) Selector", "status": "IMPLEMENTED_VERIFIED", "evidence": "BusinessOSPage.tsx & UnifiedHubPage.tsx bound directly to useI18n()" },
@@ -34,26 +34,26 @@
     { "id": "M16", "title": "Lazy Deterministic Paginated Master Data Generator (8,134 records)", "status": "IMPLEMENTED_VERIFIED", "evidence": "src/core/v8/masterDataGeneratorV85.ts" },
     { "id": "M17", "title": "Support Tickets, FAQ & CSAT Center Linked to Wiki", "status": "IMPLEMENTED", "evidence": "src/pages/SupportCenterPage.tsx" },
     { "id": "M18", "title": "Six-Language Wiki & Help Center (/wiki)", "status": "IMPLEMENTED_VERIFIED", "evidence": "src/core/v8/wikiI18nV85.ts, src/pages/WikiHelpCenterPage.tsx" },
-    { "id": "M19", "title": "Mandatory Regression CI Wiring (V8Auth + V8BusinessOs + V85Master)", "status": "IMPLEMENTED_LOCAL_VERIFIED", "evidence": "package.json test:integration, src/tests/ntripV85Master.test.ts" },
-    { "id": "M20", "title": "Single Source of Truth Final Closure Governance Docs", "status": "IMPLEMENTED", "evidence": "docs/NTRIP_IMPLEMENTATION_TRACKER.json, NTRIP_FINAL_ACCEPTANCE_REPORT.md, NTRIP_ONE_TIME_SETUP.md, NTRIP_ROLLBACK_RUNBOOK.md" }
+    { "id": "M19", "title": "CI Lockfile Sync & Mandatory Regression Wiring (V8Auth + V8BusinessOs + V85Master)", "status": "IMPLEMENTED_LOCAL_VERIFIED", "evidence": "package.json, package-lock.json, bun.lock (npm ci --dry-run OK)" },
+    { "id": "M20", "title": "Single Source of Truth Code-Freeze Governance Docs", "status": "IMPLEMENTED", "evidence": "docs/NTRIP_IMPLEMENTATION_TRACKER.json, NTRIP_FINAL_ACCEPTANCE_REPORT.md, NTRIP_ONE_TIME_SETUP.md, NTRIP_ROLLBACK_RUNBOOK.md" }
   ],
   "gates": {
-    "A_build_lint_secrets": "PASS_LOCAL",
+    "A_build_lint_secrets_lockfiles": "PASS_LOCAL",
     "B_six_language_parity": "PASS_LOCAL",
-    "C_auth_rbac_business_os_api": "PASS_MOCKED_HTTP_LIVE_SQL_PENDING",
-    "D_customer_zero_real_qr": "PASS_DRAFT_LOCAL",
+    "C_auth_rbac_business_os_pglite_sql": "PASS_LOCAL_API_AND_PGLITE_LIVE_DB_PENDING",
+    "D_customer_zero_real_qr_jsqr_decode": "PASS_LOCAL_DECODED",
     "E_github_ci_node22_node24": "BLOCKED_NO_GIT_OR_TOKENS_IN_CONTAINER",
     "F_multi_browser_chromium_firefox_webkit": "NOT_RUN_CONTAINER_LIMIT",
     "G_commercial_payos_indexing_email": "LOCKED_OFF"
   },
   "blockers": [
-    "Container has no .git directory or GitHub/Vercel/Supabase credentials; cannot pull commit 8401c7645f1369ee10f6b46a280142d69cbcebc8, push PR, or trigger CI 53067748972 successors.",
-    "Migration 0012 (ntrip_bos_* tables & atomic RPCs) has NOT been applied to live Supabase project owocufgyidzxssqkwyad.",
+    "Container has no .git directory or GitHub/Vercel/Supabase credentials; cannot pull commit 11f11df96afed34109721eff961047200ac8b522, push PR, or trigger remote CI after fixing CI 53107705441 lockfiles.",
+    "Migration 0012 (ntrip_bos_* tables & hardened 14-arg/6-arg atomic RPCs) verified on isolated PGlite PostgreSQL, NOT yet applied to live Supabase project owocufgyidzxssqkwyad.",
     "Container runs Node v22.24.0 without Node 24, Firefox, WebKit, or physical mobile devices."
   ],
   "nextActions": [
-    "Sync updated workspace files to GitHub taminhnghia/NTrip so Node 22/24 and Playwright CI run against the new regression suites.",
-    "Run supabase/V85_BUSINESS_OS_UPGRADE/01_PREFLIGHT_CHECK.sql (read-only). Only if ntrip_bos_* tables are missing, run migration 0012 then 02_ACCEPTANCE_CHECK.sql.",
+    "Push synced package.json, package-lock.json, bun.lock, and hardened Business OS files to GitHub taminhnghia/NTrip to clear CI 53107705441 on Node 22/24 and Playwright.",
+    "Run supabase/V85_BUSINESS_OS_UPGRADE/01_PREFLIGHT_CHECK.sql (read-only). Only if ntrip_bos_* tables or 14-arg RPC are missing/outdated, run migration 0012 then 02_ACCEPTANCE_CHECK.sql.",
     "Verify Customer Zero QR codes with a phone camera and test Super Admin multi-device sync on https://ntrip.asia while keeping commercial, PayOS live, real payments, email, and indexing OFF."
   ]
 }
