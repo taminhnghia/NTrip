@@ -1,5 +1,6 @@
 /**
- * NTRIP V8.5 UNIFIED — Six-Language Copy for Server-Backed Business OS & Multi-Service Booking
+ * NTRIP V8.5 UNIFIED — Six-Language Copy for Server-Backed Business OS,
+ * Multi-Service Booking, Storefront Free-Slot Selection & Retry Idempotency.
  * Pure translations: vi-VN, en, zh-CN, ja-JP, ko-KR, es-419.
  */
 
@@ -33,7 +34,10 @@ export interface BusinessOsLiveCopy {
   createBookingBtn: string;
   submittingLabel: string;
   bookingCreatedMsg: string;
+  bookingRecoveredMsg: string;
+  bookingRetryHint: string;
   bookingOverlapMsg: string;
+  bookingTimeWindowRequiredMsg: string;
   bookingErrorMsg: string;
   bookingQueueTitle: string;
   emptyBookingsMsg: string;
@@ -59,6 +63,26 @@ export interface BusinessOsLiveCopy {
   emptyKitchenMsg: string;
   emptyLedgerMsg: string;
   advanceTicketBtn: string;
+  liveOpsEmptyResources: string;
+  liveOpsStatusUpdated: string;
+  liveOpsTicketCreated: string;
+  liveOpsLedgerPosted: string;
+  liveOpsExportCsv: string;
+  liveOpsLedgerRestricted: string;
+  liveOpsPostLedgerBtn: string;
+  liveOpsCreateTicketBtn: string;
+  liveOpsDescriptionPlaceholder: string;
+  liveOpsAmountPlaceholder: string;
+  storeBookingTitle: string;
+  storeBookingSubtitle: string;
+  storeDateLabel: string;
+  storeCheckSlotsBtn: string;
+  storeSlotFree: string;
+  storeSlotFull: string;
+  storeSlotLeft: string;
+  storeSelectedSlots: string;
+  storeSubmitBookingBtn: string;
+  storeUnconfiguredNote: string;
   statusLabels: Record<
     'REQUESTED' | 'CONFIRMED' | 'CHECKED_IN' | 'IN_SERVICE' | 'COMPLETED' | 'RECONCILED' | 'CANCELLED',
     string
@@ -94,7 +118,10 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     createBookingBtn: 'Tạo booking nguyên tử',
     submittingLabel: 'Đang xác nhận server...',
     bookingCreatedMsg: 'Đã xác nhận booking trên server',
+    bookingRecoveredMsg: 'Đã khôi phục booking đã tạo (không phát sinh trùng lặp)',
+    bookingRetryHint: 'Phản hồi bị gián đoạn — lần gửi lại sẽ giữ nguyên khóa idempotency để chống tạo trùng.',
     bookingOverlapMsg: 'Khung giờ tài nguyên bị trùng (bị chặn bởi khóa transaction).',
+    bookingTimeWindowRequiredMsg: 'Vui lòng chọn đầy đủ giờ bắt đầu và kết thúc hợp lệ.',
     bookingErrorMsg: 'Server từ chối yêu cầu',
     bookingQueueTitle: 'Quy trình xử lý booking: Tiếp nhận → Xác nhận → Phục vụ → Hoàn tất → Đối soát',
     emptyBookingsMsg: 'Chưa có booking nào trong danh sách.',
@@ -120,6 +147,26 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     emptyKitchenMsg: 'Chưa có phiếu bếp nào trên server.',
     emptyLedgerMsg: 'Chưa có bút toán nào (hoặc vai trò hiện tại bị giới hạn quyền xem).',
     advanceTicketBtn: 'Bước KDS tiếp',
+    liveOpsEmptyResources: 'Chưa có tài nguyên server cho phân hệ này. Nhấn Đồng bộ hoặc thêm mới.',
+    liveOpsStatusUpdated: 'Đã cập nhật trạng thái tài nguyên trên server',
+    liveOpsTicketCreated: 'Đã gửi phiếu KDS lên server',
+    liveOpsLedgerPosted: 'Đã ghi bút toán sổ cái lên server',
+    liveOpsExportCsv: 'Xuất CSV',
+    liveOpsLedgerRestricted: 'Chỉ Chủ cơ sở, Tài chính hoặc Quản trị viên được xem sổ cái.',
+    liveOpsPostLedgerBtn: 'Ghi bút toán',
+    liveOpsCreateTicketBtn: 'Tạo phiếu bếp',
+    liveOpsDescriptionPlaceholder: 'Diễn giải bút toán / món gọi',
+    liveOpsAmountPlaceholder: 'Số tiền VND',
+    storeBookingTitle: 'Đặt dịch vụ trực tiếp từ gian hàng',
+    storeBookingSubtitle: 'Chọn ngày, xem khung giờ còn trống từ máy chủ và đặt nhiều dịch vụ cùng lúc.',
+    storeDateLabel: 'Ngày đặt',
+    storeCheckSlotsBtn: 'Kiểm tra giờ trống',
+    storeSlotFree: 'Còn trống',
+    storeSlotFull: 'Đã kín',
+    storeSlotLeft: 'chỗ trống',
+    storeSelectedSlots: 'Dịch vụ đã chọn',
+    storeSubmitBookingBtn: 'Xác nhận đặt dịch vụ',
+    storeUnconfiguredNote: 'Hệ thống đặt lịch trực tuyến đang chờ kích hoạt migration 0012 trên cơ sở dữ liệu.',
     statusLabels: {
       REQUESTED: 'Mới tiếp nhận',
       CONFIRMED: 'Đã xác nhận',
@@ -158,7 +205,10 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     createBookingBtn: 'Create Atomic Booking',
     submittingLabel: 'Confirming with server...',
     bookingCreatedMsg: 'Server confirmed multi-service booking',
+    bookingRecoveredMsg: 'Recovered existing booking (no duplicate created)',
+    bookingRetryHint: 'Previous response was interrupted — retrying reuses the exact same idempotency key.',
     bookingOverlapMsg: 'Resource slot conflict blocked by transactional lock.',
+    bookingTimeWindowRequiredMsg: 'Please provide both a valid start and end time.',
     bookingErrorMsg: 'Server rejected request',
     bookingQueueTitle: 'Booking lifecycle: Requested → Confirmed → In Service → Completed → Reconciled',
     emptyBookingsMsg: 'No bookings recorded yet.',
@@ -184,6 +234,26 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     emptyKitchenMsg: 'No kitchen tickets found on server.',
     emptyLedgerMsg: 'No ledger entries available (or hidden for current role).',
     advanceTicketBtn: 'Advance KDS',
+    liveOpsEmptyResources: 'No server resources for this module yet. Sync or register one.',
+    liveOpsStatusUpdated: 'Resource status updated on server',
+    liveOpsTicketCreated: 'Kitchen ticket sent to server',
+    liveOpsLedgerPosted: 'Ledger entry posted to server',
+    liveOpsExportCsv: 'Export CSV',
+    liveOpsLedgerRestricted: 'Only Owner, Finance, or Admin roles can view the ledger.',
+    liveOpsPostLedgerBtn: 'Post Entry',
+    liveOpsCreateTicketBtn: 'Create Ticket',
+    liveOpsDescriptionPlaceholder: 'Entry description / items',
+    liveOpsAmountPlaceholder: 'Amount VND',
+    storeBookingTitle: 'Book Directly From Storefront',
+    storeBookingSubtitle: 'Pick a date, check live free slots from the server, and book multiple services together.',
+    storeDateLabel: 'Booking date',
+    storeCheckSlotsBtn: 'Check Availability',
+    storeSlotFree: 'Available',
+    storeSlotFull: 'Full',
+    storeSlotLeft: 'left',
+    storeSelectedSlots: 'Selected services',
+    storeSubmitBookingBtn: 'Confirm Booking',
+    storeUnconfiguredNote: 'Live online slot booking activates once migration 0012 is applied to the database.',
     statusLabels: {
       REQUESTED: 'Requested',
       CONFIRMED: 'Confirmed',
@@ -222,7 +292,10 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     createBookingBtn: '创建原子预订',
     submittingLabel: '正在向服务器确认...',
     bookingCreatedMsg: '服务器已确认多服务预订',
+    bookingRecoveredMsg: '已恢复现有预订（未重复创建）',
+    bookingRetryHint: '上次响应中断 — 重试将继续复用相同的幂等键。',
     bookingOverlapMsg: '资源时段冲突，已被事务锁拦截。',
+    bookingTimeWindowRequiredMsg: '请选择有效的开始与结束时间。',
     bookingErrorMsg: '服务器拒绝请求',
     bookingQueueTitle: '订单流程：待接单 → 已确认 → 服务中 → 已完成 → 已对账',
     emptyBookingsMsg: '暂无预订记录。',
@@ -248,6 +321,26 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     emptyKitchenMsg: '服务器暂无厨房工单。',
     emptyLedgerMsg: '暂无账本记录（或当前角色无查看权限）。',
     advanceTicketBtn: '推进 KDS',
+    liveOpsEmptyResources: '该模块暂无服务器资源，请同步或新增。',
+    liveOpsStatusUpdated: '服务器资源状态已更新',
+    liveOpsTicketCreated: '厨房工单已发送至服务器',
+    liveOpsLedgerPosted: '账本记录已提交至服务器',
+    liveOpsExportCsv: '导出 CSV',
+    liveOpsLedgerRestricted: '仅店主、财务或管理员可查看账本。',
+    liveOpsPostLedgerBtn: '记账',
+    liveOpsCreateTicketBtn: '创建工单',
+    liveOpsDescriptionPlaceholder: '摘要 / 餐品明细',
+    liveOpsAmountPlaceholder: '金额 VND',
+    storeBookingTitle: '门店直接在线预订',
+    storeBookingSubtitle: '选择日期查看服务器实时空余时段，并合并预订多项服务。',
+    storeDateLabel: '预订日期',
+    storeCheckSlotsBtn: '查询空位',
+    storeSlotFree: '可预订',
+    storeSlotFull: '已满',
+    storeSlotLeft: '余位',
+    storeSelectedSlots: '已选服务',
+    storeSubmitBookingBtn: '确认预订',
+    storeUnconfiguredNote: '数据库应用迁移 0012 后即可启用实时在线时段预订。',
     statusLabels: {
       REQUESTED: '待接单',
       CONFIRMED: '已确认',
@@ -286,7 +379,10 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     createBookingBtn: '予約を確定作成',
     submittingLabel: 'サーバー確認中...',
     bookingCreatedMsg: 'サーバーで複合予約が確定しました',
+    bookingRecoveredMsg: '既存の予約を復元しました（重複なし）',
+    bookingRetryHint: '前回の応答が中断されました — 再試行時は同じ冪等キーを維持します。',
     bookingOverlapMsg: '時間枠の重複をトランザクションロックで防止しました。',
+    bookingTimeWindowRequiredMsg: '有効な開始時刻と終了時刻を入力してください。',
     bookingErrorMsg: 'サーバーがリクエストを拒否しました',
     bookingQueueTitle: '処理フロー：受付 → 確認 → サービス中 → 完了 → 精算照合',
     emptyBookingsMsg: 'まだ予約がありません。',
@@ -312,6 +408,26 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     emptyKitchenMsg: 'サーバーにキッチン伝票がありません。',
     emptyLedgerMsg: '台帳記録がありません（または現在の権限では非表示）。',
     advanceTicketBtn: 'KDS進行',
+    liveOpsEmptyResources: 'このモジュールのサーバー資源はまだありません。',
+    liveOpsStatusUpdated: 'サーバー上の資源状態を更新しました',
+    liveOpsTicketCreated: 'キッチン伝票を送信しました',
+    liveOpsLedgerPosted: '台帳エントリを記録しました',
+    liveOpsExportCsv: 'CSV出力',
+    liveOpsLedgerRestricted: '台帳の閲覧はオーナー・財務・管理者のみ可能です。',
+    liveOpsPostLedgerBtn: '台帳記録',
+    liveOpsCreateTicketBtn: '伝票作成',
+    liveOpsDescriptionPlaceholder: '内容・品目',
+    liveOpsAmountPlaceholder: '金額 VND',
+    storeBookingTitle: '店舗ページから直接予約',
+    storeBookingSubtitle: '日付を選んで空き枠を確認し、複数サービスをまとめて予約できます。',
+    storeDateLabel: '予約日',
+    storeCheckSlotsBtn: '空き枠確認',
+    storeSlotFree: '空きあり',
+    storeSlotFull: '満席',
+    storeSlotLeft: '枠残り',
+    storeSelectedSlots: '選択中のサービス',
+    storeSubmitBookingBtn: '予約を確定',
+    storeUnconfiguredNote: 'マイグレーション0012適用後にリアルタイム予約が有効になります。',
     statusLabels: {
       REQUESTED: '受付済',
       CONFIRMED: '確認済',
@@ -350,7 +466,10 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     createBookingBtn: '원자적 예약 생성',
     submittingLabel: '서버 확인 중...',
     bookingCreatedMsg: '서버에서 통합 예약이 확정되었습니다',
+    bookingRecoveredMsg: '기존 예약을 복구했습니다 (중복 생성 없음)',
+    bookingRetryHint: '이전 응답이 중단되었습니다 — 재시도 시 동일한 멱등 키를 유지합니다.',
     bookingOverlapMsg: '리소스 시간 충돌이 트랜잭션 잠금으로 차단되었습니다.',
+    bookingTimeWindowRequiredMsg: '유효한 시작 및 종료 시간을 모두 입력하세요.',
     bookingErrorMsg: '서버가 요청을 거부했습니다',
     bookingQueueTitle: '처리 흐름: 접수 → 확정 → 서비스 중 → 완료 → 정산',
     emptyBookingsMsg: '아직 예약이 없습니다.',
@@ -376,6 +495,26 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     emptyKitchenMsg: '서버에 주방 티켓이 없습니다.',
     emptyLedgerMsg: '원장 내역이 없습니다(또는 현재 역할 권한 제한).',
     advanceTicketBtn: 'KDS 진행',
+    liveOpsEmptyResources: '이 모듈에 등록된 서버 리소스가 아직 없습니다.',
+    liveOpsStatusUpdated: '서버 리소스 상태가 업데이트되었습니다',
+    liveOpsTicketCreated: '주방 티켓이 서버에 전송되었습니다',
+    liveOpsLedgerPosted: '원장 내역이 서버에 기록되었습니다',
+    liveOpsExportCsv: 'CSV 내보내기',
+    liveOpsLedgerRestricted: '원장은 소유자, 재무 또는 관리자만 조회할 수 있습니다.',
+    liveOpsPostLedgerBtn: '원장 기록',
+    liveOpsCreateTicketBtn: '티켓 생성',
+    liveOpsDescriptionPlaceholder: '내용 / 주문 내역',
+    liveOpsAmountPlaceholder: '금액 VND',
+    storeBookingTitle: '매장 페이지에서 바로 예약',
+    storeBookingSubtitle: '날짜를 선택하고 실시간 예약 가능 시간을 확인하여 여러 서비스를 한 번에 예약하세요.',
+    storeDateLabel: '예약 날짜',
+    storeCheckSlotsBtn: '빈 시간 확인',
+    storeSlotFree: '예약 가능',
+    storeSlotFull: '마감',
+    storeSlotLeft: '남음',
+    storeSelectedSlots: '선택한 서비스',
+    storeSubmitBookingBtn: '예약 확정',
+    storeUnconfiguredNote: '데이터베이스에 마이그레이션 0012가 적용되면 실시간 예약이 활성화됩니다.',
     statusLabels: {
       REQUESTED: '접수됨',
       CONFIRMED: '확정됨',
@@ -414,7 +553,10 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     createBookingBtn: 'Crear reserva atómica',
     submittingLabel: 'Confirmando en servidor...',
     bookingCreatedMsg: 'Reserva multiservicio confirmada en servidor',
+    bookingRecoveredMsg: 'Reserva existente recuperada (sin duplicados)',
+    bookingRetryHint: 'La respuesta anterior se interrumpió — al reintentar se mantiene la misma clave de idempotencia.',
     bookingOverlapMsg: 'Conflicto de horario bloqueado por transacción.',
+    bookingTimeWindowRequiredMsg: 'Ingresa una hora de inicio y fin válidas.',
     bookingErrorMsg: 'El servidor rechazó la solicitud',
     bookingQueueTitle: 'Flujo: Solicitada → Confirmada → En servicio → Completada → Conciliada',
     emptyBookingsMsg: 'Aún no hay reservas registradas.',
@@ -440,6 +582,26 @@ export const BUSINESS_OS_LIVE_COPY: Record<UnifiedLocaleCode, BusinessOsLiveCopy
     emptyKitchenMsg: 'Sin tickets de cocina en el servidor.',
     emptyLedgerMsg: 'Sin asientos en el libro (o restringido para el rol actual).',
     advanceTicketBtn: 'Avanzar KDS',
+    liveOpsEmptyResources: 'Aún no hay recursos del servidor para este módulo.',
+    liveOpsStatusUpdated: 'Estado del recurso actualizado en el servidor',
+    liveOpsTicketCreated: 'Ticket enviado a cocina en el servidor',
+    liveOpsLedgerPosted: 'Asiento registrado en el servidor',
+    liveOpsExportCsv: 'Exportar CSV',
+    liveOpsLedgerRestricted: 'Solo Propietario, Finanzas o Admin pueden ver el libro.',
+    liveOpsPostLedgerBtn: 'Registrar asiento',
+    liveOpsCreateTicketBtn: 'Crear ticket',
+    liveOpsDescriptionPlaceholder: 'Descripción / artículos',
+    liveOpsAmountPlaceholder: 'Monto VND',
+    storeBookingTitle: 'Reservar directamente desde la tienda',
+    storeBookingSubtitle: 'Elige una fecha, consulta horarios libres en vivo y reserva varios servicios juntos.',
+    storeDateLabel: 'Fecha de reserva',
+    storeCheckSlotsBtn: 'Ver disponibilidad',
+    storeSlotFree: 'Disponible',
+    storeSlotFull: 'Lleno',
+    storeSlotLeft: 'libres',
+    storeSelectedSlots: 'Servicios seleccionados',
+    storeSubmitBookingBtn: 'Confirmar reserva',
+    storeUnconfiguredNote: 'La reserva en vivo se activa al aplicar la migración 0012 en la base de datos.',
     statusLabels: {
       REQUESTED: 'Solicitada',
       CONFIRMED: 'Confirmada',

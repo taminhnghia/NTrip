@@ -218,6 +218,53 @@ export default withApiHandler(['GET', 'POST'], async ({ req, res, config, correl
     }
   }
 
+  // Public/customer read-only zero-PII availability lookup for storefront booking
+  if (req.method === 'GET' && getQueryParam(req.url, 'mode') === 'availability') {
+    if (!config.flags.enableRealDatabase || !config.supabase.url || !config.supabase.serviceRoleKey) {
+      throw new ApiError(
+        503,
+        'SERVICE_NOT_CONFIGURED',
+        'Supabase database is not configured for live storefront availability.'
+      );
+    }
+    const orgId = getQueryParam(req.url, 'orgId');
+    const branchId = getQueryParam(req.url, 'branchId');
+    const fromParam = getQueryParam(req.url, 'from');
+    const toParam = getQueryParam(req.url, 'to');
+    if (!orgId || !isUuid(orgId) || !branchId || !isUuid(branchId)) {
+      throw new ApiError(400, 'VALIDATION_ERROR', 'Valid orgId and branchId UUIDs are required.');
+    }
+    const fromDate = fromParam ? new Date(fromParam) : new Date();
+    const toDate = toParam ? new Date(toParam) : new Date(fromDate.getTime() + 24 * 60 * 60 * 1000);
+    if (Number.isNaN(fromDate.getTime()) || Number.isNaN(toDate.getTime()) || toDate <= fromDate) {
+      throw new ApiError(400, 'VALIDATION_ERROR', 'Valid time window (to > from) is required.');
+    }
+    if (toDate.getTime() - fromDate.getTime() > 31 * 24 * 60 * 60 * 1000) {
+      throw new ApiError(400, 'VALIDATION_ERROR', 'Availability window cannot exceed 31 days.');
+    }
+    const availDb = createSupabaseAdminClient(config);
+    const availability = await availDb.callRpc<Record<string, unknown>>('ntrip_bos_get_availability', {
+      p_organization_id: orgId,
+      p_branch_id: branchId,
+      p_from_at: fromDate.toISOString(),
+      p_to_at: toDate.toISOString(),
+    });
+    sendJson(res, 200, {
+      ok: true,
+      correlationId,
+      dataSource: 'supabase_live',
+      provenance: resolveServerProvenance(config),
+      organizationId: orgId,
+      branchId,
+      fromAt: fromDate.toISOString(),
+      toAt: toDate.toISOString(),
+      resources: Array.isArray(availability.resources) ? availability.resources : [],
+      occupiedSlots: Array.isArray(availability.occupiedSlots) ? availability.occupiedSlots : [],
+      syncedAt: new Date().toISOString(),
+    });
+    return;
+  }
+
   const principal = await resolveRequestPrincipal(req.headers, config);
   if (!principal) {
     throw new ApiError(401, 'UNAUTHORIZED', 'Authentication required for Business OS.');
@@ -349,6 +396,13 @@ export default withApiHandler(['GET', 'POST'], async ({ req, res, config, correl
     for (const item of input.items) {
       if ((item.startAt && !item.endAt) || (!item.startAt && item.endAt)) {
         throw new ApiError(400, 'VALIDATION_ERROR', 'Both startAt and endAt must be supplied together.');
+      }
+      if (item.serviceKind !== 'MENU_ITEM' && (!item.startAt || !item.endAt)) {
+        throw new ApiError(
+          400,
+          'VALIDATION_ERROR',
+          `startAt and endAt are required for schedulable service ${item.serviceKind}.`
+        );
       }
       if (item.startAt && item.endAt && Date.parse(item.endAt) <= Date.parse(item.startAt)) {
         throw new ApiError(400, 'VALIDATION_ERROR', 'endAt must be strictly after startAt.');

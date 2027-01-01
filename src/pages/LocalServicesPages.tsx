@@ -24,7 +24,10 @@ import { useNTripV2Store } from '@/stores/useNTripV2Store';
 import { ServiceCard } from '@/components/marketplace/ServiceCard';
 import { MediaGalleryLightbox } from '@/components/marketplace/MediaGalleryLightbox';
 import { IndustryStorefrontView } from '@/components/v50/IndustryStorefrontView';
+import { StorefrontBookingPanel } from '@/components/business/StorefrontBookingPanel';
 import { NTripSmartMapCanvas } from '@/components/maps/NTripSmartMapCanvas';
+import { CURRENCY_MAP_V8, type CurrencyV8 } from '@/core/v8/currencyV8';
+import { toUnifiedLocaleCode } from '@/core/v8/businessOsI18n';
 import { buildExternalDirectionsUrl } from '@/config/mapConfig';
 import {
   calculateRuleBasedPrice,
@@ -974,7 +977,10 @@ export function PackageDetailPage() {
 
 export function PartnerDetailPage() {
   const { slug = '' } = useParams<{ slug: string }>();
-  const { locale, t, lp } = useI18n();
+  const { locale, uiLocale, currency: storeCurrency, t, lp } = useI18n();
+  const user = useNTripStore((s) => s.user);
+  const v8Locale = toUnifiedLocaleCode(uiLocale);
+  const currency: CurrencyV8 = storeCurrency in CURRENCY_MAP_V8 ? (storeCurrency as CurrencyV8) : 'VND';
   const partner = getPartnerBySlug(slug);
   const [activeTab, setActiveTab] = useState<string>('all');
 
@@ -1183,6 +1189,14 @@ export function PartnerDetailPage() {
           </div>
         </section>
       )}
+
+      {/* Customer Direct Storefront Booking (live free slots & retry-safe idempotency) */}
+      <StorefrontBookingPanel
+        partnerSlug={partner.slug}
+        v8Locale={v8Locale}
+        currency={currency}
+        isSignedIn={user.isSignedIn}
+      />
 
       <RelatedModulesSection
         destinationSlug={primaryDestSlug}

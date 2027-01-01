@@ -46,6 +46,7 @@ import { V8_I18N } from '@/core/v8/i18nV8';
 import { BUSINESS_OS_COPY, toUnifiedLocaleCode } from '@/core/v8/businessOsI18n';
 import { BUSINESS_OS_LIVE_COPY } from '@/core/v8/businessOsLiveI18n';
 import { StandardQrCode } from '@/components/common/DraftQrPreview';
+import { LiveBusinessOpsSection, type LiveOpsModule } from '@/components/business/LiveBusinessOpsSection';
 import { MultiServiceBookingPanel } from '@/components/business/MultiServiceBookingPanel';
 import {
   fetchBusinessOsSnapshot,
@@ -265,13 +266,22 @@ export function BusinessOSPage() {
     return new Set<BusinessTab>(['overview', 'customer_zero', 'multi_booking', ...core]);
   }, [selectedIndustry.cluster]);
 
+  const isLiveOperator =
+    isPrivilegedRole ||
+    serverActorRole === 'partner_owner' ||
+    serverActorRole === 'partner_staff' ||
+    serverActorRole === 'finance' ||
+    serverActorRole === 'admin' ||
+    serverActorRole === 'super_admin';
+
   const visibleTabs = useMemo(() => {
-    if (!isExperience || !isPrivilegedRole) {
+    if (!isLiveOperator) {
       return allTabs.filter((item) => item.id === 'customer_zero' || item.id === 'multi_booking');
     }
-    if (showAllModules) return allTabs;
-    return allTabs.filter((item) => adaptedSet.has(item.id));
-  }, [adaptedSet, allTabs, isExperience, isPrivilegedRole, showAllModules]);
+    const basePool = isExperience ? allTabs : allTabs.filter((item) => item.id !== 'navi');
+    if (showAllModules) return basePool;
+    return basePool.filter((item) => adaptedSet.has(item.id));
+  }, [adaptedSet, allTabs, isExperience, isLiveOperator, showAllModules]);
 
   const cleanRooms = rooms.filter((r) => r.status === 'CLEAN').length;
   const dirtyRooms = rooms.filter((r) => r.status === 'DIRTY').length;
@@ -951,6 +961,30 @@ export function BusinessOSPage() {
               onNotify={(msg) => setFeedback(msg)}
             />
           )}
+
+          {/* LIVE_PILOT SERVER-BACKED OPERATIONAL MODULES (authorized partners/admins) */}
+          {!isExperience &&
+            isLiveOperator &&
+            (['overview', 'pms', 'kitchen', 'spa', 'fleet', 'workshops', 'finance'] as readonly string[]).includes(tab) && (
+              <LiveBusinessOpsSection
+                module={tab as LiveOpsModule}
+                v8Locale={v8Locale}
+                currency={currency}
+                organizationId={serverOrgId}
+                branchId={serverResources[0]?.branch_id ?? null}
+                actorRole={serverActorRole ?? user.role}
+                backendState={backendState}
+                syncing={syncingBackend}
+                bookings={serverBookings}
+                resources={serverResources}
+                kitchenTickets={serverKitchenTickets}
+                ledgerEntries={serverLedgerEntries}
+                onSyncNow={(orgId, branchId) => {
+                  void handleSyncBackend(orgId, branchId);
+                }}
+                onNotify={(msg) => setFeedback(msg)}
+              />
+            )}
 
           {/* PMS & ROOMS */}
           {isExperience && tab === 'pms' && (

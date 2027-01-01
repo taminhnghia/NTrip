@@ -18,6 +18,11 @@ import {
   type BosResourceRecord,
   type BosServiceKind,
 } from '@/services/businessOsApiClient';
+import {
+  buildCanonicalBookingSignature,
+  clearPendingIdempotencyKey,
+  getOrCreatePendingIdempotencyKey,
+} from '@/utils/bookingIdempotency';
 
 interface DraftLine {
   id: string;
@@ -79,13 +84,6 @@ function buildIsoFromTime(hhmm: string): string {
   return d.toISOString();
 }
 
-function makeIdempotencyKey(prefix: string): string {
-  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
-    return `${prefix}-${crypto.randomUUID()}`;
-  }
-  return `${prefix}-${Date.now()}-${Math.floor(Math.random() * 1e9)}`;
-}
-
 export function MultiServiceBookingPanel({
   v8Locale,
   currency,
@@ -120,6 +118,7 @@ export function MultiServiceBookingPanel({
   const [manualBranchId, setManualBranchId] = useState('');
   const [customerName, setCustomerName] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [retryPending, setRetryPending] = useState(false);
   const [transitioningId, setTransitioningId] = useState<string | null>(null);
   const [advancingTicketId, setAdvancingTicketId] = useState<string | null>(null);
 
@@ -251,11 +250,12 @@ export function MultiServiceBookingPanel({
       }
       const mappedItems = lines.map((l) => {
         const resRecord = serverResources.find((r) => r.id === l.resourceId);
-        const startAt = l.serviceKind === 'MENU_ITEM' ? null : buildIsoFromTime(l.startTime);
-        const endAt = l.serviceKind === 'MENU_ITEM' ? null : buildIsoFromTime(l.endTime);
+        const kind = resRecord?.resource_kind ?? l.serviceKind;
+        const startAt = kind === 'MENU_ITEM' ? null : l.startTime ? buildIsoFromTime(l.startTime) : null;
+        const endAt = kind === 'MENU_ITEM' ? null : l.endTime ? buildIsoFromTime(l.endTime) : null;
         return {
           resourceId: resRecord?.id ?? l.resourceId,
-          serviceKind: resRecord?.resource_kind ?? l.serviceKind,
+          serviceKind: kind,
           startAt,
           endAt,
           quantity: Math.max(1, Math.round(l.quantity)),
@@ -265,24 +265,57 @@ export function MultiServiceBookingPanel({
         onNotify(copy.noResourcesHint);
         return;
       }
+      if (
+        mappedItems.some(
+          (item) =>
+            item.serviceKind !== 'MENU_ITEM' &&
+            (!item.startAt || !item.endAt || Date.parse(item.endAt) <= Date.parse(item.startAt))
+        )
+      ) {
+        onNotify(copy.bookingTimeWindowRequiredMsg);
+        return;
+      }
+
+      const idemScope = `bos-multi:${effectiveOrgId}:${effectiveBranchId}`;
+      const signature = buildCanonicalBookingSignature({
+        organizationId: effectiveOrgId,
+        branchId: effectiveBranchId,
+        customerName: safeName,
+        items: mappedItems,
+      });
+      const { key: idempotencyKey } = getOrCreatePendingIdempotencyKey(idemScope, 'bos-bk', signature);
 
       setSubmitting(true);
       const apiRes = await createServerMultiServiceBooking({
         organizationId: effectiveOrgId,
         branchId: effectiveBranchId,
         customerName: safeName,
-        idempotencyKey: makeIdempotencyKey('bos-bk'),
+        idempotencyKey,
         items: mappedItems,
       });
       setSubmitting(false);
 
       if (apiRes.ok && apiRes.data?.result) {
+        clearPendingIdempotencyKey(idemScope);
+        setRetryPending(false);
         setCustomerName('');
-        onNotify(`${copy.bookingCreatedMsg}: ${apiRes.data.result.bookingRef}`);
+        onNotify(
+          apiRes.data.result.duplicate
+            ? `${copy.bookingRecoveredMsg}: ${apiRes.data.result.bookingRef}`
+            : `${copy.bookingCreatedMsg}: ${apiRes.data.result.bookingRef}`
+        );
         onSyncNow(effectiveOrgId, effectiveBranchId);
+      } else if (apiRes.status === 0 || apiRes.status >= 500) {
+        // Keep exact idempotency key so retry recovers or deduplicates cleanly
+        setRetryPending(true);
+        onNotify(copy.bookingRetryHint);
       } else if (apiRes.status === 409) {
+        clearPendingIdempotencyKey(idemScope);
+        setRetryPending(false);
         onNotify(copy.bookingOverlapMsg);
       } else {
+        clearPendingIdempotencyKey(idemScope);
+        setRetryPending(false);
         onNotify(`${copy.bookingErrorMsg}: ${apiRes.message ?? apiRes.errorCode ?? apiRes.status}`);
       }
       return;
@@ -505,6 +538,12 @@ export function MultiServiceBookingPanel({
           required
           className="w-full sm:max-w-sm h-10 rounded-lg border border-[#CBD5E1] px-3 text-xs text-[#10233F]"
         />
+
+        {isLiveMode && retryPending && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs font-medium text-amber-900">
+            {copy.bookingRetryHint}
+          </div>
+        )}
 
         {isLiveMode && bookableServerResources.length === 0 && (
           <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">

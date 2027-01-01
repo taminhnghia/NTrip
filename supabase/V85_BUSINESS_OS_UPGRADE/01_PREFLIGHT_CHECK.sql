@@ -1,5 +1,5 @@
 -- =============================================================================
--- NTRIP V8.5 UNIFIED — READ-ONLY Preflight Check for Migration 0012
+-- NTRIP V8.5 UNIFIED — READ-ONLY Preflight Check for Migration 0012 (Final)
 -- Zero DDL/DML mutations (SELECT only). Run BEFORE applying 0012.
 -- =============================================================================
 
@@ -28,6 +28,7 @@ JOIN pg_namespace n ON n.oid = p.pronamespace
 WHERE n.nspname = 'public'
   AND p.proname IN (
     'ntrip_bos_create_booking_atomic',
-    'ntrip_bos_transition_booking_atomic'
+    'ntrip_bos_transition_booking_atomic',
+    'ntrip_bos_get_availability'
   )
 ORDER BY p.proname;

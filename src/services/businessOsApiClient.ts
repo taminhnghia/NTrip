@@ -144,6 +144,50 @@ async function postBosAction<T>(body: Record<string, unknown>): Promise<BosApiRe
   }
 }
 
+export interface BosOccupiedSlot {
+  resource_id: string;
+  start_at: string;
+  end_at: string;
+  quantity: number;
+}
+
+export interface BosAvailabilityPayload {
+  ok: true;
+  dataSource: 'supabase_live';
+  provenance: 'SYNTHETIC_EXPERIENCE' | 'LIVE_PILOT' | 'COMMERCIAL';
+  organizationId: string;
+  branchId: string;
+  fromAt: string;
+  toAt: string;
+  resources: BosResourceRecord[];
+  occupiedSlots: BosOccupiedSlot[];
+  syncedAt: string;
+}
+
+export async function fetchBranchAvailability(params: {
+  organizationId: string;
+  branchId: string;
+  fromAt: string;
+  toAt: string;
+}): Promise<BosApiResult<BosAvailabilityPayload>> {
+  const qs = new URLSearchParams({
+    mode: 'availability',
+    orgId: params.organizationId,
+    branchId: params.branchId,
+    from: params.fromAt,
+    to: params.toAt,
+  });
+  try {
+    const resp = await fetch(`/api/v8/business-os?${qs.toString()}`, {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    });
+    return parseApiResponse<BosAvailabilityPayload>(resp);
+  } catch {
+    return { ok: false, status: 0, errorCode: 'NETWORK_ERROR', message: 'Network unavailable.' };
+  }
+}
+
 export async function fetchBusinessOsSnapshot(orgId?: string, branchId?: string): Promise<BosApiResult<BosSyncPayload>> {
   const params = new URLSearchParams();
   if (orgId) params.set('orgId', orgId);
