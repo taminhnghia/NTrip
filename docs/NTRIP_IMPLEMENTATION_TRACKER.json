@@ -1,5 +1,7 @@
 {
-  "program": "NTRIP V8.5 Unified",
+  "program": "NTRIP V8.5 Unified — Final Production Closure",
+  "baselineCommitReported": "8401c7645f1369ee10f6b46a280142d69cbcebc8",
+  "baselineCiReported": "https://github.com/taminhnghia/NTrip/actions/runs/53067748972 (9/9 SUCCESS reported externally)",
   "packageVersionLock": "7.3.0",
   "swCacheNameLock": "ntrip-static-v730",
   "repository": "https://github.com/taminhnghia/NTrip",
@@ -10,47 +12,48 @@
     "payosLive": false,
     "realPayments": false,
     "commercialActivation": false,
-    "searchIndexing": false
+    "searchIndexing": false,
+    "realEmail": false
   },
   "items": [
     { "id": "M01", "title": "Server-authoritative Auth & Super Admin RBAC", "status": "IMPLEMENTED_MOCK_VERIFIED", "evidence": "server/lib/auth.ts, api/v5/auth/session.ts, src/tests/ntripV8AuthSession.test.ts" },
-    { "id": "M02", "title": "Auto Profile Sync SQL Upgrade Package", "status": "PREPARED_NOT_APPLIED_TO_PROD", "evidence": "supabase/USER_PROFILE_SYNC_UPGRADE/01_AUTO_PROFILE_SYNC.sql" },
+    { "id": "M02", "title": "Auto Profile Sync SQL Upgrade Package (do not re-run if already applied)", "status": "PREPARED_NOT_APPLIED_TO_PROD", "evidence": "supabase/USER_PROFILE_SYNC_UPGRADE/01_AUTO_PROFILE_SYNC.sql" },
     { "id": "M03", "title": "Unified 4-Workspace Switcher (Travel/Business/Creator/Admin)", "status": "IMPLEMENTED", "evidence": "src/components/common/WorkspaceSwitcherBar.tsx, src/layouts/AppLayout.tsx" },
-    { "id": "M04", "title": "Five Customer Zero Acceptance Blueprints (6 Languages)", "status": "IMPLEMENTED_DRAFT_ONLY", "evidence": "src/core/v8/customerZeroBlueprints.ts (ROAR Coffee/AG Investment JSC, Malay House, VIVORA, BAKERA, NESTRA)" },
-    { "id": "M05", "title": "Customer Zero Storefront QR Preview & Share Link", "status": "IMPLEMENTED_OFFLINE_SVG", "evidence": "src/components/common/DraftQrPreview.tsx, src/pages/BusinessOSPage.tsx" },
-    { "id": "M06", "title": "Adaptive 50-Industry / 100-Template Business OS", "status": "IMPLEMENTED", "evidence": "src/pages/BusinessOSPage.tsx, src/stores/useBusinessOSStore.ts" },
+    { "id": "M04", "title": "Five Customer Zero Acceptance Blueprints (6 Languages, DRAFT)", "status": "IMPLEMENTED_DRAFT_ONLY", "evidence": "src/core/v8/customerZeroBlueprints.ts (ROAR Coffee/AG Investment JSC, Malay House, VIVORA, BAKERA, NESTRA)" },
+    { "id": "M05", "title": "Real ISO/IEC 18004 Scannable QR Code & PNG Download", "status": "IMPLEMENTED_VERIFIED", "evidence": "src/components/common/DraftQrPreview.tsx (qrcode package), src/pages/BusinessOSPage.tsx" },
+    { "id": "M06", "title": "Server-Backed Business Local OS API & Additive Migration 0012", "status": "IMPLEMENTED_MOCK_API_VERIFIED_SQL_PENDING_PROD", "evidence": "api/v8/business-os.ts, src/services/businessOsApiClient.ts, supabase/migrations/0012_ntrip_v85_business_os_transactions.sql" },
     { "id": "M07", "title": "PMS Rooms, Check-in/out & Integer VND Folio", "status": "IMPLEMENTED_VERIFIED", "evidence": "src/stores/useBusinessOSStore.ts, src/tests/ntripV8BusinessOs.test.ts" },
-    { "id": "M08", "title": "POS / QR Order & KDS Ticket Queue", "status": "IMPLEMENTED_VERIFIED", "evidence": "src/pages/BusinessOSPage.tsx, src/stores/useBusinessOSStore.ts" },
-    { "id": "M09", "title": "Spa Treatment & Conflict-Free Therapist/Room Flow", "status": "IMPLEMENTED_VERIFIED", "evidence": "src/stores/useBusinessOSStore.ts" },
+    { "id": "M08", "title": "POS / QR Order & KDS Ticket Queue", "status": "IMPLEMENTED_VERIFIED", "evidence": "src/pages/BusinessOSPage.tsx, api/v8/business-os.ts" },
+    { "id": "M09", "title": "Spa Treatment & Conflict-Free Therapist/Room Flow", "status": "IMPLEMENTED_VERIFIED", "evidence": "src/stores/useBusinessOSStore.ts, supabase/migrations/0012_ntrip_v85_business_os_transactions.sql" },
     { "id": "M10", "title": "Mobility Fleet Rental & Return Inspection", "status": "IMPLEMENTED_VERIFIED", "evidence": "src/stores/useBusinessOSStore.ts" },
-    { "id": "M11", "title": "Workshop Sessions & Seat Check-in", "status": "IMPLEMENTED_VERIFIED", "evidence": "src/stores/useBusinessOSStore.ts" },
+    { "id": "M11", "title": "Multi-Service Atomic Booking (Room/Table/Spa/Staff/Vehicle/Menu) & Lifecycle", "status": "IMPLEMENTED_VERIFIED", "evidence": "src/components/business/MultiServiceBookingPanel.tsx, api/v8/business-os.ts" },
     { "id": "M12", "title": "Finance Ledger, Exact VND Split & Formula-Safe CSV", "status": "IMPLEMENTED_VERIFIED", "evidence": "src/pages/BusinessOSPage.tsx, src/utils/csv.ts" },
     { "id": "M13", "title": "TIM Ecosystem 12 Connectors + V8.5 Extended Adapters", "status": "IMPLEMENTED_CONTRACT_ONLY", "evidence": "src/core/v8/ntripOneCore.ts (12 canonical), src/core/v8/ecosystemAdaptersV85.ts (BIZBOX, NEXA, VISTA24)" },
-    { "id": "M14", "title": "Single Global Language (6) & Currency (8) Selector", "status": "IMPLEMENTED", "evidence": "Removed duplicates from BusinessOSPage.tsx & UnifiedHubPage.tsx; bound to useI18n()" },
+    { "id": "M14", "title": "Single Global Language (6) & Currency (8) Selector", "status": "IMPLEMENTED_VERIFIED", "evidence": "BusinessOSPage.tsx & UnifiedHubPage.tsx bound directly to useI18n()" },
     { "id": "M15", "title": "Zero-Cost OpenStreetMap Explorer Integration", "status": "IMPLEMENTED", "evidence": "src/pages/OpenMapExplorerPage.tsx" },
-    { "id": "M16", "title": "Lazy Deterministic Paginated Master Data Generator", "status": "IMPLEMENTED_VERIFIED", "evidence": "src/core/v8/masterDataGeneratorV85.ts (34/500/1000/300/500/300/200/200/100/5000)" },
+    { "id": "M16", "title": "Lazy Deterministic Paginated Master Data Generator (8,134 records)", "status": "IMPLEMENTED_VERIFIED", "evidence": "src/core/v8/masterDataGeneratorV85.ts" },
     { "id": "M17", "title": "Support Tickets, FAQ & CSAT Center Linked to Wiki", "status": "IMPLEMENTED", "evidence": "src/pages/SupportCenterPage.tsx" },
     { "id": "M18", "title": "Six-Language Wiki & Help Center (/wiki)", "status": "IMPLEMENTED_VERIFIED", "evidence": "src/core/v8/wikiI18nV85.ts, src/pages/WikiHelpCenterPage.tsx" },
-    { "id": "M19", "title": "Automated V8.5 Test Suite & Parity Verification", "status": "IMPLEMENTED_LOCAL_VERIFIED", "evidence": "src/tests/ntripV85Master.test.ts" },
-    { "id": "M20", "title": "Single Source of Truth Governance & Setup Docs", "status": "IMPLEMENTED", "evidence": "docs/NTRIP_MASTER_ROADMAP.md, NTRIP_IMPLEMENTATION_TRACKER.json, NTRIP_FINAL_ACCEPTANCE_REPORT.md, NTRIP_ONE_TIME_SETUP.md, NTRIP_ROLLBACK_RUNBOOK.md" }
+    { "id": "M19", "title": "Mandatory Regression CI Wiring (V8Auth + V8BusinessOs + V85Master)", "status": "IMPLEMENTED_LOCAL_VERIFIED", "evidence": "package.json test:integration, src/tests/ntripV85Master.test.ts" },
+    { "id": "M20", "title": "Single Source of Truth Final Closure Governance Docs", "status": "IMPLEMENTED", "evidence": "docs/NTRIP_IMPLEMENTATION_TRACKER.json, NTRIP_FINAL_ACCEPTANCE_REPORT.md, NTRIP_ONE_TIME_SETUP.md, NTRIP_ROLLBACK_RUNBOOK.md" }
   ],
   "gates": {
     "A_build_lint_secrets": "PASS_LOCAL",
     "B_six_language_parity": "PASS_LOCAL",
-    "C_auth_rbac_hardening": "PASS_MOCKED_HTTP_LIVE_SQL_PENDING",
-    "D_business_os_customer_zero": "PASS_DRAFT_LOCAL",
-    "E_github_ci_node24": "BLOCKED_NO_GIT_OR_TOKENS",
-    "F_multi_browser_lighthouse": "NOT_RUN_NO_WEBKIT_OR_LIGHTHOUSE_CLI",
-    "G_commercial_payos_indexing": "LOCKED_OFF"
+    "C_auth_rbac_business_os_api": "PASS_MOCKED_HTTP_LIVE_SQL_PENDING",
+    "D_customer_zero_real_qr": "PASS_DRAFT_LOCAL",
+    "E_github_ci_node22_node24": "BLOCKED_NO_GIT_OR_TOKENS_IN_CONTAINER",
+    "F_multi_browser_chromium_firefox_webkit": "NOT_RUN_CONTAINER_LIMIT",
+    "G_commercial_payos_indexing_email": "LOCKED_OFF"
   },
   "blockers": [
-    "No .git directory or GitHub/Vercel/Supabase credentials in execution container.",
-    "01_AUTO_PROFILE_SYNC.sql has not been executed on production Supabase project owocufgyidzxssqkwyad.",
-    "Remote CI (Node 24), WebKit/Firefox device matrix, and Lighthouse CLI audits require external runner."
+    "Container has no .git directory or GitHub/Vercel/Supabase credentials; cannot pull commit 8401c7645f1369ee10f6b46a280142d69cbcebc8, push PR, or trigger CI 53067748972 successors.",
+    "Migration 0012 (ntrip_bos_* tables & atomic RPCs) has NOT been applied to live Supabase project owocufgyidzxssqkwyad.",
+    "Container runs Node v22.24.0 without Node 24, Firefox, WebKit, or physical mobile devices."
   ],
   "nextActions": [
-    "Owner syncs updated code to GitHub repository taminhnghia/NTrip and verifies CI.",
-    "Owner runs supabase/USER_PROFILE_SYNC_UPGRADE/01_AUTO_PROFILE_SYNC.sql and 02_ACCEPTANCE_CHECK.sql on Supabase SQL Editor.",
-    "Owner verifies super_admin reload & multi-workspace navigation on https://ntrip.asia before approving any commercial gate."
+    "Sync updated workspace files to GitHub taminhnghia/NTrip so Node 22/24 and Playwright CI run against the new regression suites.",
+    "Run supabase/V85_BUSINESS_OS_UPGRADE/01_PREFLIGHT_CHECK.sql (read-only). Only if ntrip_bos_* tables are missing, run migration 0012 then 02_ACCEPTANCE_CHECK.sql.",
+    "Verify Customer Zero QR codes with a phone camera and test Super Admin multi-device sync on https://ntrip.asia while keeping commercial, PayOS live, real payments, email, and indexing OFF."
   ]
 }

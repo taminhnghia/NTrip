@@ -2,6 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BedDouble,
+  CalendarCheck2,
   CalendarClock,
   Car,
   CheckCircle2,
@@ -43,7 +44,10 @@ import {
 } from '@/core/v8/customerZeroBlueprints';
 import { V8_I18N } from '@/core/v8/i18nV8';
 import { BUSINESS_OS_COPY, toUnifiedLocaleCode } from '@/core/v8/businessOsI18n';
-import { DraftQrPreview } from '@/components/common/DraftQrPreview';
+import { BUSINESS_OS_LIVE_COPY } from '@/core/v8/businessOsLiveI18n';
+import { StandardQrCode } from '@/components/common/DraftQrPreview';
+import { MultiServiceBookingPanel } from '@/components/business/MultiServiceBookingPanel';
+import { fetchBusinessOsSnapshot, type BosBookingRecord } from '@/services/businessOsApiClient';
 import { WorkspaceSwitcherBar } from '@/components/common/WorkspaceSwitcherBar';
 import { getRoleLabelKey } from '@/utils/roleLabel';
 import { sanitizeCsvCell } from '@/utils/csv';
@@ -51,6 +55,7 @@ import { sanitizeCsvCell } from '@/utils/csv';
 type BusinessTab =
   | 'overview'
   | 'customer_zero'
+  | 'multi_booking'
   | 'pms'
   | 'kitchen'
   | 'spa'
@@ -110,6 +115,10 @@ export function BusinessOSPage() {
   const [searchTerm, setSearchTerm] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
   const [activeCzId, setActiveCzId] = useState<CustomerZeroId>('roar-coffee');
+  const [serverBookings, setServerBookings] = useState<BosBookingRecord[]>([]);
+  const [backendState, setBackendState] = useState<'idle' | 'live' | 'unconfigured' | 'unauthorized'>('idle');
+  const [syncingBackend, setSyncingBackend] = useState(false);
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
 
   const selectedBranch = useBusinessOSStore((s) => s.selectedBranch);
   const selectedIndustryCode = useBusinessOSStore((s) => s.selectedIndustryCode);
@@ -191,7 +200,31 @@ export function BusinessOSPage() {
 
   const str = V8_I18N[v8Locale];
   const copy = BUSINESS_OS_COPY[v8Locale];
+  const liveCopy = BUSINESS_OS_LIVE_COPY[v8Locale];
   const czCopy = CUSTOMER_ZERO_UI_COPY_V85[v8Locale];
+
+  const handleSyncBackend = async () => {
+    if (!user.isSignedIn) {
+      setBackendState('unauthorized');
+      setFeedback(liveCopy.signInRequiredMsg);
+      return;
+    }
+    setSyncingBackend(true);
+    const res = await fetchBusinessOsSnapshot();
+    setSyncingBackend(false);
+    if (res.ok && res.data) {
+      setServerBookings(res.data.bookings);
+      setBackendState('live');
+      setLastSyncedAt(res.data.syncedAt);
+      setFeedback(`${liveCopy.backendBadgeLive} (${res.data.bookings.length})`);
+    } else if (res.status === 401) {
+      setBackendState('unauthorized');
+      setFeedback(liveCopy.signInRequiredMsg);
+    } else {
+      setBackendState('unconfigured');
+      setFeedback(liveCopy.backendBadgeUnconfigured);
+    }
+  };
 
   const selectedIndustry = useMemo(
     () => NTRIP_INDUSTRIES_50.find((ind) => ind.code === selectedIndustryCode) ?? NTRIP_INDUSTRIES_50[11],
@@ -201,6 +234,7 @@ export function BusinessOSPage() {
   const allTabs: Array<{ id: BusinessTab; label: string; icon: typeof BedDouble; opsOnly?: boolean }> = [
     { id: 'overview', label: copy.tabOverview, icon: LayoutDashboard, opsOnly: true },
     { id: 'customer_zero', label: copy.tabCustomerZero, icon: Coffee },
+    { id: 'multi_booking', label: liveCopy.tabMultiBooking, icon: CalendarCheck2 },
     { id: 'pms', label: str.tabPms, icon: BedDouble, opsOnly: true },
     { id: 'kitchen', label: str.tabKitchen, icon: ChefHat, opsOnly: true },
     { id: 'spa', label: str.tabSpa, icon: CalendarClock, opsOnly: true },
@@ -212,12 +246,12 @@ export function BusinessOSPage() {
 
   const adaptedSet = useMemo(() => {
     const core = CLUSTER_DEFAULT_TABS[selectedIndustry.cluster] ?? ['kitchen', 'finance', 'navi'];
-    return new Set<BusinessTab>(['overview', 'customer_zero', ...core]);
+    return new Set<BusinessTab>(['overview', 'customer_zero', 'multi_booking', ...core]);
   }, [selectedIndustry.cluster]);
 
   const visibleTabs = useMemo(() => {
     if (!isExperience || !isPrivilegedRole) {
-      return allTabs.filter((item) => item.id === 'customer_zero');
+      return allTabs.filter((item) => item.id === 'customer_zero' || item.id === 'multi_booking');
     }
     if (showAllModules) return allTabs;
     return allTabs.filter((item) => adaptedSet.has(item.id));
@@ -767,11 +801,18 @@ export function BusinessOSPage() {
                   </div>
 
                   <div className="space-y-4">
-                    {/* Offline SVG QR Preview & Share Card */}
+                    {/* Real Scannable ISO/IEC 18004 QR Code & Share Card */}
                     <div className="rounded-2xl bg-white border border-[#E2E8F0] p-4 space-y-3">
                       <h3 className="text-sm font-bold text-[#10233F]">{czCopy.qrCardTitle}</h3>
                       <div className="flex items-center gap-3">
-                        <DraftQrPreview value={shareUrl} size={96} label={`${blueprint.brandName} QR`} />
+                        <StandardQrCode
+                          value={shareUrl}
+                          size={96}
+                          label={`${blueprint.brandName} QR`}
+                          downloadFileName={`${blueprint.slug}-qr.png`}
+                          showDownload
+                          downloadLabel={liveCopy.qrDownloadLabel}
+                        />
                         <div className="space-y-2 min-w-0 flex-1">
                           <p className="text-[11px] text-[#64748B] leading-relaxed">{czCopy.qrOfflineNote}</p>
                           <button
@@ -871,6 +912,24 @@ export function BusinessOSPage() {
               </div>
             );
           })()}
+
+          {/* MULTI-SERVICE ATOMIC BOOKING & SERVER SYNC */}
+          {tab === 'multi_booking' && (
+            <MultiServiceBookingPanel
+              v8Locale={v8Locale}
+              currency={currency}
+              isExperience={isExperience}
+              isSignedIn={user.isSignedIn}
+              serverBookings={serverBookings}
+              backendState={backendState}
+              syncing={syncingBackend}
+              lastSyncedAt={lastSyncedAt}
+              onSyncNow={() => {
+                void handleSyncBackend();
+              }}
+              onNotify={(msg) => setFeedback(msg)}
+            />
+          )}
 
           {/* PMS & ROOMS */}
           {isExperience && tab === 'pms' && (
