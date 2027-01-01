@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   BedDouble,
@@ -7,8 +7,8 @@ import {
   CheckCircle2,
   ChefHat,
   Coffee,
+  Copy,
   Download,
-  Globe,
   LayoutDashboard,
   MapPin,
   Plus,
@@ -34,10 +34,16 @@ import {
 } from '@/stores/useBusinessOSStore';
 import { NTRIP_OFFICIAL_DOMAIN, NTRIP_PRO_SOURCE_VERSION } from '@/core/v8/ntripOneCore';
 import { NTRIP_INDUSTRIES_50, type IndustryClusterId } from '@/core/v8/industryRegistryV8';
-import { formatCurrencyV8, type CurrencyV8 } from '@/core/v8/currencyV8';
-import { ROAR_COFFEE_PILOT } from '@/core/v8/roarCoffeePilot';
-import { persistV8Locale, UNIFIED_LOCALES_6, V8_I18N, type UnifiedLocaleCode } from '@/core/v8/i18nV8';
-import { BUSINESS_OS_COPY, fromUnifiedLocaleCode, toUnifiedLocaleCode } from '@/core/v8/businessOsI18n';
+import { CURRENCY_MAP_V8, formatCurrencyV8, type CurrencyV8 } from '@/core/v8/currencyV8';
+import {
+  CUSTOMER_ZERO_BLUEPRINTS_V85,
+  CUSTOMER_ZERO_UI_COPY_V85,
+  getCustomerZeroBlueprint,
+  type CustomerZeroId,
+} from '@/core/v8/customerZeroBlueprints';
+import { V8_I18N } from '@/core/v8/i18nV8';
+import { BUSINESS_OS_COPY, toUnifiedLocaleCode } from '@/core/v8/businessOsI18n';
+import { DraftQrPreview } from '@/components/common/DraftQrPreview';
 import { WorkspaceSwitcherBar } from '@/components/common/WorkspaceSwitcherBar';
 import { getRoleLabelKey } from '@/utils/roleLabel';
 import { sanitizeCsvCell } from '@/utils/csv';
@@ -96,13 +102,14 @@ function MenuThumb({ src, alt }: { src: string; alt: string }) {
 }
 
 export function BusinessOSPage() {
-  const { lp, uiLocale, switchLocale, t } = useI18n();
+  const { lp, uiLocale, currency: storeCurrency, t } = useI18n();
   const user = useNTripStore((s) => s.user);
-  const [v8Locale, setV8Locale] = useState<UnifiedLocaleCode>(() => toUnifiedLocaleCode(uiLocale));
-  const [currency, setCurrency] = useState<CurrencyV8>('VND');
+  const v8Locale = toUnifiedLocaleCode(uiLocale);
+  const currency: CurrencyV8 = storeCurrency in CURRENCY_MAP_V8 ? (storeCurrency as CurrencyV8) : 'VND';
   const [showAllModules, setShowAllModules] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [activeCzId, setActiveCzId] = useState<CustomerZeroId>('roar-coffee');
 
   const selectedBranch = useBusinessOSStore((s) => s.selectedBranch);
   const selectedIndustryCode = useBusinessOSStore((s) => s.selectedIndustryCode);
@@ -182,18 +189,9 @@ export function BusinessOSPage() {
 
   const [ledgerFilter, setLedgerFilter] = useState<'ALL' | 'PMS_FOLIO' | 'POS_ORDER' | 'FLEET_RENTAL'>('ALL');
 
-  useEffect(() => {
-    setV8Locale(toUnifiedLocaleCode(uiLocale));
-  }, [uiLocale]);
-
   const str = V8_I18N[v8Locale];
   const copy = BUSINESS_OS_COPY[v8Locale];
-
-  const handleLocaleChange = (next: UnifiedLocaleCode) => {
-    setV8Locale(next);
-    persistV8Locale(next);
-    switchLocale(fromUnifiedLocaleCode(next));
-  };
+  const czCopy = CUSTOMER_ZERO_UI_COPY_V85[v8Locale];
 
   const selectedIndustry = useMemo(
     () => NTRIP_INDUSTRIES_50.find((ind) => ind.code === selectedIndustryCode) ?? NTRIP_INDUSTRIES_50[11],
@@ -358,33 +356,6 @@ export function BusinessOSPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <WorkspaceSwitcherBar active="business" />
         <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] bg-white px-2.5 h-9 text-xs">
-            <Globe className="h-3.5 w-3.5 text-[#64748B]" />
-            <select
-              value={v8Locale}
-              onChange={(e) => handleLocaleChange(e.target.value as UnifiedLocaleCode)}
-              aria-label="Business OS language"
-              className="bg-transparent font-medium text-[#10233F] focus:outline-none"
-            >
-              {UNIFIED_LOCALES_6.map((l) => (
-                <option key={l.code} value={l.code}>
-                  {l.shortLabel} · {l.nativeName}
-                </option>
-              ))}
-            </select>
-          </div>
-          <select
-            value={currency}
-            onChange={(e) => setCurrency(e.target.value as CurrencyV8)}
-            aria-label="Business OS currency"
-            className="rounded-lg border border-[#CBD5E1] bg-white px-2.5 h-9 text-xs font-medium text-[#10233F]"
-          >
-            {(['VND', 'USD', 'CNY', 'JPY', 'KRW', 'EUR', 'MXN', 'BRL'] as CurrencyV8[]).map((cur) => (
-              <option key={cur} value={cur}>
-                {cur}
-              </option>
-            ))}
-          </select>
           {isExperience && (
             <button
               type="button"
@@ -639,16 +610,59 @@ export function BusinessOSPage() {
             </div>
           )}
 
-          {/* CUSTOMER ZERO — ROAR COFFEE */}
+          {/* CUSTOMER ZERO — 5 ACCEPTANCE BLUEPRINTS */}
           {tab === 'customer_zero' && (() => {
-            const branch = ROAR_COFFEE_PILOT.branches[0];
-            const draftTotalVnd = ROAR_COFFEE_PILOT.menuItems.reduce(
+            const blueprint = getCustomerZeroBlueprint(activeCzId);
+            const branch = blueprint.branch;
+            const draftTotalVnd = blueprint.offerings.reduce(
               (sum, item) => sum + (roarCart[item.id] || 0) * item.priceVnd,
               0
             );
-            const draftItemCount = Object.values(roarCart).reduce((sum, q) => sum + q, 0);
+            const draftItemCount = blueprint.offerings.reduce(
+              (sum, item) => sum + (roarCart[item.id] || 0),
+              0
+            );
+            const shareUrl = `${NTRIP_OFFICIAL_DOMAIN}${lp(`/business?pilot=${blueprint.slug}`)}`;
+
+            const handleCopyShare = async () => {
+              try {
+                await navigator.clipboard.writeText(shareUrl);
+                setRoarOrderNote(czCopy.copiedLinkMsg);
+              } catch {
+                setRoarOrderNote(`${czCopy.copyLinkBtn}: ${shareUrl}`);
+              }
+            };
+
             return (
               <div className="space-y-5">
+                {/* 5 Blueprint Selector Strip */}
+                <div className="rounded-2xl bg-white border border-[#E2E8F0] p-4 space-y-2.5">
+                  <div className="text-xs font-semibold text-[#475569]">{czCopy.selectorLabel}</div>
+                  <div className="flex flex-wrap gap-2">
+                    {CUSTOMER_ZERO_BLUEPRINTS_V85.map((bp) => {
+                      const active = bp.id === blueprint.id;
+                      return (
+                        <button
+                          key={bp.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveCzId(bp.id);
+                            setRoarCart({});
+                            setRoarOrderNote(null);
+                          }}
+                          className={`px-3.5 h-9 rounded-xl text-xs font-semibold transition-colors ${
+                            active
+                              ? 'bg-[#10233F] text-white'
+                              : 'bg-[#F1F5F9] text-[#475569] hover:text-[#10233F]'
+                          }`}
+                        >
+                          {bp.brandName}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 <div className="rounded-2xl bg-white border border-[#E2E8F0] p-5 space-y-3">
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div className="space-y-1.5">
@@ -658,19 +672,26 @@ export function BusinessOSPage() {
                         <span>{copy.roarPaymentsOffBadge}</span>
                         <span aria-hidden="true">·</span>
                         <span className="text-[#0066FF] font-medium">{copy.roarCustomerZeroBadge}</span>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-mono">{blueprint.industryCode}</span>
                       </div>
-                      <h2 className="text-xl font-bold text-[#10233F]">{ROAR_COFFEE_PILOT.brandName}</h2>
-                      <p className="text-xs text-[#64748B]">{ROAR_COFFEE_PILOT.tagline[v8Locale]}</p>
+                      <h2 className="text-xl font-bold text-[#10233F]">{blueprint.brandName}</h2>
+                      <p className="text-xs text-[#475569]">
+                        {czCopy.legalEntityLabel}: <strong className="text-[#10233F]">{blueprint.legalEntityNote}</strong>
+                      </p>
+                      <p className="text-xs text-[#64748B]">{blueprint.tagline[v8Locale]}</p>
+                      <p className="text-xs text-[#0066FF] font-medium">{blueprint.workflowSummary[v8Locale]}</p>
                       <div className="text-xs text-[#475569] flex flex-wrap gap-x-4 gap-y-1 pt-1">
                         <span>{branch.address}</span>
                         <span className="tabular-nums">{branch.openingHours}</span>
+                        <span>{branch.capacityLabel}</span>
                         <span className="font-mono">
                           {branch.lat.toFixed(4)}, {branch.lng.toFixed(4)}
                         </span>
                       </div>
                     </div>
                     <Link
-                      to={lp(`/map?focus=${ROAR_COFFEE_PILOT.slug}`)}
+                      to={lp(`/map?focus=${blueprint.slug}`)}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-[#CBD5E1] hover:border-[#0066FF] px-3.5 h-9 text-xs font-semibold text-[#10233F] whitespace-nowrap"
                     >
                       <MapPin className="h-3.5 w-3.5 text-[#0066FF]" />
@@ -683,7 +704,7 @@ export function BusinessOSPage() {
                       role="status"
                       className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800 flex items-center justify-between gap-2"
                     >
-                      <span>{roarOrderNote}</span>
+                      <span className="break-all">{roarOrderNote}</span>
                       <button type="button" onClick={() => setRoarOrderNote(null)} className="text-emerald-700 hover:text-emerald-900">
                         ×
                       </button>
@@ -693,11 +714,15 @@ export function BusinessOSPage() {
 
                 <div className="grid grid-cols-1 xl:grid-cols-3 gap-5">
                   <div className="xl:col-span-2 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    {ROAR_COFFEE_PILOT.menuItems.map((item) => {
+                    {blueprint.offerings.map((item) => {
                       const qty = roarCart[item.id] || 0;
                       return (
                         <div key={item.id} className="rounded-2xl bg-white border border-[#E2E8F0] overflow-hidden flex flex-col">
-                          <MenuThumb src={item.imageUrl} alt={item.name[v8Locale]} />
+                          {item.imageUrl ? (
+                            <MenuThumb src={item.imageUrl} alt={item.name[v8Locale]} />
+                          ) : (
+                            <CoffeeImageFallback title={item.name[v8Locale]} />
+                          )}
                           <div className="p-4 flex-1 flex flex-col justify-between gap-3">
                             <div className="space-y-1">
                               <div className="flex items-start justify-between gap-2">
@@ -742,6 +767,31 @@ export function BusinessOSPage() {
                   </div>
 
                   <div className="space-y-4">
+                    {/* Offline SVG QR Preview & Share Card */}
+                    <div className="rounded-2xl bg-white border border-[#E2E8F0] p-4 space-y-3">
+                      <h3 className="text-sm font-bold text-[#10233F]">{czCopy.qrCardTitle}</h3>
+                      <div className="flex items-center gap-3">
+                        <DraftQrPreview value={shareUrl} size={96} label={`${blueprint.brandName} QR`} />
+                        <div className="space-y-2 min-w-0 flex-1">
+                          <p className="text-[11px] text-[#64748B] leading-relaxed">{czCopy.qrOfflineNote}</p>
+                          <button
+                            type="button"
+                            onClick={handleCopyShare}
+                            className="inline-flex items-center gap-1.5 h-9 px-3 rounded-lg border border-[#CBD5E1] hover:border-[#0066FF] text-xs font-semibold text-[#10233F]"
+                          >
+                            <Copy className="h-3.5 w-3.5" />
+                            {czCopy.copyLinkBtn}
+                          </button>
+                        </div>
+                      </div>
+                      <div className="pt-2 border-t border-[#F1F5F9] text-xs text-[#475569] flex items-center justify-between gap-2">
+                        <span>{czCopy.promoDraftLabel}:</span>
+                        <span className="font-mono font-semibold text-[#10233F]">
+                          {blueprint.promoDraft.code} ({blueprint.promoDraft.discountLabel})
+                        </span>
+                      </div>
+                    </div>
+
                     <div className="rounded-2xl bg-white border border-[#E2E8F0] p-4 space-y-3">
                       <h3 className="text-sm font-bold text-[#10233F]">{copy.roarQrOrderTitle}</h3>
                       <div className="flex items-center justify-between text-xs text-[#475569] tabular-nums">
@@ -756,15 +806,15 @@ export function BusinessOSPage() {
                         type="button"
                         disabled={draftItemCount === 0}
                         onClick={() => {
-                          const summary = ROAR_COFFEE_PILOT.menuItems
+                          const summary = blueprint.offerings
                             .filter((m) => (roarCart[m.id] || 0) > 0)
                             .map((m) => `${roarCart[m.id]}x ${m.name[v8Locale]}`)
                             .join(', ');
                           if (isExperience) {
-                            createKitchenOrder('ROAR-QR', summary, draftTotalVnd, 'QR_ORDER');
+                            createKitchenOrder(blueprint.branch.code, summary, draftTotalVnd, 'QR_ORDER');
                           }
                           setRoarOrderNote(
-                            `${copy.roarOrderQueuedMsg} (${draftItemCount} · ${formatCurrencyV8(draftTotalVnd, currency, v8Locale).displayFormatted})`
+                            `${copy.roarOrderQueuedMsg} (${blueprint.brandName} · ${draftItemCount} · ${formatCurrencyV8(draftTotalVnd, currency, v8Locale).displayFormatted})`
                           );
                           setRoarCart({});
                         }}
@@ -795,7 +845,7 @@ export function BusinessOSPage() {
                       <button
                         type="button"
                         onClick={() =>
-                          setRoarOrderNote(`${copy.roarTableSavedMsg} (${roarTableGuests} ${copy.guestsUnit} · ${roarTableTime})`)
+                          setRoarOrderNote(`${copy.roarTableSavedMsg} (${blueprint.brandName} · ${roarTableGuests} ${copy.guestsUnit} · ${roarTableTime})`)
                         }
                         className="w-full h-10 rounded-lg border border-[#CBD5E1] hover:border-[#0066FF] text-[#10233F] text-xs font-semibold"
                       >
@@ -806,12 +856,12 @@ export function BusinessOSPage() {
                     <div className="rounded-2xl bg-white border border-[#E2E8F0] p-4 space-y-2">
                       <h3 className="text-sm font-bold text-[#10233F]">{copy.roarReadinessTitle}</h3>
                       <ul className="space-y-1.5 text-xs">
-                        {ROAR_COFFEE_PILOT.readinessChecklist.map((item) => (
+                        {blueprint.readinessChecklist.map((item) => (
                           <li key={item.id} className="flex items-start gap-2">
                             <span className={`font-bold ${item.ready ? 'text-emerald-600' : 'text-amber-600'}`}>
                               {item.ready ? '✓' : '○'}
                             </span>
-                            <span className="text-[#475569]">{item.label}</span>
+                            <span className="text-[#475569]">{item.label[v8Locale]}</span>
                           </li>
                         ))}
                       </ul>

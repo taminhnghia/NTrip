@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { HelpCircle, LifeBuoy, MessageSquarePlus, ShieldCheck, Star } from 'lucide-react';
 import { APP_CONFIG } from '@/config/appConfig';
+import { useI18n } from '@/hooks/useI18n';
 import { useNTripStore } from '@/stores/useNTripStore';
 import {
   useNTripV6Store,
@@ -38,6 +40,7 @@ const FAQ_ITEMS = [
 ];
 
 export function SupportCenterPage() {
+  const { lp } = useI18n();
   const user = useNTripStore((s) => s.user);
   const showToast = useNTripStore((s) => s.showToast);
   const tickets = useNTripV6Store((s) => s.tickets);
@@ -113,6 +116,12 @@ export function SupportCenterPage() {
               {item.label}
             </button>
           ))}
+            <Link
+              to={lp('/wiki')}
+              className="rounded-xl px-3.5 py-2 font-semibold bg-white/10 text-white hover:bg-white/20"
+            >
+              Wiki
+            </Link>
         </div>
       </div>
 

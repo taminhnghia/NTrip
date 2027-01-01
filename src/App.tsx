@@ -165,6 +165,7 @@ const CommercialActivationPage = lazy(() => import('@/pages/CommercialActivation
 // V7.3.2 Zero-Cost Open Map & Service Health routes
 const OpenMapExplorerPage = lazy(() => import('@/pages/OpenMapExplorerPage').then((m) => ({ default: m.OpenMapExplorerPage })));
 const ServiceHealthPage = lazy(() => import('@/pages/ServiceHealthPage').then((m) => ({ default: m.ServiceHealthPage })));
+const WikiHelpCenterPage = lazy(() => import('@/pages/WikiHelpCenterPage').then((m) => ({ default: m.WikiHelpCenterPage })));
 
 function LocaleShell() {
   const { t } = useI18n();
@@ -346,6 +347,7 @@ function LocaleShell() {
           <Route path="profile" element={<ProfilePage />} />
           <Route path="notifications" element={<NotificationsV2Page />} />
           <Route path="support" element={<SupportCenterPage />} />
+          <Route path="wiki" element={<WikiHelpCenterPage />} />
           <Route path="about" element={<InfoPage title={t('v73.aboutTitle')} body={t('v73.aboutBody')} showAppMeta />} />
           <Route path="contact" element={<InfoPage title={t('v73.contactTitle')} body={t('v73.contactBody')} />} />
           <Route path="privacy" element={<PoliciesPage />} />

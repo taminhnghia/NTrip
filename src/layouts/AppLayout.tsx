@@ -595,6 +595,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
                 <h4 className="text-sm font-semibold text-white mb-3">{t('v21.brandSupportHeading')}</h4>
                 <ul className="space-y-2 text-xs text-white/70">
                   <li><Link to={lp('/support')} className="hover:text-white">{t('v21.supportLabel')}</Link></li>
+                  <li><Link to={lp('/wiki')} className="hover:text-white">Wiki</Link></li>
                   <li><Link to={lp('/contact')} className="hover:text-white">{t('v21.contactLabel')}</Link></li>
                   <li><Link to={lp('/privacy')} className="hover:text-white">{t('v21.privacyLabel')}</Link></li>
                   <li><Link to={lp('/terms')} className="hover:text-white">{t('v21.termsLabel')}</Link></li>

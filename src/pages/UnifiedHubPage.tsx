@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   Compass,
   Cpu,
-  Globe,
   Layers,
   Lock,
   Plug,
@@ -24,38 +23,24 @@ import {
   NTRIP_TWELVE_PILLARS,
   NTRIP_UNIFIED_LABEL,
   resolveOperatingMode,
-  TIM_ECOSYSTEM_CONNECTORS,
   UNIFIED_WORKSPACES,
 } from '@/core/v8/ntripOneCore';
+import { getAllEcosystemConnectorsV85 } from '@/core/v8/ecosystemAdaptersV85';
 import {
   NTRIP_BUSINESS_TEMPLATES_100,
   NTRIP_INDUSTRIES_50,
   type IndustryClusterId,
 } from '@/core/v8/industryRegistryV8';
-import { CURRENCIES_V8, formatCurrencyV8, type CurrencyV8 } from '@/core/v8/currencyV8';
-import {
-  normalizeUnicodeSearch,
-  persistV8Locale,
-  UNIFIED_LOCALES_6,
-  V8_I18N,
-  type UnifiedLocaleCode,
-} from '@/core/v8/i18nV8';
-import { fromUnifiedLocaleCode, toUnifiedLocaleCode } from '@/core/v8/businessOsI18n';
+import { CURRENCY_MAP_V8, formatCurrencyV8, type CurrencyV8 } from '@/core/v8/currencyV8';
+import { normalizeUnicodeSearch, V8_I18N } from '@/core/v8/i18nV8';
+import { toUnifiedLocaleCode } from '@/core/v8/businessOsI18n';
 
 export function UnifiedHubPage() {
-  const { lp, uiLocale, switchLocale } = useI18n();
-  const [v8Locale, setV8Locale] = useState<UnifiedLocaleCode>(() => toUnifiedLocaleCode(uiLocale));
-  const [v8Currency, setV8Currency] = useState<CurrencyV8>('VND');
+  const { lp, uiLocale, currency } = useI18n();
+  const v8Locale = toUnifiedLocaleCode(uiLocale);
+  const v8Currency: CurrencyV8 = currency in CURRENCY_MAP_V8 ? (currency as CurrencyV8) : 'VND';
+  const allConnectors = useMemo(() => getAllEcosystemConnectorsV85(), []);
 
-  useEffect(() => {
-    setV8Locale(toUnifiedLocaleCode(uiLocale));
-  }, [uiLocale]);
-
-  const handleV8LocaleChange = (next: UnifiedLocaleCode) => {
-    setV8Locale(next);
-    persistV8Locale(next);
-    switchLocale(fromUnifiedLocaleCode(next));
-  };
   const [query, setQuery] = useState('');
   const [cluster, setCluster] = useState<IndustryClusterId | 'all'>('all');
   const [showTemplates, setShowTemplates] = useState(false);
@@ -99,39 +84,6 @@ export function UnifiedHubPage() {
             <span className="rounded-lg bg-white/10 px-2.5 py-1 font-mono text-[11px] text-[#BBD7FF]">
               {str.officialDomainLabel}: {NTRIP_OFFICIAL_DOMAIN.replace(/^https?:\/\//, '')}
             </span>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <label className="sr-only" htmlFor="v8-locale-select">Language</label>
-            <div className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-2.5 h-9 text-xs">
-              <Globe className="h-3.5 w-3.5" />
-              <select
-                id="v8-locale-select"
-                value={v8Locale}
-                onChange={(e) => handleV8LocaleChange(e.target.value as UnifiedLocaleCode)}
-                className="bg-transparent text-white font-semibold focus:outline-none cursor-pointer"
-              >
-                {UNIFIED_LOCALES_6.map((loc) => (
-                  <option key={loc.code} value={loc.code} className="text-[#10233F]">
-                    {loc.shortLabel} · {loc.nativeName}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <label className="sr-only" htmlFor="v8-currency-select">Currency</label>
-            <select
-              id="v8-currency-select"
-              value={v8Currency}
-              onChange={(e) => setV8Currency(e.target.value as CurrencyV8)}
-              className="rounded-xl bg-white/10 px-2.5 h-9 text-xs font-semibold text-white focus:outline-none cursor-pointer"
-            >
-              {CURRENCIES_V8.map((c) => (
-                <option key={c.code} value={c.code} className="text-[#10233F]">
-                  {c.code} ({c.symbol})
-                </option>
-              ))}
-            </select>
           </div>
         </div>
 
@@ -341,12 +293,12 @@ export function UnifiedHubPage() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-bold text-[#10233F] flex items-center gap-2">
             <Plug className="h-5 w-5 text-[#0066FF]" />
-            {str.connectorsLabel} ({TIM_ECOSYSTEM_CONNECTORS.length})
+            {str.connectorsLabel} ({allConnectors.length})
           </h2>
           <span className="text-xs text-[#64748B]">API Contract v1.2.0</span>
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-          {TIM_ECOSYSTEM_CONNECTORS.map((c) => (
+          {allConnectors.map((c) => (
             <div key={c.id} className="rounded-2xl border border-[#E2E8F0] p-4 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <div className="text-sm font-bold text-[#10233F] truncate">{c.name}</div>
