@@ -420,8 +420,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
                           <Link to={lp('/business')} onClick={() => setShowAccountMenu(false)} className="rounded-lg border border-[#E2E8F0] px-2 py-1 text-center font-medium text-[#172B4D] hover:border-[#0066FF] hover:text-[#0066FF]">
                             {t('v90.wsBusiness')}
                           </Link>
-                          <Link to={lp('/partner')} onClick={() => setShowAccountMenu(false)} className="rounded-lg border border-[#E2E8F0] px-2 py-1 text-center font-medium text-[#172B4D] hover:border-[#0066FF] hover:text-[#0066FF]">
-                            {t('v90.wsPartner')}
+                          <Link to={lp('/creator')} onClick={() => setShowAccountMenu(false)} className="rounded-lg border border-[#E2E8F0] px-2 py-1 text-center font-medium text-[#172B4D] hover:border-[#0066FF] hover:text-[#0066FF]">
+                            NTrip Creator
                           </Link>
                           <Link to={lp('/admin')} onClick={() => setShowAccountMenu(false)} className="rounded-lg border border-[#0066FF]/30 bg-[#EFF6FF] px-2 py-1 text-center font-semibold text-[#0066FF] hover:bg-[#0066FF] hover:text-white">
                             {t('v90.wsAdmin')}

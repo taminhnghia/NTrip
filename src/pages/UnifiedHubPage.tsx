@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ArrowRight,
@@ -36,23 +36,25 @@ import { CURRENCIES_V8, formatCurrencyV8, type CurrencyV8 } from '@/core/v8/curr
 import {
   normalizeUnicodeSearch,
   persistV8Locale,
-  readPersistedV8Locale,
   UNIFIED_LOCALES_6,
   V8_I18N,
   type UnifiedLocaleCode,
 } from '@/core/v8/i18nV8';
+import { fromUnifiedLocaleCode, toUnifiedLocaleCode } from '@/core/v8/businessOsI18n';
 
 export function UnifiedHubPage() {
-  const { lp, locale } = useI18n();
-  const fallbackV8Locale: UnifiedLocaleCode =
-    locale === 'vi' ? 'vi-VN' : locale === 'zh' ? 'zh-CN' : locale === 'ja' ? 'ja-JP' : 'en';
-
-  const [v8Locale, setV8Locale] = useState<UnifiedLocaleCode>(() => readPersistedV8Locale(fallbackV8Locale));
+  const { lp, uiLocale, switchLocale } = useI18n();
+  const [v8Locale, setV8Locale] = useState<UnifiedLocaleCode>(() => toUnifiedLocaleCode(uiLocale));
   const [v8Currency, setV8Currency] = useState<CurrencyV8>('VND');
+
+  useEffect(() => {
+    setV8Locale(toUnifiedLocaleCode(uiLocale));
+  }, [uiLocale]);
 
   const handleV8LocaleChange = (next: UnifiedLocaleCode) => {
     setV8Locale(next);
     persistV8Locale(next);
+    switchLocale(fromUnifiedLocaleCode(next));
   };
   const [query, setQuery] = useState('');
   const [cluster, setCluster] = useState<IndustryClusterId | 'all'>('all');

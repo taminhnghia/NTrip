@@ -1046,7 +1046,7 @@ export function AdminRouteGuard({ children }: { children: ReactNode }) {
     return () => {
       active = false;
     };
-  }, [setAuthHydrated, setAuthenticatedUser, user.id, user.role]);
+  }, [setAuthHydrated, setAuthenticatedUser]);
 
   if (APP_CONFIG.isDemoLike) {
     return <>{children}</>;

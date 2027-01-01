@@ -15,6 +15,8 @@ export type RoomStatus = 'CLEAN' | 'DIRTY' | 'OCCUPIED' | 'MAINTENANCE';
 export type KitchenStatus = 'NEW' | 'PREPARING' | 'READY' | 'SERVED';
 export type FleetStatus = 'AVAILABLE' | 'RENTED' | 'MAINTENANCE';
 
+export type KitchenChannel = 'DINE_IN' | 'QR_ORDER' | 'TAKEAWAY';
+
 export interface BusinessRoomRow {
   id: string;
   code: string;
@@ -31,6 +33,7 @@ export interface KitchenTicketRow {
   items: string;
   status: KitchenStatus;
   totalVnd: number;
+  channel?: KitchenChannel;
 }
 
 export interface SpaAppointmentRow {
@@ -52,6 +55,7 @@ export interface FleetUnitRow {
   status: FleetStatus;
   dailyRateVnd: number;
   depositVnd: number;
+  renter?: string;
 }
 
 export interface WorkshopSessionRow {
@@ -81,8 +85,12 @@ export function splitBillExactVnd(totalVnd: number, guests: number): number[] {
   return Array.from({ length: safeGuests }, (_, idx) => (idx < remainder ? base + 1 : base));
 }
 
+export type BusinessScale = 'starter' | 'growth';
+
 interface BusinessOSState {
   selectedBranch: string;
+  selectedIndustryCode: string;
+  businessScale: BusinessScale;
   rooms: BusinessRoomRow[];
   kitchenTickets: KitchenTicketRow[];
   spaAppointments: SpaAppointmentRow[];
@@ -90,10 +98,15 @@ interface BusinessOSState {
   workshops: WorkshopSessionRow[];
   ledger: BusinessLedgerEntry[];
   setBranch: (branch: string) => void;
+  setIndustryProfile: (industryCode: string, scale?: BusinessScale) => void;
+  addRoom: (input: { code: string; type: string; rateVnd: number }) => boolean;
   cycleRoomStatus: (id: string) => void;
+  checkInRoomGuest: (roomId: string, guestName: string) => boolean;
+  checkOutRoom: (roomId: string) => { ok: boolean; settledVnd: number };
   postRoomFolioCharge: (roomId: string, amountVnd: number, description: string, idempotencyKey: string) => boolean;
-  createKitchenOrder: (table: string, items: string, totalVnd: number) => void;
+  createKitchenOrder: (table: string, items: string, totalVnd: number, channel?: KitchenChannel) => void;
   advanceKitchenTicket: (id: string) => void;
+  voidKitchenTicket: (id: string) => void;
   bookSpaAppointment: (input: {
     client: string;
     service: string;
@@ -104,7 +117,13 @@ interface BusinessOSState {
     time: string;
   }) => { ok: boolean; reason?: string };
   toggleSpaCheckIn: (id: string) => void;
+  cancelSpaAppointment: (id: string) => void;
+  addFleetUnit: (input: { plate: string; model: string; dailyRateVnd: number; depositVnd: number }) => boolean;
   cycleFleetStatus: (id: string) => void;
+  rentFleetUnit: (id: string, renterName: string, days: number) => boolean;
+  returnFleetUnit: (id: string, inspectionPassed: boolean) => void;
+  addWorkshopSession: (input: { title: string; instructor: string; capacity: number }) => boolean;
+  bookWorkshopSeat: (id: string) => boolean;
   checkInWorkshopSeat: (id: string) => boolean;
   resetSyntheticOps: () => void;
 }
@@ -117,9 +136,9 @@ const INITIAL_ROOMS: BusinessRoomRow[] = [
 ];
 
 const INITIAL_TICKETS: KitchenTicketRow[] = [
-  { id: 'kt-01', table: 'T04', items: '2x Pour-over Arabica, 1x Croissant', status: 'NEW', totalVnd: 195_000 },
-  { id: 'kt-02', table: 'T07', items: '1x Nasi Lemak, 2x Teh Tarik', status: 'PREPARING', totalVnd: 265_000 },
-  { id: 'kt-03', table: 'QR-12', items: '1x Sourdough Gift Box', status: 'READY', totalVnd: 320_000 },
+  { id: 'kt-01', table: 'T04', items: '2x Pour-over Arabica, 1x Croissant', status: 'NEW', totalVnd: 195_000, channel: 'DINE_IN' },
+  { id: 'kt-02', table: 'T07', items: '1x Nasi Lemak, 2x Teh Tarik', status: 'PREPARING', totalVnd: 265_000, channel: 'DINE_IN' },
+  { id: 'kt-03', table: 'QR-12', items: '1x Sourdough Gift Box', status: 'READY', totalVnd: 320_000, channel: 'QR_ORDER' },
 ];
 
 const INITIAL_SPA: SpaAppointmentRow[] = [
@@ -149,7 +168,7 @@ const INITIAL_SPA: SpaAppointmentRow[] = [
 
 const INITIAL_FLEET: FleetUnitRow[] = [
   { id: 'fl-01', plate: '49A-000.01', model: 'Hybrid SUV 5-Seat', status: 'AVAILABLE', dailyRateVnd: 1_150_000, depositVnd: 2_000_000 },
-  { id: 'fl-02', plate: '49B-000.02', model: 'Scooter 125cc', status: 'RENTED', dailyRateVnd: 180_000, depositVnd: 500_000 },
+  { id: 'fl-02', plate: '49B-000.02', model: 'Scooter 125cc', status: 'RENTED', dailyRateVnd: 180_000, depositVnd: 500_000, renter: 'Guest R (Synthetic)' },
   { id: 'fl-03', plate: '49A-000.03', model: 'MPV Airport Van', status: 'MAINTENANCE', dailyRateVnd: 1_650_000, depositVnd: 3_000_000 },
 ];
 
@@ -164,6 +183,8 @@ const FLEET_ORDER: readonly FleetStatus[] = ['AVAILABLE', 'RENTED', 'MAINTENANCE
 
 export const useBusinessOSStore = create<BusinessOSState>((set, get) => ({
   selectedBranch: 'branch-dalat-main',
+  selectedIndustryCode: 'IND-12',
+  businessScale: 'growth',
   rooms: INITIAL_ROOMS,
   kitchenTickets: INITIAL_TICKETS,
   spaAppointments: INITIAL_SPA,
@@ -181,6 +202,32 @@ export const useBusinessOSStore = create<BusinessOSState>((set, get) => ({
     },
   ],
   setBranch: (branch) => set({ selectedBranch: branch }),
+  setIndustryProfile: (industryCode, scale) =>
+    set((s) => ({
+      selectedIndustryCode: industryCode,
+      businessScale: scale ?? s.businessScale,
+    })),
+  addRoom: ({ code, type, rateVnd }) => {
+    const cleanCode = code.trim();
+    const cleanType = type.trim();
+    const safeRate = Math.round(rateVnd);
+    if (!cleanCode || !cleanType || !Number.isInteger(safeRate) || safeRate <= 0) return false;
+    if (get().rooms.some((r) => r.code.toLowerCase() === cleanCode.toLowerCase())) return false;
+    set((s) => ({
+      rooms: [
+        ...s.rooms,
+        {
+          id: `rm-${Date.now().toString(36)}`,
+          code: cleanCode,
+          type: cleanType,
+          status: 'CLEAN',
+          rateVnd: safeRate,
+          folioVnd: 0,
+        },
+      ],
+    }));
+    return true;
+  },
   cycleRoomStatus: (id) =>
     set((s) => ({
       rooms: s.rooms.map((r) => {
@@ -189,6 +236,41 @@ export const useBusinessOSStore = create<BusinessOSState>((set, get) => ({
         return { ...r, status: next };
       }),
     })),
+  checkInRoomGuest: (roomId, guestName) => {
+    const cleanName = guestName.trim();
+    const room = get().rooms.find((r) => r.id === roomId);
+    if (!room || !cleanName || room.status !== 'CLEAN') return false;
+    const idem = `checkin-${roomId}-${Date.now().toString(36)}`;
+    set((s) => ({
+      rooms: s.rooms.map((r) =>
+        r.id === roomId ? { ...r, status: 'OCCUPIED', guest: cleanName, folioVnd: r.folioVnd + r.rateVnd } : r
+      ),
+      ledger: [
+        {
+          id: `ld-${idem}`,
+          idempotencyKey: idem,
+          source: 'PMS_FOLIO',
+          description: `Room #${room.code}: Check-in (${cleanName})`,
+          amountVnd: room.rateVnd,
+          provenance: 'SYNTHETIC_EXPERIENCE',
+          createdAt: new Date().toISOString(),
+        },
+        ...s.ledger,
+      ],
+    }));
+    return true;
+  },
+  checkOutRoom: (roomId) => {
+    const room = get().rooms.find((r) => r.id === roomId);
+    if (!room || room.status !== 'OCCUPIED') return { ok: false, settledVnd: 0 };
+    const settledVnd = room.folioVnd;
+    set((s) => ({
+      rooms: s.rooms.map((r) =>
+        r.id === roomId ? { ...r, status: 'DIRTY', guest: undefined, folioVnd: 0 } : r
+      ),
+    }));
+    return { ok: true, settledVnd };
+  },
   postRoomFolioCharge: (roomId, amountVnd, description, idempotencyKey) => {
     const state = get();
     if (!Number.isInteger(amountVnd) || amountVnd <= 0) return false;
@@ -212,17 +294,17 @@ export const useBusinessOSStore = create<BusinessOSState>((set, get) => ({
     });
     return true;
   },
-  createKitchenOrder: (table, items, totalVnd) => {
+  createKitchenOrder: (table, items, totalVnd, channel = 'DINE_IN') => {
     const safeVnd = Math.max(0, Math.round(totalVnd));
-    const ticketId = `kt-${Date.now().toString(36)}`;
+    const ticketId = `kt-${Date.now().toString(36)}-${Math.floor(Math.random() * 100)}`;
     set((s) => ({
-      kitchenTickets: [{ id: ticketId, table, items, status: 'NEW', totalVnd: safeVnd }, ...s.kitchenTickets],
+      kitchenTickets: [{ id: ticketId, table, items, status: 'NEW', totalVnd: safeVnd, channel }, ...s.kitchenTickets],
       ledger: [
         {
           id: `ld-${ticketId}`,
           idempotencyKey: `pos-${ticketId}`,
           source: 'POS_ORDER',
-          description: `${table}: ${items}`,
+          description: `${table} [${channel}]: ${items}`,
           amountVnd: safeVnd,
           provenance: 'SYNTHETIC_EXPERIENCE',
           createdAt: new Date().toISOString(),
@@ -239,6 +321,10 @@ export const useBusinessOSStore = create<BusinessOSState>((set, get) => ({
         const next = KITCHEN_ORDER[Math.min(idx + 1, KITCHEN_ORDER.length - 1)];
         return { ...t, status: next };
       }),
+    })),
+  voidKitchenTicket: (id) =>
+    set((s) => ({
+      kitchenTickets: s.kitchenTickets.filter((t) => t.id !== id),
     })),
   bookSpaAppointment: (input) => {
     const state = get();
@@ -290,6 +376,32 @@ export const useBusinessOSStore = create<BusinessOSState>((set, get) => ({
     set((s) => ({
       spaAppointments: s.spaAppointments.map((a) => (a.id === id ? { ...a, checkedIn: !a.checkedIn } : a)),
     })),
+  cancelSpaAppointment: (id) =>
+    set((s) => ({
+      spaAppointments: s.spaAppointments.filter((a) => a.id !== id),
+    })),
+  addFleetUnit: ({ plate, model, dailyRateVnd, depositVnd }) => {
+    const cleanPlate = plate.trim().toUpperCase();
+    const cleanModel = model.trim();
+    const safeRate = Math.round(dailyRateVnd);
+    const safeDeposit = Math.max(0, Math.round(depositVnd));
+    if (!cleanPlate || !cleanModel || !Number.isInteger(safeRate) || safeRate <= 0) return false;
+    if (get().fleet.some((v) => v.plate === cleanPlate)) return false;
+    set((s) => ({
+      fleet: [
+        ...s.fleet,
+        {
+          id: `fl-${Date.now().toString(36)}`,
+          plate: cleanPlate,
+          model: cleanModel,
+          status: 'AVAILABLE',
+          dailyRateVnd: safeRate,
+          depositVnd: safeDeposit,
+        },
+      ],
+    }));
+    return true;
+  },
   cycleFleetStatus: (id) =>
     set((s) => ({
       fleet: s.fleet.map((v) => {
@@ -298,6 +410,64 @@ export const useBusinessOSStore = create<BusinessOSState>((set, get) => ({
         return { ...v, status: next };
       }),
     })),
+  rentFleetUnit: (id, renterName, days) => {
+    const unit = get().fleet.find((v) => v.id === id);
+    const cleanRenter = renterName.trim();
+    const safeDays = Math.max(1, Math.min(30, Math.floor(days)));
+    if (!unit || unit.status !== 'AVAILABLE' || !cleanRenter) return false;
+    const totalVnd = unit.dailyRateVnd * safeDays;
+    const idem = `fleet-${id}-${Date.now().toString(36)}`;
+    set((s) => ({
+      fleet: s.fleet.map((v) => (v.id === id ? { ...v, status: 'RENTED', renter: cleanRenter } : v)),
+      ledger: [
+        {
+          id: `ld-${idem}`,
+          idempotencyKey: idem,
+          source: 'FLEET_RENTAL',
+          description: `${unit.plate} (${safeDays}d) · ${cleanRenter}`,
+          amountVnd: totalVnd,
+          provenance: 'SYNTHETIC_EXPERIENCE',
+          createdAt: new Date().toISOString(),
+        },
+        ...s.ledger,
+      ],
+    }));
+    return true;
+  },
+  returnFleetUnit: (id, inspectionPassed) =>
+    set((s) => ({
+      fleet: s.fleet.map((v) =>
+        v.id === id ? { ...v, status: inspectionPassed ? 'AVAILABLE' : 'MAINTENANCE', renter: undefined } : v
+      ),
+    })),
+  addWorkshopSession: ({ title, instructor, capacity }) => {
+    const cleanTitle = title.trim();
+    const cleanInstructor = instructor.trim();
+    const safeCap = Math.max(1, Math.min(200, Math.floor(capacity)));
+    if (!cleanTitle || !cleanInstructor) return false;
+    set((s) => ({
+      workshops: [
+        ...s.workshops,
+        {
+          id: `ws-${Date.now().toString(36)}`,
+          title: cleanTitle,
+          instructor: cleanInstructor,
+          capacity: safeCap,
+          booked: 0,
+          checkedIn: 0,
+        },
+      ],
+    }));
+    return true;
+  },
+  bookWorkshopSeat: (id) => {
+    const target = get().workshops.find((w) => w.id === id);
+    if (!target || target.booked >= target.capacity) return false;
+    set((s) => ({
+      workshops: s.workshops.map((w) => (w.id === id ? { ...w, booked: w.booked + 1 } : w)),
+    }));
+    return true;
+  },
   checkInWorkshopSeat: (id) => {
     const target = get().workshops.find((w) => w.id === id);
     if (!target || target.checkedIn >= target.booked) return false;
